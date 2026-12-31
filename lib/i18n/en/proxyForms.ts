@@ -174,10 +174,6 @@ export const proxyForms: Dictionary = {
     'The global settings set {header} for all targets and override the value here. It does not reach the visitor.',
   'Für die Sperre ist keine Domain ausgewählt.': 'No domain is selected for the lock.',
   'Für die Passwortsperre fehlt das Passwort.': 'The password lock has no password.',
-  'Für eine Wildcard-Domain braucht Strix Zugang zu Ihrem DNS-Anbieter. Hinterlegen Sie ihn unter Zertifikate, Ausstellung.':
-    'For a wildcard domain Strix needs access to your DNS provider. Add it under Certificates, Issuance.',
-  'In dieser internen Installation braucht jedes Zertifikat Zugang zu Ihrem DNS-Anbieter. Hinterlegen Sie ihn unter Zertifikate, Ausstellung.':
-    'In this internal installation every certificate needs access to your DNS provider. Add it under Certificates, Issuance.',
   'Bitte wählen Sie den DNS-Anbieter, bei dem die Domain liegt.':
     'Please select the DNS provider that hosts the domain.',
   'Die Domains ändern sich. Dafür wird ein neues Zertifikat beantragt.':
@@ -193,12 +189,6 @@ export const proxyForms: Dictionary = {
   'DNS-Anbieter für die Wildcard':
     'DNS provider for the wildcard',
   'Zertifikat über DNS': 'Certificate via DNS',
-  'Eine Wildcard geht nur mit Zugang zu Ihrem DNS-Anbieter. Es ist noch keiner hinterlegt.':
-    'A wildcard only works with access to your DNS provider. None has been added yet.',
-  'Intern geht es nur mit Zugang zu Ihrem DNS-Anbieter. Es ist noch keiner hinterlegt.':
-    'Internally this only works with access to your DNS provider. None has been added yet.',
-  'Den Zugang hinterlegen Sie einmal unter Zertifikate, Ausstellung. Er gilt auch für jede Erneuerung.':
-    'You add the access once under Certificates, Issuance. It also covers every renewal.',
   'Interne Installation: das Zertifikat wird über DNS ausgestellt.': 'Internal installation: the certificate is issued via DNS.',
   'Interne Installation: ausgestellt wird über {hook}.': 'Internal installation: issued via {hook}.',
   'DNS-Einträge': 'DNS records',

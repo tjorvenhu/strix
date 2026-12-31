@@ -94,6 +94,32 @@ describe('INWX', () => {
     expect(new Set(usedCodes).size).toBe(2);
   });
 
+  it('meldet sich für mehrere Anfragen mit abgelaufener Sitzung einmal neu an', async () => {
+    const token = access({ marker: 'parallel' });
+    const ask = () => inwx.listRecords(token, ZONE, ['www.example.org']);
+    await ask();
+    sessions.clear();
+    await expect(Promise.all([ask(), ask(), ask()])).resolves.toEqual([[], [], []]);
+    expect(ran('account.login')).toHaveLength(2);
+  });
+
+  it('vergibt die Codes nacheinander, auch über zwei Zugänge zum selben Konto', async () => {
+    vi.useFakeTimers({ now: new Date('2027-01-01T11:00:05Z') });
+    tfa = 'GOOGLE-AUTH';
+    const all = Promise.all(
+      ['a', 'b', 'c'].map((marker) => inwx.listRecords(access({ marker, INWX_Shared_Secret: SECRET }), ZONE, ['www.example.org']))
+    );
+    await vi.advanceTimersByTimeAsync(60_000);
+    await expect(all).resolves.toEqual([[], [], []]);
+    expect(new Set(usedCodes).size).toBe(3);
+  });
+
+  it('wartet nicht auf eine halbe Minute, die nur vor dem Zurückstellen der Uhr lag', async () => {
+    vi.useFakeTimers({ now: new Date('2027-01-01T09:00:05Z') });
+    tfa = 'GOOGLE-AUTH';
+    await expect(inwx.listRecords(access({ marker: 'uhr', INWX_Shared_Secret: SECRET }), ZONE, ['www.example.org'])).resolves.toEqual([]);
+  });
+
   it('sagt, was zu tun ist, wenn das Geheimnis fehlt oder das Passwort nicht stimmt', async () => {
     await expect(inwx.listZones(access({ INWX_Password: 'falsch' }))).rejects.toThrow('INWX hat die Zugangsdaten abgelehnt');
     tfa = 'GOOGLE-AUTH';

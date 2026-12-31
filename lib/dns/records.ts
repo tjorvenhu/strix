@@ -8,12 +8,12 @@
  * ── Was je Anbieter anders ist ──
  *
  * Steht in `PROVIDER_RULES` und sonst nirgends: ob es einen Proxy gibt und was
- * „keine eigene TTL" heißt. Wer schreibt, fragt dort, statt den Anbieter beim
- * Namen zu kennen.
+ * „keine eigene TTL" heißt, und wie lange ein neuer Eintrag braucht. Wer
+ * schreibt, fragt dort, statt den Anbieter beim Namen zu kennen.
  */
 
 import { ipv6Bytes } from './dns-wire';
-import type { DnsProviderId } from './zones';
+import { DNS_PROVIDER_IDS, type DnsProviderId } from './zones';
 
 /** Cloudflare: 1 heißt „automatisch", sonst mindestens 60 Sekunden. */
 export const TTL_AUTO = 1;
@@ -35,14 +35,22 @@ export interface ProviderRules {
    * Die Meldung „der Token sieht: …" gibt es dort deshalb nicht.
    */
   listsZones: boolean;
+  /**
+   * So lange darf ein neuer Eintrag brauchen, bis ihn alle Nameserver zeigen, wenn
+   * fünf Minuten (`VISIBLE_LIMIT_MS`) zu knapp sind. Die Werte sind die von lego.
+   */
+  visibleLimitMs?: number;
 }
+
+const MINUTE_MS = 60_000;
+const VISIBLE_LIMIT_MS = 5 * MINUTE_MS;
 
 export const PROVIDER_RULES: Record<DnsProviderId, ProviderRules> = {
   cloudflare: { proxy: true, defaultTtl: TTL_AUTO, listsZones: true },
   hetzner: { proxy: false, defaultTtl: null, listsZones: true },
-  ionos: { proxy: false, defaultTtl: null, listsZones: true },
-  netcup: { proxy: false, defaultTtl: null, listsZones: false },
-  inwx: { proxy: false, defaultTtl: null, listsZones: true },
+  ionos: { proxy: false, defaultTtl: null, listsZones: true, visibleLimitMs: 15 * MINUTE_MS },
+  netcup: { proxy: false, defaultTtl: null, listsZones: false, visibleLimitMs: 15 * MINUTE_MS },
+  inwx: { proxy: false, defaultTtl: null, listsZones: true, visibleLimitMs: 6 * MINUTE_MS },
   desec: { proxy: false, defaultTtl: null, listsZones: true },
   ovh: { proxy: false, defaultTtl: null, listsZones: true },
   route53: { proxy: false, defaultTtl: null, listsZones: true },
@@ -51,6 +59,14 @@ export const PROVIDER_RULES: Record<DnsProviderId, ProviderRules> = {
   rfc2136: { proxy: false, defaultTtl: null, listsZones: false },
   infoblox: { proxy: false, defaultTtl: null, listsZones: false },
 };
+
+export const visibleLimit = (id: DnsProviderId): number => PROVIDER_RULES[id].visibleLimitMs ?? VISIBLE_LIMIT_MS;
+
+/**
+ * So lange kann ein Vorgang mit Zertifikat dauern: der langsamste Anbieter, dazu Prüfung,
+ * Ausstellung und Neuladen. Wer auf einen Lauf wartet, gibt nicht früher auf.
+ */
+export const CERTIFICATE_RUN_MS = Math.max(...DNS_PROVIDER_IDS.map(visibleLimit)) + 5 * MINUTE_MS;
 
 /** Ein Eintrag, wie Strix ihn führt, bei jedem Anbieter gleich. */
 export interface DnsRecord {

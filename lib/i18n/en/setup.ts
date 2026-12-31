@@ -104,7 +104,7 @@ export const setup: Dictionary = {
   "DNS-Zugangsdaten prüfen": "Check DNS credentials",
   "Zertifikat ausstellen": "Issue certificate",
   "Strix wurde neu gestartet, während die Einrichtung lief. Bitte führen Sie sie erneut aus. Was schon eingerichtet ist, wird dabei nicht wiederholt.": "Strix was restarted while the setup was running. Please run it again. What is already set up will not be repeated.",
-  "Der Vorgang lief nach acht Minuten noch. Sein Ergebnis steht im Protokoll des Reverse-Proxys.": "The operation was still running after eight minutes. Its result is in the reverse proxy log.",
+  "Der Vorgang lief nach zwanzig Minuten noch. Sein Ergebnis steht im Protokoll des Reverse-Proxys.": "The operation was still running after twenty minutes. Its result is in the reverse proxy log.",
   "Der Vorgang nennt keinen Grund.": "The operation gives no reason.",
   "Nicht nötig.": "Not needed.",
   "Die HAProxy-Konfiguration ist nicht lesbar. Der Grund steht in der Übersicht.": "The HAProxy configuration cannot be read. The overview shows the reason.",

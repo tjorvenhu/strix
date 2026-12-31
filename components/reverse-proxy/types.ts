@@ -31,6 +31,8 @@ export interface ProxyRow {
   /** Die eingerichteten DNS-Anbieter. Leer heißt: keine
    *  Wildcard ausstellbar, denn HTTP-01 kann sie nicht. */
   dnsHooks: string[];
+  /** Die Domains mit einem CNAME-Weg. Ihr Zertifikat braucht keinen DNS-Anbieter. */
+  delegated: string[];
   /** Intern oder öffentlich. Bei `internal` geht jedes Zertifikat über DNS-01. */
   exposure: Exposure;
   /** `upload`: Strix beantragt nie selbst, ein Ziel braucht ein vorhandenes Zertifikat. */

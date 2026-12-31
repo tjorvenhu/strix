@@ -12,14 +12,13 @@
 import { getSettings, updateSettings } from '../settings';
 import { LOCAL_SERVER_ID, getServer } from '../helpers';
 import { ApiError } from '../api';
+import { CERTIFICATE_RUN_MS } from '../dns/records';
 import { msg } from '../i18n/translate';
 import { FORMER_ADMIN_ACL, HAPROXY_CFG, publicShield } from './config';
 import { patchProxySettings } from './api-actions';
 import { probeProxy } from './provision';
 import { waitForRun, type HaproxyActor } from './runner';
 import { DEFAULT_SHIELD, guessShield, parseShield, readShieldInput, usesBotLine, type ShieldSettings } from './shield';
-
-const RUN_TIMEOUT_MS = 10 * 60_000;
 
 function unpark(stored: string | null): ShieldSettings {
   if (!stored) return DEFAULT_SHIELD;
@@ -57,7 +56,7 @@ export async function switchExperimental(enabled: boolean, actor: HaproxyActor):
   const undo = () => updateSettings({ experimental: before.experimental, shieldParked: before.shieldParked });
   try {
     const { runId } = await patchProxySettings({ shield: { ...shield, replace: true } }, actor, { internal: true });
-    void waitForRun(runId, RUN_TIMEOUT_MS)
+    void waitForRun(runId, CERTIFICATE_RUN_MS)
       .then((run) => (run.status === 'error' || run.status === 'cancelled' ? undo() : undefined))
       .catch((err: unknown) => console.error('[experimentell] Ausgang des Laufs unbekannt:', err));
     return runId;

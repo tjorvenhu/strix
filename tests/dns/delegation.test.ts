@@ -256,6 +256,15 @@ describe('Beim Ausstellen', () => {
     expect(acmeDns.requests.filter((request) => request.url.endsWith('/update'))).toHaveLength(0);
   });
 
+  it('sieht für die Domain und ihre Wildcard nur einmal nach', async () => {
+    await createDelegation({ domain: 'example.org', server: 'auth.example.net' }, actor, 'de');
+    cname(net.outside, 'a1.auth.example.net');
+    const delegation = vi.fn((domain: string) => delegationRoute(domain, () => undefined));
+    await dnsSolver({ access: null, wait: 0, log: () => undefined, delegation }).present(proofs);
+    expect(delegation).toHaveBeenCalledTimes(1);
+    expect(acmeDns.requests.filter((request) => request.url.endsWith('/update'))).toHaveLength(2);
+  });
+
   it('nennt die Domain, für die es keinen Weg gibt', async () => {
     await expect(solver().present([{ ...proofs[0], domain: 'app.example.com' }])).rejects.toThrow('app.example.com: ');
   });

@@ -1400,7 +1400,9 @@ konnte das Ausstellen über Nacht kaputt machen. Seit 0.9 spricht Strix ACME (RF
   Der Pfad bleibt, weil das Compose-File auf dem Server steht und nicht im Abbild: dort ist
   das Volume eingehängt.
 - **Außer bei eigenen Nameservern fragt Strix die Nameserver der Zone**, jeden einzeln, bis alle
-  den TXT-Eintrag zeigen, höchstens fünf Minuten. Die Zertifizierungsstelle fragt dieselben,
+  den TXT-Eintrag zeigen, höchstens fünf Minuten, bei INWX sechs, bei netcup und IONOS 15
+  (`visibleLimitMs` in `PROVIDER_RULES`). Wer auf einen Lauf mit Zertifikat wartet, nimmt
+  `CERTIFICATE_RUN_MS`: das längste davon und fünf Minuten für den Rest. Die Zertifizierungsstelle fragt dieselben,
   und sieht einer den Eintrag noch nicht, ist die Prüfung gescheitert und nicht vertagt. Wer
   dreimal nicht antwortet, zählt nicht. Ist keiner zu fragen (Port 53 gesperrt), wartet Strix
   60 Sekunden.

@@ -3,6 +3,7 @@ import { readFileSync } from 'fs';
 import {
   parseImport,
   assessImport,
+  importHooks,
   certificateLoad,
   importTextError,
   newScopeError,
@@ -618,6 +619,16 @@ describe('assessImport: gegen den Stand von Strix', () => {
     expect(internal.find((e) => e.key === 'tcp:5432')!.state).toBe('ready');
   });
 
+  it('fragt nach dem DNS-Anbieter nur, wo der Import einen braucht', () => {
+    const several = { dnsHooks: ['dns_cf', 'dns_ovh', 'dns_delegation'] };
+    expect(importHooks(RESULT.entries, env(several))).toEqual(['dns_cf', 'dns_ovh']);
+    // Der CNAME-Weg allein ist keine Wahl, und wo er alle Domains deckt, braucht es keine.
+    expect(importHooks(RESULT.entries, env({ dnsHooks: ['dns_cf', 'dns_delegation'] }))).toEqual([]);
+    const wildcard = RESULT.entries.filter((e) => e.key === 'http:*.apps.example.org');
+    expect(importHooks(wildcard, env({ ...several, delegated: ['apps.example.org'] }))).toEqual([]);
+    expect(importHooks([entry('http:lb.example.org')], env(several))).toEqual([]);
+  });
+
   it('ohne acme.sh ist kein Eintrag mit Domain möglich', () => {
     const assessed = assessImport(RESULT.entries, env({ acmeReady: false }));
     expect(assessed.filter((e) => e.state === 'ready').every((e) => e.kind === 'tcp')).toBe(true);
@@ -815,6 +826,14 @@ describe('Healthcheck, Reserve, Umschreibung und Komprimierung', () => {
     expect(found.service).toMatchObject({ healthcheck: true });
     expect(found.service).not.toHaveProperty('healthcheckStatus');
     expect(found.notes.join()).toContain('Bisher: „option httpchk HEAD /"');
+  });
+
+  it('nennt eine Folge von Prüfungen nicht dieselbe', () => {
+    const send = (uri: string) => `http-check send meth GET uri ${uri}`;
+    const notes = (...lines: string[]) => read('option httpchk', ...lines, SERVER).notes.join();
+    expect(notes(send('/a'), 'http-check expect status 200')).not.toContain('Bisher:');
+    expect(notes(send('/a'), 'http-check expect status 200', send('/b'), 'http-check expect status 204')).toContain('Bisher:');
+    expect(notes(send('/a'), 'http-check expect status 200', 'http-check expect status 204')).toContain('Bisher:');
   });
 
   it('übernimmt eine Reserve, ohne ihr Gewicht und ihre Marke', () => {

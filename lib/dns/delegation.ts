@@ -149,6 +149,7 @@ async function openTarget(row: DnsDelegation): Promise<ChallengeRoute> {
     name: row.target,
     zone: null,
     ownServer: false,
+    visibleLimitMs: 0,
     async place(value) {
       await updateAcmeDns(server, access, value);
       return async () => undefined;

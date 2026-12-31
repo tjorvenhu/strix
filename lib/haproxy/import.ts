@@ -86,7 +86,7 @@ import {
   type CreateStreamInput,
   type StreamBalance,
 } from './streams';
-import { planChallenge } from './challenge';
+import { openHooks, planChallenge, type ChallengePlan } from './challenge';
 import { customProblems } from './custom-lines';
 import { readForeignCheck, readForeignCompression, readForeignRewrite, type ForeignCheck } from './import-options';
 import { readHealthcheckInput, validateHealthcheck, type HealthcheckOptions } from './healthcheck';
@@ -2343,6 +2343,34 @@ export function assessImport(
   return withTranslator(translator, () => assessEntries(entries, env));
 }
 
+function planFor(domains: string[], env: ImportEnvironment, dnsHook: string | null): ChallengePlan {
+  return planChallenge(
+    domains,
+    {
+      exposure: env.exposure,
+      dnsHook,
+      source: env.source ?? 'acme',
+      // Für die Regel unerheblich, ausgestellt wird erst im Lauf.
+      acmeServer: '',
+      httpReachable: env.httpReachable ?? false,
+    },
+    env.dnsHooks,
+    env.delegated
+  );
+}
+
+const covered = (domains: string[], env: ImportEnvironment) => findCertificateFor(env.certificates ?? [], domains) !== null;
+
+/** Die DNS-Anbieter, zwischen denen für diesen Import zu wählen ist. Leer: es gibt nichts zu wählen. */
+export function importHooks(entries: ImportEntry[], env: ImportEnvironment): string[] {
+  for (const { service, problems } of entries) {
+    if (!service || problems.length > 0 || covered(service.domains, env)) continue;
+    const hooks = openHooks(planFor(service.domains, env, null));
+    if (hooks.length > 1) return hooks;
+  }
+  return [];
+}
+
 function assessEntries(entries: ImportEntry[], env: ImportEnvironment): AssessedEntry[] {
   const services = parseHaproxyConfig(env.config);
   const taken: string[] = [];
@@ -2364,9 +2392,8 @@ function assessEntries(entries: ImportEntry[], env: ImportEnvironment): Assessed
           id: null,
         };
       }
-      const covered = findCertificateFor(env.certificates ?? [], entry.service.domains) !== null;
-      const source = env.source ?? 'acme';
-      if (!covered && !env.acmeReady && source === 'acme') {
+      const present = covered(entry.service.domains, env);
+      if (!present && !env.acmeReady && (env.source ?? 'acme') === 'acme') {
         return {
           ...entry,
           state: 'blocked',
@@ -2374,20 +2401,8 @@ function assessEntries(entries: ImportEntry[], env: ImportEnvironment): Assessed
           id: null,
         };
       }
-      const plan = planChallenge(
-        entry.service.domains,
-        {
-          exposure: env.exposure,
-          dnsHook: env.dnsHook,
-          source,
-          // Für die Regel unerheblich, ausgestellt wird erst im Lauf.
-          acmeServer: '',
-          httpReachable: env.httpReachable ?? false,
-        },
-        env.dnsHooks,
-        env.delegated
-      );
-      if (!covered && plan.method === 'unavailable') {
+      const plan = planFor(entry.service.domains, env, env.dnsHook);
+      if (!present && plan.method === 'unavailable') {
         return { ...entry, state: 'blocked', reason: t(plan.message), id: null };
       }
       const id = assignServiceId(env.config, entry.service, taken);
@@ -2421,6 +2436,7 @@ export interface ImportPreview {
   scopes: { name: string; label: string }[];
   suggestedScope: string;
   exposure: Exposure;
+  /** Siehe `importHooks`. */
   dnsHooks: string[];
   acmeReady: boolean;
 }

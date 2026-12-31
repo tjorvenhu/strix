@@ -37,6 +37,12 @@ const API = 'https://ccp.netcup.net/run/webservice/servers/endpoint.php?JSON';
 /** So lang ist ein Schlüssel der neuen API. */
 const REST_KEY_LENGTH = 64;
 
+/**
+ * „Diese Zone gibt es hier nicht" (5028) und „das ist kein Domainname" (4013). Die Beschreibung
+ * nennt keine Codes, beide stehen so im Hook `dns_netcup` von acme.sh.
+ */
+const NO_ZONE = [5028, 4013];
+
 interface Answer<T> {
   status: string;
   statuscode: number;
@@ -137,8 +143,9 @@ export const netcup: DnsProvider & Required<Pick<DnsProvider, 'probe'>> = {
     withSession(token, async (ask): Promise<ProviderZone[]> => {
       for (const domainname of zoneCandidates(normalizeDomain(near ?? '').replace(/^\*\./, ''))) {
         const answer = await ask('infoDnsZone', { domainname });
-        // Jede Absage heißt hier: das ist keine Zone dieses Kontos. Der Zugang selbst gilt, die Sitzung steht.
         if (answer.status === 'success') return [{ id: domainname, name: domainname, delegated: null }];
+        // Eine Ratengrenze oder Störung sagt nichts über die Zone.
+        if (!NO_ZONE.includes(Number(answer.statuscode))) throw failed(answer);
       }
       return [];
     }),

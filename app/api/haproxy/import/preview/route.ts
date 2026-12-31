@@ -9,9 +9,11 @@ import { bindConflict } from '@/lib/haproxy/streams';
 import {
   IMPORT_MAX_BYTES,
   assessImport,
+  importHooks,
   importTextError,
   parseImport,
   suggestScopeName,
+  type ImportEnvironment,
   type ImportPreview,
 } from '@/lib/haproxy/import';
 import { getServer, LOCAL_SERVER_ID } from '@/lib/helpers';
@@ -69,28 +71,25 @@ export async function POST(request: Request) {
     const allScopes = parseScopes(probe.raw);
     const scopes = allScopes.filter((scope) => scope.complete);
 
+    const env: ImportEnvironment = {
+      config: probe.raw,
+      exposure,
+      dnsHooks: probe.dnsHooks,
+      delegated: probe.delegated,
+      dnsHook,
+      source: settings.certificateSource,
+      httpReachable: challengeFor(settings, dnsHook).httpReachable,
+      certificates: await readCoverage(server),
+      acmeReady: probe.acmeReady,
+      busyPorts,
+    };
     const preview: ImportPreview = {
-      entries: assessImport(
-        result.entries,
-        {
-          config: probe.raw,
-          exposure,
-          dnsHooks: probe.dnsHooks,
-          delegated: probe.delegated,
-          dnsHook,
-          source: settings.certificateSource,
-          httpReachable: challengeFor(settings, dnsHook).httpReachable,
-          certificates: await readCoverage(server),
-          acmeReady: probe.acmeReady,
-          busyPorts,
-        },
-        t
-      ),
+      entries: assessImport(result.entries, env, t),
       skipped: result.skipped,
       scopes: scopes.map((scope) => ({ name: scope.name, label: scope.label })),
       suggestedScope: suggestScopeName(allScopes),
       exposure,
-      dnsHooks: probe.dnsHooks,
+      dnsHooks: importHooks(result.entries, env),
       acmeReady: probe.acmeReady,
     };
     return ok(preview);

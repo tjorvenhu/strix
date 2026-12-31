@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   challengeChoice,
   needsDnsChallenge,
+  openHooks,
   planChallenge,
   type ChallengeChoice,
   type ChallengePlan,
@@ -195,6 +196,16 @@ describe('mit einem CNAME-Weg', () => {
     const message = text(via(PLAIN, ['example.org'], ['dns_delegation']));
     expect(message).toContain('Für app.example.org fehlt der CNAME-Weg');
     expect(text(via(PLAIN, ['example.org'], ['dns_cf', 'dns_delegation'], 'dns_delegation'))).toContain('fehlt der CNAME-Weg');
+  });
+
+  it('stellt zur Wahl, was auch der Server verlangt, und den CNAME-Weg nie', () => {
+    const hooks = ['dns_cf', 'dns_delegation'];
+    // Ein CNAME-Weg für eine andere Domain ist kein zweiter Anbieter.
+    expect(openHooks(via(PLAIN, ['example.net'], hooks))).toEqual(['dns_cf']);
+    expect(openHooks(via(WILDCARD, ['example.org'], [...hooks, 'dns_ovh']))).toEqual(['dns_delegation']);
+    expect(openHooks(via(PLAIN, ['example.net'], [...hooks, 'dns_ovh']))).toEqual(['dns_cf', 'dns_ovh']);
+    expect(openHooks(via(PLAIN, ['example.net'], ['dns_delegation']))).toEqual([]);
+    expect(openHooks(via(PLAIN, [], [...hooks, 'dns_ovh'], null, 'public'))).toEqual([]);
   });
 
   it('nimmt für den Rest den Anbieter, den es gibt', () => {

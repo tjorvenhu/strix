@@ -126,7 +126,8 @@ jeder Aufrufer dazu, worum es ihm geht:
 - `assertWritable(token, zone)` gibt es nur, wo Lesen und Ändern zweierlei sind
   (RFC 2136, OVH). `connect.ts` ruft es vor dem Speichern.
 - `probe(token)` prüft einen Zugang, bevor eine Domain feststeht. Es gibt ihn nur, wo
-  `listZones` ohne Domain nichts nennt; bei den anderen ist die Liste die Prüfung.
+  `listZones` ohne Domain nichts nennt oder ein gültiger Schlüssel die Liste nicht sehen darf
+  (OVH); bei den anderen ist die Liste die Prüfung.
 
 Wer aufzählen kann, darf `near` und `names` übergehen. Für einen neuen Aufrufer heißt
 das: immer mitgeben, sonst liest er bei RFC 2136 nichts.
@@ -148,6 +149,9 @@ und deshalb liest jede Stelle über `providerOf(zone)` und nie über das Feld
 | Kennung eines Eintrags | die des Anbieters | Name, Art und Wert | Name, Art und Wert (wie auf der Leitung) | die des Anbieters (`_ref`) |
 | Notiz am Eintrag (`comment`) | ja | ja | gibt es nicht | ja |
 | ob die Nameserver auf den Anbieter zeigen (`delegated`) | ja | ja | `null`, er ist selbst der Nameserver | `null` |
+
+Wie lange ein neuer Eintrag brauchen darf, bis ihn alle Nameserver zeigen, steht dort auch
+(`visibleLimitMs`): 15 Minuten bei netcup und IONOS, sechs bei INWX, sonst fünf.
 
 Die übrigen acht stehen unter „Die Anbieter ohne eigenes Kapitel". Einen Proxy und Notizen
 kennt dort keiner, und eine Zone aufzählen kann nur netcup nicht.
@@ -402,11 +406,11 @@ Namen, einen davon entfernen, CNAME, Adresse ändern. Die Oberfläche sagt es an
 | | führt | Eigenheiten |
 |---|---|---|
 | IONOS | einzelne Einträge | Namen voll, Ziele ohne Punkt. Abgeschaltete Einträge zählen nicht, Sekundärzonen auch nicht |
-| netcup | einzelne Einträge | je Vorgang anmelden und abmelden, die Zone wird gesucht, eine TTL je Eintrag gibt es nicht. Die neue API von netcup (Schlüssel mit 64 Zeichen) setzt nur Einträge für Zertifikate: Strix erkennt ihren Schlüssel und sagt, welcher hierher gehört |
-| INWX | einzelne Einträge | Sitzung über ein Cookie, bleibt im Speicher. Mit zweitem Faktor rechnet Strix den Code. INWX nimmt denselben kein zweites Mal, dann wartet Strix bis zur nächsten halben Minute. TTL ab 300. Verlangt das Konto eine TAN per SMS, geht es nicht |
+| netcup | einzelne Einträge | je Vorgang anmelden und abmelden, die Zone wird gesucht (nur 5028 und 4013 heißen „keine Zone“, alles andere ist ein Fehler), eine TTL je Eintrag gibt es nicht. Die neue API von netcup (Schlüssel mit 64 Zeichen) setzt nur Einträge für Zertifikate: Strix erkennt ihren Schlüssel und sagt, welcher hierher gehört |
+| INWX | einzelne Einträge | Sitzung über ein Cookie, bleibt im Speicher. Mit zweitem Faktor rechnet Strix den Code. INWX nimmt denselben kein zweites Mal, dann wartet Strix bis zur nächsten halben Minute, mehrere Anmeldungen nacheinander. TTL ab 300. Verlangt das Konto eine TAN per SMS, geht es nicht |
 | deSEC | Sätze | ein Satz wird als Ganzes ersetzt, ohne Vorbedingung. TTL meist ab 3600. 15 Änderungen je Minute und 100 je Stunde und Domain |
-| OVHcloud | einzelne Einträge | jede Anfrage unterschrieben, mit der Uhrzeit von OVH. Ein Schlüssel nur für eine Zone darf die Liste nicht sehen: gefragt wird zuerst nach der Zone. Beim Anbinden prüft Strix, ob Anlegen und Entfernen erlaubt sind. Jede Änderung gilt erst nach `refresh` |
-| Route 53 | Sätze | alter Satz weg und neuer hin in einem Auftrag, der ganz gilt oder gar nicht. Ein Alias und Sätze mit Gewichtung bleiben unberührt. Strix wartet bis zu 45 Sekunden, bis alle Nameserver die Änderung kennen |
+| OVHcloud | einzelne Einträge | jede Anfrage unterschrieben, mit der Uhrzeit von OVH (stündlich und nach einem Signaturfehler neu geholt). Ein Schlüssel nur für eine Zone darf die Liste nicht sehen: gefragt wird zuerst nach der Zone, und die Vorabprüfung liest `/auth/currentCredential`. Beim Anbinden prüft Strix, ob Anlegen und Entfernen erlaubt sind. Jede Änderung gilt erst nach `refresh`: Strix wiederholt ihn, und scheitert er ganz, nimmt es den neuen Eintrag wieder weg |
+| Route 53 | Sätze | alter Satz weg und neuer hin in einem Auftrag, der ganz gilt oder gar nicht. Ein Alias und Sätze mit Gewichtung bleiben unberührt. Strix wartet bis zu 45 Sekunden, bis alle Nameserver einen neuen Wert kennen, beim Entfernen nicht |
 | Azure DNS | Sätze | Token für eine Stunde, bleibt im Speicher. `If-Match` schützt vor Überschreiben. Nur die öffentliche Cloud |
 | DigitalOcean | einzelne Einträge | Ziele mit Punkt schreiben, ohne lesen, `@` für die Domain selbst |
 
@@ -446,7 +450,7 @@ unter „Anderer Anbieter", über die API und über MCP. Die Oberfläche nennt e
 - **Ein CNAME geht vor.** Steht für einen Namen einer bereit, geht der TXT-Eintrag dorthin,
   auch wenn der Vorgang einen Anbieter nennt: neben einem CNAME nähme der keinen an. Namen
   ohne CNAME im selben Zertifikat gehen über den Anbieter. Haben alle einen, muss niemand
-  einen Anbieter nennen (`planChallenge`). In `dnsHooks` und beim Zertifikat steht dann
+  einen Anbieter nennen (`planChallenge`, im Formular dieselbe Funktion). In `dnsHooks` und beim Zertifikat steht dann
   `dns_delegation`, eine feste Kennung.
 - **Eine Prüfung** (`checkDelegation`): hinter dem Knopf „Prüfen", beim Laden der Liste und vor
   jedem Antrag, beim Ausstellen wie beim Erneuern. Fehlt der Eintrag, scheitert der Antrag

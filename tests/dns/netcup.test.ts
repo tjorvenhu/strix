@@ -11,6 +11,8 @@ const ZONE = { id: 'example.org', name: 'example.org' };
 let records: Record<string, unknown>[] = [];
 let session: string | null = null;
 let counter = 0;
+/** Gesetzt: so antwortet netcup auf jede Frage nach einer Zone. */
+let trouble: { statuscode: number; message: string } | null = null;
 
 const done = (responsedata: unknown = '') => ({ body: { status: 'success', statuscode: 2000, responsedata } });
 const refused = (statuscode: number, longmessage: string) => ({ body: { status: 'error', statuscode, shortmessage: 'Error', longmessage, responsedata: '' } });
@@ -29,6 +31,7 @@ fakeFetch(({ json }) => {
     session = null;
     return done();
   }
+  if (action === 'infoDnsZone' && trouble) return refused(trouble.statuscode, trouble.message);
   if (param.domainname !== 'example.org') return refused(5028, 'Zone not found.');
   if (action === 'updateDnsRecords') {
     for (const { deleterecord, ...record } of (param.dnsrecordset as { dnsrecords: Record<string, unknown>[] }).dnsrecords) {
@@ -43,6 +46,7 @@ fakeFetch(({ json }) => {
 beforeEach(() => {
   records = [];
   session = null;
+  trouble = null;
 });
 
 describe('netcup', () => {
@@ -52,6 +56,14 @@ describe('netcup', () => {
     expect(await netcup.listZones(access(), 'a.b.example.org')).toEqual([{ id: 'example.org', name: 'example.org', delegated: null }]);
     expect(actions()).toEqual(['login', 'infoDnsZone', 'infoDnsZone', 'infoDnsZone', 'logout']);
     expect(await netcup.listZones(access(), 'example.com')).toEqual([]);
+  });
+
+  it('hält eine Störung nicht für „keine Zone dieses Kontos“', async () => {
+    trouble = { statuscode: 4013, message: 'Validation Error.' };
+    await expect(netcup.listZones(access(), 'example.org')).resolves.toEqual([]);
+    trouble = { statuscode: 5000, message: 'Too many requests.' };
+    await expect(netcup.listZones(access(), 'example.org')).rejects.toThrow('netcup: Too many requests.');
+    expect(actions().at(-1)).toBe('logout');
   });
 
   it('lässt fremde Einträge stehen und schickt sie gar nicht mit', async () => {

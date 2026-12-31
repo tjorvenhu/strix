@@ -36,7 +36,7 @@
  *
  * `proxied` gibt es nur bei Cloudflare. Das Feld bleibt im Auftrag, weil ein
  * Eintrag dort ohne die Angabe nicht vollständig beschrieben ist; die anderen
- * lesen es nicht. Welche Regeln sonst abweichen (TTL), steht in `PROVIDER_RULES`.
+ * lesen es nicht. Welche Regeln sonst abweichen (TTL, Wartezeit), steht in `PROVIDER_RULES`.
  */
 
 import { azure } from './azure';
@@ -101,7 +101,8 @@ export interface DnsProvider {
   listRecords(token: string, zone: ZoneRef, names?: readonly string[]): Promise<DnsRecord[]>;
   /**
    * Ob der Zugang gilt, bevor eine Domain feststeht. Wirft mit dem Grund. Nur bei einem Anbieter,
-   * der ohne Domain nichts nennt: bei den anderen zeigt es `listZones`.
+   * der ohne Domain nichts nennt oder die Liste nicht jedem Schlüssel gibt (OVH): bei den anderen
+   * zeigt es `listZones`.
    */
   probe?(token: string): Promise<void>;
   /**

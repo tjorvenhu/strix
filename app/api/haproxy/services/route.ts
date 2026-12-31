@@ -51,6 +51,8 @@ interface ProxyRow {
    *  Zone bedient, steht nur in Strix. Leer heißt: keine Wildcard möglich,
    *  und der Dialog sagt das, statt es beim Speichern zu melden. */
   dnsHooks: string[];
+  /** Die Domains mit einem CNAME-Weg. Damit rechnet das Formular `planChallenge` wie die Route. */
+  delegated: string[];
   /** Intern oder öffentlich. Bei `internal` geht jedes Zertifikat über DNS-01,
    *  und das Formular zeigt die Auswahl des Hooks auch ohne Wildcard. */
   exposure: Exposure;
@@ -115,6 +117,7 @@ const UNREAD: Omit<Reading, 'error'> = {
   version: null,
   acmeReady: false,
   dnsHooks: [],
+  delegated: [],
   presentCertificates: [],
   backendCas: [],
   services: [],
@@ -147,14 +150,15 @@ export async function GET(request: Request) {
         readPemCoverage(server),
         readBackendCas(server),
       ]);
-      const { version, acmeReady, dnsHooks, raw } = probe;
+      const { version, acmeReady, dnsHooks, delegated, raw } = probe;
       if (!probe.configReadable) {
-        return { ...UNREAD, version, acmeReady, dnsHooks, error: t('Die HAProxy-Konfiguration ist nicht lesbar.') };
+        return { ...UNREAD, version, acmeReady, dnsHooks, delegated, error: t('Die HAProxy-Konfiguration ist nicht lesbar.') };
       }
       return {
         version,
         acmeReady,
         dnsHooks,
+        delegated,
         presentCertificates,
         backendCas: (authorities ?? []).map((ca) => ca.name),
         // Ohne Hash und Cookie-Wert der Passwortsperre: der Cookie-Wert

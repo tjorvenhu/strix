@@ -164,11 +164,6 @@ export default function ReverseProxyImportPage() {
   const creatingScope = scopeChoice === NEW_SCOPE;
   const scopeName = creatingScope ? newScope.trim() : scopeChoice;
   const scopeError = preview && creatingScope ? newScopeError(newScope, preview.scopes) : null;
-  const needsDns =
-    !!preview &&
-    preview.entries.some(
-      (e) => e.domains.length > 0 && (preview.exposure === 'internal' || e.domains.some((d) => d.startsWith('*.')))
-    );
   const running = runId !== null;
 
   function toggle(key: string, on: boolean) {
@@ -431,7 +426,7 @@ export default function ReverseProxyImportPage() {
                   </div>
                 )}
               </div>
-              {needsDns && preview.dnsHooks.length > 1 && (
+              {preview.dnsHooks.length > 0 && (
                 <div className="form-group">
                   <label className="form-label" htmlFor="importHook">
                     {t('Zugang zum DNS-Anbieter')}

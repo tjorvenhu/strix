@@ -12,10 +12,10 @@ import { useT } from '@/lib/i18n/react';
 /**
  * Einen nie ausgestellten Antrag noch einmal stellen.
  *
- * Ein Dialog und keine Bestätigung, weil bei mehreren DNS-Anbieter einer gewählt
- * werden muss: welcher Anbieter die Zone führt, lässt sich nicht raten. Mit
- * einem Hook oder keinem steht keine Auswahl da, die Route nimmt dann den
- * einen selbst (wie beim Anlegen eines Ziels).
+ * Ein Dialog und keine Bestätigung, weil bei mehreren DNS-Anbietern einer gewählt
+ * werden muss: welcher Anbieter die Zone führt, lässt sich nicht raten. Kommt nur
+ * einer in Frage oder keiner, steht keine Auswahl da, die Route entscheidet dann
+ * selbst (wie beim Anlegen eines Ziels).
  *
  * Der Lauf geht abgekoppelt weiter; die Karte unten rechts zeigt ihn.
  *
@@ -26,6 +26,7 @@ import { useT } from '@/lib/i18n/react';
 interface Props {
   mainDomain: string;
   domains: string[];
+  /** Die für diese Domains in Frage kommen, nicht alle eingerichteten. */
   dnsHooks: string[];
   onIssue: (dnsHook: string | null) => Promise<void>;
   onError?: (message: string) => void;

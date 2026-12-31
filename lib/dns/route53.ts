@@ -196,8 +196,9 @@ export const route53: DnsProvider = rrsetProvider({
       `<?xml version="1.0" encoding="UTF-8"?><ChangeResourceRecordSetsRequest xmlns="https://route53.amazonaws.com/doc/2013-04-01/"><ChangeBatch><Changes>${changes}</Changes></ChangeBatch></ChangeResourceRecordSetsRequest>`
     );
     const change = (textOf(xml, 'Id') ?? '').replace(/^\/change\//, '');
-    // Aufzuräumen eilt nicht: niemand wartet darauf, dass ein Eintrag verschwindet.
-    if (!after || !change) return;
+    // Aufzuräumen eilt nicht: niemand wartet darauf, dass ein Wert verschwindet, auch wenn andere bleiben.
+    const added = after?.values.some((value) => !before?.values.includes(value));
+    if (!added || !change) return;
     for (const delay of SYNC_DELAYS_MS) {
       await pause(delay);
       // Ohne das Recht `GetChange` ist nicht nachzusehen. Angenommen ist die Änderung trotzdem.
