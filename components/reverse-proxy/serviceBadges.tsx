@@ -168,7 +168,7 @@ export function extraBadges(service: HaproxyService, proxy: ProxyRow, readOnlyRe
       tooltip: t('Strix ist über dieses Ziel erreichbar ({url}). Es lässt sich nicht entfernen.', { url: surface.url }),
     },
     !service.editable && { key: 'readonly', icon: <EyeOff size={SIZE} />, label: t('Nur lesbar'), tooltip: readOnlyReason },
-    service.balance !== null && {
+    service.balance !== null && service.servers.length > 1 && {
       key: 'balance',
       icon: <Scale size={SIZE} />,
       label: t(BALANCE_LABELS[service.balance]),

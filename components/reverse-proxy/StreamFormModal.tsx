@@ -175,7 +175,7 @@ export default function StreamFormModal({
     edit?.stream.scope ?? firstSelectable(scopeOptions, [source?.scope, defaultScope])
   );
 
-  /** Ab dem zweiten Ziel wird verteilt, und erst dann bedeutet eine Gewichtung
+  /** Ab dem zweiten Ziel wird verteilt, und erst dann bedeuten Verfahren und Gewichtung
    *  etwas. Dieselbe Regel wie im Lastverteilungs-Formular. */
   const balancing = servers.length > 1;
 
@@ -193,7 +193,7 @@ export default function StreamFormModal({
         weight: balancing ? readWeight(s.weight) : null,
       }))
       .filter((s) => s.target),
-    balance,
+    balance: balancing ? balance : null,
     check,
     // Die Liste hält eine leere Zeile bereit, damit man tippen kann, ohne
     // vorher auf „hinzufügen" zu drücken. Sie ist keine Adresse.
@@ -605,31 +605,33 @@ export default function StreamFormModal({
                   )}
 
                   <div className="form-subsection">
-                    <div className="form-group">
-                      <div className="form-label-row">
-                        <label className="form-label">{t('Verteilverfahren')}</label>
-                        {/* „URI Hash" fehlt in der Auswahl, und das ist kein Versehen:
-                            es liest den angefragten Pfad, und den gibt es in mode tcp nicht. */}
-                        <InfoHint
-                          text={
-                            balance
-                              ? t(STREAM_BALANCE_HINTS[balance])
-                              : t('Es gilt die Vorgabe dieses Reverse-Proxys. „URI Hash“ gibt es nur bei Websites.')
-                          }
+                    {balancing && (
+                      <div className="form-group">
+                        <div className="form-label-row">
+                          <label className="form-label">{t('Verteilverfahren')}</label>
+                          {/* „URI Hash" fehlt in der Auswahl, und das ist kein Versehen:
+                              es liest den angefragten Pfad, und den gibt es in mode tcp nicht. */}
+                          <InfoHint
+                            text={
+                              balance
+                                ? t(STREAM_BALANCE_HINTS[balance])
+                                : t('Es gilt die Vorgabe dieses Reverse-Proxys. „URI Hash“ gibt es nur bei Websites.')
+                            }
+                          />
+                        </div>
+                        <Select
+                          value={balance ?? ''}
+                          onChange={(v) => setBalance(v === '' ? null : (v as StreamBalance))}
+                          options={[
+                            { value: '', label: t('Vorgabe der Konfiguration') },
+                            ...STREAM_BALANCE.map((b) => ({
+                              value: b,
+                              label: t(STREAM_BALANCE_LABELS[b]),
+                            })),
+                          ]}
                         />
                       </div>
-                      <Select
-                        value={balance ?? ''}
-                        onChange={(v) => setBalance(v === '' ? null : (v as StreamBalance))}
-                        options={[
-                          { value: '', label: t('Vorgabe der Konfiguration') },
-                          ...STREAM_BALANCE.map((b) => ({
-                            value: b,
-                            label: t(STREAM_BALANCE_LABELS[b]),
-                          })),
-                        ]}
-                      />
-                    </div>
+                    )}
 
                     <div className="form-subsection-head">
                       <div>

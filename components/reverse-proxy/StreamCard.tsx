@@ -37,7 +37,7 @@ export default function StreamCard({
   const badges: TargetBadge[] = [
     { key: 'health', label: t(state.label), icon: <span className="dot" />, tone: state.tone, tooltip: t(state.tooltip) },
     streamSourceBadge(stream, t),
-    ...(stream.balance
+    ...(stream.balance && stream.servers.length > 1
       ? [{
           key: 'balance',
           icon: <Scale size={12} />,

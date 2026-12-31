@@ -303,6 +303,8 @@ export default function ServiceFormModal({
         ? [{ ...EMPTY_SERVER }, { ...EMPTY_SERVER }]
         : [{ ...EMPTY_SERVER }]
   );
+  /** Verfahren, Gewichtung und Bindung bedeuten erst ab dem zweiten Ziel etwas. */
+  const spreading = balancing && backends.length > 1;
   const [redirectTo, setRedirectTo] = useState(source?.redirect?.to ?? '');
   const [redirectKeepPath, setRedirectKeepPath] = useState(
     source?.redirect?.keepPath ?? false
@@ -530,7 +532,7 @@ export default function ServiceFormModal({
       : backends
           // Die Gewichtung gibt es nur in der Lastverteilung; ohne sie steht in
           // der Zeile keine `weight`-Angabe.
-          .map((row) => (balancing ? toServerInput(row) : { ...toServerInput(row), weight: null }))
+          .map((row) => (spreading ? toServerInput(row) : { ...toServerInput(row), weight: null }))
           .filter((b) => b.target),
     redirect: redirecting
       ? { to: redirectTo.trim(), keepPath: redirectKeepPath, permanent: redirectPermanent }
@@ -548,8 +550,8 @@ export default function ServiceFormModal({
           // Nur, wo geprüft wird, und nur, wenn einer dasteht: sonst fehlt das Feld.
           ...readVerifyHostInput(route.backendVerifyHost, route.backendTls),
         })),
-    balance: balancing ? balance : null,
-    sticky: balancing && sticky,
+    balance: spreading ? balance : null,
+    sticky: spreading && sticky,
     lockedDomains: effectiveLocked,
     // Nie ein Hash: hier steht nur der Verweis, und ein neues Passwort geht als
     // `lockPassword` daneben mit. Hash und Cookie-Wert entstehen in der Route.
@@ -1512,7 +1514,7 @@ export default function ServiceFormModal({
                     {/* Die Spalte gibt es nur bei der Lastverteilung: ein
                         einzelnes Ziel bekommt ohnehin alles, und ein Feld ohne
                         Frage füllt irgendwann jemand aus. */}
-                    {balancing && <span style={{ width: 76 }}>{t('Gewicht')}</span>}
+                    {spreading && <span style={{ width: 76 }}>{t('Gewicht')}</span>}
                     <span style={{ width: 34 }} />
                   </div>
                   {backends.map((backend, index) => (
@@ -1528,7 +1530,7 @@ export default function ServiceFormModal({
                           stünde danach in dreißig Zeilen, in denen sie vorher
                           nicht stand. Der Platzhalter sagt, was ohne Eintrag
                           gilt. */}
-                      {balancing && (
+                      {spreading && (
                         <input
                           className="form-input"
                           style={{ width: 76, flex: '0 0 76px' }}
@@ -1603,7 +1605,7 @@ export default function ServiceFormModal({
                     <span className="form-hint">{t('Nicht gespeicherte Eingaben gehen dabei verloren.')}</span>
                   </div>
                 )}
-                {balancing && (
+                {spreading && (
                   <span className="form-hint">
                     {rich(
                       'Das Gewicht ist der Anteil eines Ziels im Verhältnis zu den anderen: 2 gegen 1 heißt doppelt so viele Anfragen. Leer heißt, dass keine {weight}-Angabe geschrieben wird und HAProxys Vorgabe gilt (alle gleich). {zero} nimmt ein Ziel aus der Verteilung, ohne seine gebundenen Sitzungen abzuwerfen: der Weg, einen Server in Ruhe herauszunehmen.',
@@ -1626,10 +1628,10 @@ export default function ServiceFormModal({
                 </div>
 
                 {/* ── Verfahren und Bindung ──
-                    Nur im Lastverteilungs-Formular. Bei einem Ziel gibt es
+                    Erst ab dem zweiten Ziel. Bei einem gibt es
                     nichts zu verteilen und nichts zu binden; die Frage stünde
                     dort als Feld, das immer dieselbe Antwort hat. */}
-                {balancing && (
+                {spreading && (
                 <div className="form-subsection">
                   <div className="form-group">
                     <div className="form-label-row">
