@@ -1,7 +1,7 @@
 # Den ganzen Stack lokal prüfen
 
-Was Tests nicht zeigen können: ob Strix mit einem echten HAProxy, einem echten
-acme.sh und der Docker-Engine zusammen funktioniert. Die Dateien hier bauen den
+Was Tests nicht zeigen können: ob Strix mit einem echten HAProxy, einer echten
+Zertifizierungsstelle und der Docker-Engine zusammen funktioniert. Die Dateien hier bauen den
 Stack unter Docker Desktop auf, mit einer Test-Zertifizierungsstelle (Pebble) und
 einer lokalen Registry für die Updates. Alle Befehle aus Git Bash, im
 Projektordner, mit `export MSYS_NO_PATHCONV=1`.
@@ -38,16 +38,14 @@ docker run -d --name strix-pebble --network strix-verify_default --network-alias
   -e PEBBLE_VA_NOSLEEP=1 -e PEBBLE_WFE_NONCEREJECT=0 \
   -v "$(pwd -W)/scripts/verify:/cfg:ro" ghcr.io/letsencrypt/pebble:latest -config /cfg/pebble.json
 docker cp strix-pebble:/test/certs/pebble.minica.pem .data/minica.pem
-docker cp .data/minica.pem strix-verify:/root/.acme.sh/pebble.minica.pem
-docker exec strix-verify sh -c "echo \"CA_BUNDLE='/root/.acme.sh/pebble.minica.pem'\" >> /root/.acme.sh/account.conf"
+docker exec strix-verify mkdir -p /root/.acme.sh/strix-trust
+docker cp .data/minica.pem strix-verify:/root/.acme.sh/strix-trust/pebble.pem
 ```
 
-Dazu den Stack mit `STRIX_ACME_SERVER=https://pebble:14000/dir` starten (vor dem
-ersten Start, die Vorgabe wird bei der Installation von acme.sh gesetzt). Pebble
+Dazu den Stack mit `STRIX_ACME_SERVER=https://pebble:14000/dir` starten. Pebble
 prüft wirklich: es löst die Domain über das DNS von Docker auf und ruft Port 80
 auf. Die Domains `demo.strixtest.example` und `www.strixtest.example` sind in `compose.yml`
 als Aliase des Strix-Containers eingetragen, `/etc/hosts` liest Pebble nicht.
-`HTTPS_INSECURE` in `account.conf` ignoriert acme.sh, es braucht `CA_BUNDLE`.
 
 ## Updates
 

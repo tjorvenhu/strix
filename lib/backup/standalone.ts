@@ -4,7 +4,7 @@
  * Reverse-Proxy weiter, auch wenn es Strix nicht mehr gibt.
  *
  * Was HAProxy allein nicht kann, steht in der Anleitung: Zertifikate erneuern, Sperrlisten
- * auffrischen und die Anmeldung vor Websites, die nur bestimmte Benutzer erreichen.
+ * auffrischen, die Anmeldung vor Websites, die nur bestimmte Benutzer erreichen, und am Captive Portal.
  *
  * Geprüft in `tests/backup/standalone.test.ts`.
  */
@@ -13,6 +13,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { X509Certificate } from 'node:crypto';
 import { parseHaproxyConfig } from '../haproxy/config';
+import { parseStreams, streamLabel } from '../haproxy/streams';
 
 /** Der Ordner im Archiv. */
 export const STANDALONE_DIR = 'haproxy-standalone';
@@ -56,9 +57,11 @@ interface StandaloneFacts {
   certificates: { file: string; domain: string; notAfter: string }[];
   /** Ziele, vor denen die Anmeldung von Strix steht. */
   userLocked: string[];
+  /** Ziele und Ports, die angemeldete Adressen vom Captive Portal durchlassen. */
+  signedIn: string[];
 }
 
-function standaloneReadme({ image, createdAt, certificates, userLocked }: StandaloneFacts): string {
+function standaloneReadme({ image, createdAt, certificates, userLocked, signedIn }: StandaloneFacts): string {
   const expiry = certificates.map((cert) => `  ${cert.notAfter.slice(0, 10)}  ${cert.domain}  (haproxy/certs/${cert.file})`);
   const list = (lines: string[], none: string) => (lines.length > 0 ? lines.join('\n') : `  ${none}`);
   const day = createdAt.toISOString().slice(0, 10);
@@ -89,6 +92,8 @@ ${list(expiry, 'keine Zertifikate')}
   - Sperrlisten bleiben auf dem heutigen Stand.
   - Diese Websites verlangen eine Anmeldung bei Strix und sind ohne nicht erreichbar:
 ${list(userLocked.map((domain) => `  ${domain}`), 'keine')}
+  - Am Captive Portal meldet sich niemand mehr an. Hier kommt darüber niemand durch:
+${list(signedIn.map((name) => `  ${name}`), 'nichts')}
 
 
 HAProxy without Strix (as of ${day})
@@ -117,6 +122,8 @@ ${list(expiry, 'no certificates')}
   - Blocklists stay as they are today.
   - These websites require signing in to Strix and are unreachable without it:
 ${list(userLocked.map((domain) => `  ${domain}`), 'none')}
+  - Nobody can sign in at the captive portal any more. Nobody gets through that way here:
+${list(signedIn.map((name) => `  ${name}`), 'nothing')}
 `;
 }
 
@@ -145,7 +152,8 @@ export function writeStandalone(source: string, target: string, image: string, n
     recursive: true,
     filter: (file) => file === source || belongsIntoStandalone(path.basename(file)),
   });
-  const services = parseHaproxyConfig(fs.readFileSync(path.join(/*turbopackIgnore: true*/ copy, 'haproxy.cfg'), 'utf8'));
+  const config = fs.readFileSync(path.join(/*turbopackIgnore: true*/ copy, 'haproxy.cfg'), 'utf8');
+  const services = parseHaproxyConfig(config);
   fs.writeFileSync(path.join(/*turbopackIgnore: true*/ root, 'docker-compose.yml'), standaloneCompose(image));
   fs.writeFileSync(
     path.join(/*turbopackIgnore: true*/ root, 'README.txt'),
@@ -154,6 +162,10 @@ export function writeStandalone(source: string, target: string, image: string, n
       createdAt: now,
       certificates: readCertificates(path.join(/*turbopackIgnore: true*/ copy, 'certs')),
       userLocked: services.filter((service) => service.userLock).flatMap((service) => service.lockedDomains),
+      signedIn: [
+        ...services.filter((service) => service.portal).flatMap((service) => service.lockedDomains),
+        ...parseStreams(config).filter((stream) => stream.portal).map(streamLabel),
+      ],
     })
   );
 }
