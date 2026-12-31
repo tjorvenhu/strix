@@ -23,7 +23,7 @@ export interface ShieldHit {
 }
 
 /** IPv4 steht in der Tabelle als `::ffff:192.0.2.1`. */
-export function plainAddress(key: string): string {
+function plainAddress(key: string): string {
   return key.replace(/^::ffff:(?=\d+\.\d+\.\d+\.\d+$)/i, '');
 }
 

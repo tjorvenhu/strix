@@ -1,3 +1,4 @@
+import type { StatRates } from './haproxy/stats-parse';
 import type { EnterpriseFeature } from './enterprise-features';
 import type { BundleRelation } from './updates/bundle';
 
@@ -14,9 +15,6 @@ export interface SessionData {
   name: string;
   /** `false` nur, solange ein eingerichteter zweiter Faktor noch nicht gezeigt wurde. */
   twoFactorVerified: boolean;
-  /** Der zweite Faktor ist freiwillig: immer `false`. Das Feld bleibt, weil
-   *  `ToolShell` (`ui/tool/ToolShell.tsx`) es in der Sitzung erwartet. */
-  twoFactorSetupRequired: boolean;
   csrfToken: string;
   /** Die gewählte Sprache der Oberfläche, `null` ohne Wahl. Nur in `/api/auth/me`. */
   locale?: 'de' | 'en' | null;
@@ -155,6 +153,8 @@ export type ConfigVersionCause =
   | 'base-config'
   /** Erlaubte Benutzer angeglichen, nachdem sich ein Konto geändert hat. */
   | 'users'
+  /** Nach einem Update von Strix auf die heutige Fassung der Schutzregeln gebracht. */
+  | 'upgrade'
   /** Vom Hauptknoten gekommen (`lib/sync/apply.ts`). */
   | 'sync'
   /** Außerhalb von Strix geändert, vor dem nächsten Schreiben festgehalten. */
@@ -210,27 +210,12 @@ export interface GeoipTable extends DbDoc {
   lastAttemptError?: string | null;
 }
 
-export interface HaproxyMetric extends DbDoc {
+/** Eine Zeile der Zeitreihe: was in einer Runde über einen Abschnitt lief. */
+export interface HaproxyMetric extends DbDoc, StatRates {
   serverId: string;
   scope: string;
   kind: 'frontend' | 'backend';
   collectedAt: string;
-  requests: number | null;
-  http2xx: number | null;
-  http3xx: number | null;
-  http4xx: number | null;
-  http5xx: number | null;
-  httpOther: number | null;
-  denied: number | null;
-  errors: number | null;
-  retries: number | null;
-  bytesInKb: number | null;
-  bytesOutKb: number | null;
-  responseMs: number | null;
-  totalMs: number | null;
-  queueMs: number | null;
-  sessionsCurrent: number | null;
-  sessionsMax: number | null;
 }
 
 export type DnsZoneStatus = 'ok' | 'error';

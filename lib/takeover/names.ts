@@ -29,7 +29,7 @@ import { parseShield, shieldBlockRange } from '../haproxy/shield';
 import { renameTokens } from '../legacy/config';
 import { msg, type Message } from '../i18n/translate';
 
-export interface NameChange {
+interface NameChange {
   /** Zeile in der ursprünglichen Datei, ab 1. */
   line: number;
   reason: Message;

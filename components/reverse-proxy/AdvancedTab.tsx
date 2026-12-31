@@ -25,7 +25,7 @@ import BackendTlsPick from './BackendTlsPick';
  */
 
 /** Ein Ziel einer Pfad-Regel. Ohne Gewicht: geschrieben würde es nicht. */
-export interface RouteServerRow {
+interface RouteServerRow {
   name: string;
   target: string;
 }
@@ -33,7 +33,7 @@ export interface RouteServerRow {
 /** Eine Pfad-Regel im Formular. `paths` und `servers` sind Listen, weil beide
  *  es in der Konfiguration auch sind. */
 export interface RouteRow {
-  /** Leer: der Name entsteht aus dem Pfad (`namedRoutes`). */
+  /** Leer: der Name entsteht aus dem Pfad (`routeNames`). */
   name: string;
   paths: string[];
   servers: RouteServerRow[];

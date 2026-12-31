@@ -20,10 +20,9 @@
 
 import { insertMetrics } from '../db/metrics-query';
 import { sshExec } from '../ssh';
-import { getSSHConfig } from '../helpers';
+import { getSSHConfig, localServer } from '../helpers';
 import { buildCommand, shellEscape } from '../shell';
 import { HAPROXY_CFG, parseStatsSocket } from './config';
-import { proxyServers } from './internal';
 import {
   hasMeasurement,
   parseProcessInfo,
@@ -212,66 +211,41 @@ const SPLIT = '__STRIX_SPLIT__';
 
 /** Eine Runde. Wirft nie: was schiefging, steht in `errors`. */
 export async function collectHaproxyMetrics(now = Date.now()): Promise<HaproxyMetricsRunResult> {
-  const errors: string[] = [];
   const at = new Date(now).toISOString();
 
-  let servers: Server[] = [];
+  const server = localServer();
+  let probe: Probe;
   try {
-    servers = await proxyServers();
+    probe = await probeProxyStats(server);
   } catch (err) {
-    return { written: 0, proxies: 0, errors: [`Reverse-Proxy nicht ladbar: ${message(err)}`] };
+    return { written: 0, proxies: 0, errors: [`HAProxy: ${message(err)}`] };
   }
 
-  // Aufräumen, damit die Zustandskarten nicht mit entfernten Maschinen wachsen.
-  const live = new Set(servers.map((server) => server.$id));
-  for (const key of lastSeen.keys()) {
-    if (!live.has(key.slice(0, key.indexOf('|')))) lastSeen.delete(key);
-  }
-  for (const id of socketOf.keys()) {
-    if (!live.has(id)) socketOf.delete(id);
-  }
+  /*
+   * Ein Abschnitt, der in dieser Runde fehlt, wird NICHT vergessen: sein
+   * voriger Stand bleibt stehen. Beim nächsten Erfolg entscheidet dann
+   * `usableGap`, ob der Abstand noch als Fenster taugt — und wenn nicht, ist
+   * die Antwort eine Lücke und keine aufsummierte Spitze.
+   */
+  const rows: Parameters<typeof insertMetrics>[0] = [];
+  for (const counters of probe.rows) {
+    const key = keyFor(server.$id, counters);
+    const current: StatSnapshot = { at: probe.at, counters, uptimeSec: probe.uptimeSec };
+    const rates = statRates(lastSeen.get(key) ?? null, current);
+    lastSeen.set(key, current);
 
-  let written = 0;
-  let reached = 0;
+    // Kein Messwert, keine Zeile.
+    if (!hasMeasurement(rates)) continue;
 
-  for (const server of servers) {
-    let probe: Probe;
-    try {
-      probe = await probeProxyStats(server);
-      reached++;
-    } catch (err) {
-      errors.push(`HAProxy: ${message(err)}`);
-      continue;
-    }
-
-    /*
-     * Ein Abschnitt, der in dieser Runde fehlt, wird NICHT vergessen: sein
-     * voriger Stand bleibt stehen. Beim nächsten Erfolg entscheidet dann
-     * `usableGap`, ob der Abstand noch als Fenster taugt — und wenn nicht, ist
-     * die Antwort eine Lücke und keine aufsummierte Spitze.
-     */
-    const rows: Parameters<typeof insertMetrics>[0] = [];
-    for (const counters of probe.rows) {
-      const key = keyFor(server.$id, counters);
-      const current: StatSnapshot = { at: probe.at, counters, uptimeSec: probe.uptimeSec };
-      const rates = statRates(lastSeen.get(key) ?? null, current);
-      lastSeen.set(key, current);
-
-      // Kein Messwert, keine Zeile.
-      if (!hasMeasurement(rates)) continue;
-
-      rows.push({ serverId: server.$id, scope: counters.scope, kind: counters.kind, collectedAt: at, ...rates });
-    }
-
-    try {
-      await insertMetrics(rows);
-      written += rows.length;
-    } catch (err) {
-      errors.push(`Zeitreihe nicht gespeichert: ${message(err)}`);
-    }
+    rows.push({ serverId: server.$id, scope: counters.scope, kind: counters.kind, collectedAt: at, ...rates });
   }
 
-  return { written, proxies: reached, errors };
+  try {
+    await insertMetrics(rows);
+    return { written: rows.length, proxies: 1, errors: [] };
+  } catch (err) {
+    return { written: 0, proxies: 1, errors: [`Zeitreihe nicht gespeichert: ${message(err)}`] };
+  }
 }
 
 function message(err: unknown): string {

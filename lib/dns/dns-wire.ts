@@ -3,14 +3,10 @@
  * ohne Netz: was auf die Leitung geht, lässt sich hier Byte für Byte
  * nachrechnen (`tests/dns/dns-wire.test.ts`).
  *
- * ── Warum es das gibt, obwohl `nsupdate` im Abbild liegt ──
- *
- * Strix ruft `nsupdate` selbst auf und braucht dafür eine Schlüsseldatei.
- * Strix selbst (Zone prüfen, den Eintrag eines Ziels setzen) spricht den
- * Nameserver von hier aus an: das Geheimnis geht dann durch kein Kommando und
- * liegt für Strixs eigene Aufrufe in keiner Datei, die Antwort wird geprüft und
- * nicht aus Text gelesen, und es läuft auch dort, wo es kein `nsupdate` gibt
- * (`pnpm dev`, die Tests).
+ * Strix spricht den Nameserver selbst an, statt `nsupdate` aufzurufen: das
+ * Geheimnis geht dann durch kein Kommando, die Antwort wird geprüft und nicht aus
+ * Text gelesen, und es läuft auch dort, wo es kein `nsupdate` gibt (im Abbild,
+ * unter `pnpm dev`, in den Tests).
  *
  * ── Was hier nicht steht ──
  *
@@ -143,7 +139,8 @@ function ipv4Bytes(address: string): Buffer | null {
   return Buffer.from(bytes);
 }
 
-function ipv6Bytes(address: string): Buffer | null {
+/** Sechzehn Bytes, auch aus einer gekürzten Schreibweise oder einer mit IPv4 am Ende. `null`, wenn es keine ist. */
+export function ipv6Bytes(address: string): Buffer | null {
   let value = address.trim().toLowerCase();
   const mapped = /^(.*:)(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})$/.exec(value);
   if (mapped) {

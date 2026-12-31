@@ -20,8 +20,10 @@ describe('adaptHostConfig', () => {
     expect(notes).toEqual([]);
     expect(missing).toEqual([]);
     const source = HOST_CONFIG.split('\n');
-    for (const entry of changed) expect(source[entry.line! - 1].trim()).toBe(entry.text);
+    for (const entry of changed) if (entry.line !== null) expect(source[entry.line - 1].trim()).toBe(entry.text);
     expect(changed.map((entry) => entry.text)).toEqual([
+      // „option forwardfor“, siehe unten.
+      null,
       'log /dev/log local0',
       'log /dev/log local1 notice',
       'stats socket /run/haproxy/admin.sock mode 660 level admin expose-fd listeners',
@@ -40,6 +42,35 @@ describe('adaptHostConfig', () => {
     expect(lines(text).slice(0, 4)).toEqual([
       'global', 'log stdout format raw local0 info', 'stats socket /run/haproxy/admin.sock mode 660 level admin', 'log 192.0.2.5:514 local0',
     ]);
+  });
+
+  describe('die Adresse des Besuchers', () => {
+    const front = (rules: string, defaults = 'mode http') =>
+      `defaults\n    ${defaults}\nfrontend web\n    bind :80\n    bind :443 ssl crt /etc/haproxy/certs/\n${rules}    default_backend b\n`;
+    const added = (text: string) => lines(adapt(text).text).filter((line) => line === 'option forwardfor').length;
+
+    it('ergänzt sie, wo ein Besucher sie sonst selbst bestimmte, und nennt es', () => {
+      const { text, changed } = adapt(front(''));
+      expect(lines(text).slice(3, 6)).toEqual(['bind :80', 'bind :443 ssl crt /etc/haproxy/certs/', 'option forwardfor']);
+      expect(reasons(changed)).toContain('option forwardfor');
+      expect(changed[0].reason.params).toEqual({ section: 'frontend web' });
+    });
+
+    it('lässt stehen, was sie schon setzt oder kein HTTP über TLS ist', () => {
+      expect(added(front('    http-request set-header X-Forwarded-For %[src]\n'))).toBe(0);
+      expect(added(front('    option forwardfor except 127.0.0.0/8\n'))).toBe(0);
+      expect(added(front('', 'mode http\n    option forwardfor'))).toBe(1);
+      expect(added(front('    mode tcp\n'))).toBe(0);
+      expect(added(front('', 'mode tcp'))).toBe(0);
+      expect(added('defaults a\n    mode http\n    option forwardfor\ndefaults b\n    mode http\nfrontend x from a\n    bind :443 ssl crt /etc/haproxy/certs/\n')).toBe(1);
+      expect(added('defaults\n    mode http\nfrontend x\n    bind :80\n')).toBe(0);
+    });
+
+    it('nennt „if-none“, das dem Besucher glaubt, und ändert es nicht', () => {
+      const { text, notes } = adapt(front('    option forwardfor if-none\n'));
+      expect(text).toContain('option forwardfor if-none');
+      expect(notes).toMatchObject([{ line: 6, text: 'option forwardfor if-none' }]);
+    });
   });
 
   it('stellt Benutzer, Ordner und Zeilen des Dienstes um', () => {

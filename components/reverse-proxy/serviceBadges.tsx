@@ -1,7 +1,7 @@
 import {
   Bot, Cookie, CornerUpRight, EyeOff, GitBranch, KeyRound, Lock, Pause, Scale, ShieldAlert, ShieldCheck, ShieldOff, SlidersHorizontal, Timer, Users,
 } from 'lucide-react';
-import { BALANCE_HINTS, BALANCE_LABELS, locksEveryDomain, type HaproxyService, type ServiceHealth } from '@/lib/haproxy/config';
+import { BALANCE_HINTS, BALANCE_LABELS, isWildcardDomain, locksEveryDomain, type HaproxyService, type ServiceHealth } from '@/lib/haproxy/config';
 import type { HaproxyStream } from '@/lib/haproxy/streams';
 import type { Translator } from '@/lib/i18n/translate';
 import { HEALTH_BADGES, type TargetBadge } from './TargetCard';
@@ -72,6 +72,20 @@ export function protectionBadges(service: HaproxyService, proxy: ProxyRow, { t, 
         : all
           ? t('Nur erreichbar von {addresses}', { addresses })
           : t('Nur von {addresses} erreichbar: {domains}', { addresses, domains: names }),
+    });
+  }
+  /* Am Ziel selbst ist nichts gesperrt, HAProxy hält Besucher trotzdem auf: die Sperre einer
+   * Wildcard trifft jede Domain darunter, auch die eigene eines anderen Ziels. */
+  if (service.lockedBy.length > 0) {
+    const names = proxy.services
+      .filter((other) => service.lockedBy.includes(other.id))
+      .flatMap((other) => other.lockedDomains.filter(isWildcardDomain));
+    badges.push({
+      key: 'locked-by',
+      tone: 'warning',
+      icon: <Lock size={SIZE} />,
+      label: t('Über Wildcard gesperrt'),
+      tooltip: t('Die Sperre von {domains} gilt auch hier.', { domains: names.join(', ') }),
     });
   }
   // Eine Weiterleitung beantwortet HAProxy selbst, davor steht keine Prüfung.

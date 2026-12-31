@@ -14,3 +14,5 @@ node_modules
 .forge
 .DS_Store
 *.pem
+docs
+**/*.md

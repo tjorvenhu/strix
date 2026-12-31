@@ -11,7 +11,7 @@ import type { TargetKind } from './TargetKindDialog';
 import { isSurface, type ProxyRow, type ScopePage } from './types';
 
 /** Eine Weiterleitung hat kein Ziel, das antworten könnte, und ein pausiertes fragt niemand. */
-export type TargetState = ServiceHealth | 'redirect' | 'paused';
+type TargetState = ServiceHealth | 'redirect' | 'paused';
 
 export interface TargetRow {
   id: string;
@@ -51,9 +51,14 @@ export function isTrouble(row: Pick<TargetRow, 'state'>): boolean {
   return row.state === 'down' || row.state === 'partial';
 }
 
+/** Selbst gesperrt oder von der gesperrten Wildcard eines anderen Ziels getroffen. */
+function isLocked(service: HaproxyService): boolean {
+  return service.lockedDomains.length > 0 || service.lockedBy.length > 0;
+}
+
 function guarded(service: HaproxyService, proxy: ProxyRow): boolean {
   return (
-    service.lockedDomains.length > 0 ||
+    isLocked(service) ||
     (!service.redirect && (proxy.botCheck === 'all' || (service.botCheck && proxy.botCheck !== 'off')))
   );
 }
@@ -77,7 +82,7 @@ export function targetRows(proxy: ProxyRow, traffic: TargetTrafficView | null): 
         : service.servers.map((server) => `${server.tls === 'off' ? 'http' : 'https'}://${server.target}`),
       state: service.redirect ? 'redirect' : service.paused ? 'paused' : (proxy.health[service.id] ?? 'unknown'),
       protected: guarded(service, proxy),
-      locked: service.lockedDomains.length > 0,
+      locked: isLocked(service),
       traffic: measured([service.id, ...service.routes.map((route) => routeBackendFor(service.id, route.name))]),
     }));
   const streams = proxy.streams

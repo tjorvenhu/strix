@@ -225,7 +225,6 @@ describe('parseListing und normalizeEntryName', () => {
         '-rw------- root/root      1234 2026-11-24 10:15 ./database.sql',
         'drwxr-xr-x root/root         0 2026-11-24 10:15 haproxy/',
         'lrwxrwxrwx root/root         0 2026-11-24 10:15 haproxy/link -> haproxy.cfg',
-        'tar: irgendwas',
       ].join('\n')
     );
     expect(entries.map((e) => [e.path, e.type, e.sizeBytes, e.linkTarget])).toEqual([
@@ -235,6 +234,13 @@ describe('parseListing und normalizeEntryName', () => {
       ['haproxy/link', 'symlink', 0, 'haproxy.cfg'],
     ]);
     expect(normalizeEntryName('././data/secrets.json')).toBe('data/secrets.json');
+  });
+
+  it('lehnt ab, was es nicht lesen kann, statt es zu übergehen', () => {
+    // Ein Leerzeichen im Namen des Besitzers genügte, und der Verweis kam an der Prüfung vorbei.
+    const entries = parseListing('lrw-r--r-- a b/c             0 1970-01-01 01:00 haproxy/certs -> /etc\n');
+    expect(entries).toMatchObject([{ type: 'other' }]);
+    expect(checkEntries([...COMPLETE, ...entries])).toHaveProperty('error');
   });
 });
 

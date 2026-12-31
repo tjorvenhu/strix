@@ -95,5 +95,3 @@ export function Logo({ background = "auto", width = 160, height, className, pill
     </span>
   )
 }
-
-export default Logo

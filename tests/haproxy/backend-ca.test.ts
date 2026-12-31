@@ -12,10 +12,10 @@ import {
   inspectCaUpload,
   listedCas,
   normalizeCaName,
-  parseCaListing,
   validateCaName,
   type InspectedCa,
 } from '@/lib/haproxy/backend-ca';
+import { parsePemListing } from '@/lib/haproxy/cert-upload';
 import {
   BACKEND_CA_DIR,
   addService,
@@ -268,7 +268,7 @@ describe('auf der Platte', () => {
       writeFileSync(join(cas, 'notiz.txt'), 'nicht gelesen');
       const posix = cas.replace(/\\/g, '/');
       const out = execFileSync('bash', ['-c', caListingCommand(posix)], { encoding: 'utf8' });
-      const read = listedCas(parseCaListing(out));
+      const read = listedCas(parsePemListing(out));
       expect(read.map((ca) => [ca.name, ca.certificates.length])).toEqual([
         ['alt', 1],
         ['intern', 2],

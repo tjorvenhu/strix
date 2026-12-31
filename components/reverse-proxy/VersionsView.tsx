@@ -31,6 +31,7 @@ const CAUSE_LABELS: Record<ConfigVersionCause, string> = {
   ...ACTION_LABELS,
   'base-config': msgid('Grundkonfiguration'),
   users: msgid('Benutzer'),
+  upgrade: msgid('Update von Strix'),
   sync: msgid('Vom Hauptknoten'),
   manual: msgid('Von Hand geändert'),
   initial: msgid('Erster Stand'),

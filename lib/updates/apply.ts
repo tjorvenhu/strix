@@ -24,10 +24,13 @@ import { msg, msgid } from '../i18n';
 import { logAudit } from '../audit';
 import { COLLECTIONS, type HaproxyStep, type UpdateComponent, type UpdateRun } from '../types';
 import { containerInfo, engine, haproxyContainerName, ownContainer } from '../docker';
-import { replaceContainer } from '../docker/replace.mjs';
+import { plainName, recoverReplacement, replaceContainer } from '../docker/replace.mjs';
 import { HAPROXY_CFG } from '../haproxy/config';
+import { withProxyLockLocal } from '../haproxy/provision';
+import { LOCAL_SERVER_ID } from '../helpers';
 import { bundledImageState, checkUpdatesAfterNow } from './check';
 import { bundledImage, isBundled } from './bundle';
+import { HANDOVER_STEP } from './plan';
 import { notify } from '../notifications';
 import { backupRunning, updateRunning } from '../backup/run';
 import { restoreActive } from '../backup/restore';
@@ -123,6 +126,7 @@ async function checkConfigWith(reference: string, current: any): Promise<{ ok: b
 
 async function updateHaproxy(log: StepLog): Promise<string | null> {
   const name = haproxyContainerName();
+  await recoverReplacement(name, { log: (line: string) => console.log(`[updates] ${line}`) });
   const current: any = await engine.findContainer(name);
   if (!current) throw new UpdateFailure(`Der Container "${name}" existiert nicht.`);
   const reference = bundledImage('haproxy');
@@ -131,6 +135,25 @@ async function updateHaproxy(log: StepLog): Promise<string | null> {
 
   if (!(await pull(log, reference, current.Image))) return null;
 
+  // Hinter der Sperre der Läufe: ein Vorgang am Proxy fände seinen Container sonst
+  // mitten im Tausch nicht, und geprüft wäre eine andere Datei als die geladene.
+  await withProxyLockLocal(LOCAL_SERVER_ID, () => swapHaproxy(log, name, reference, current, oldImage));
+
+  // Das alte Abbild belegt sonst für immer Platz. Hängt noch etwas daran, lehnt Docker ab.
+  const removed = await engine.removeImage(current.Image).then(
+    () => true,
+    () => false
+  );
+  await log.add(
+    msgid('Altes Abbild entfernen'),
+    true,
+    removed ? undefined : msgid('Bleibt liegen, es wird noch benutzt.')
+  );
+
+  return (await containerInfo(name))?.version ?? null;
+}
+
+async function swapHaproxy(log: StepLog, name: string, reference: string, current: any, oldImage: any): Promise<void> {
   const check = await checkConfigWith(reference, current);
   await log.add(
     msgid('Konfiguration mit der neuen Fassung prüfen'),
@@ -154,21 +177,36 @@ async function updateHaproxy(log: StepLog): Promise<string | null> {
     replaced.ok ? lines.join('. ') : `${replaced.error ?? ''}${replaced.tail ? `\n${replaced.tail}` : ''}`
   );
   if (!replaced.ok) {
-    throw new UpdateFailure(msgid('Der neue Container ist nicht gestartet. Der bisherige läuft wieder.'));
+    throw new UpdateFailure(
+      replaced.restored
+        ? msgid('Der neue Container ist nicht gestartet. Der bisherige läuft wieder.')
+        : msgid('Der neue Container ist nicht gestartet, und der bisherige ließ sich nicht zurückholen. Strix versucht es beim nächsten Start noch einmal.')
+    );
   }
+}
 
-  // Das alte Abbild belegt sonst für immer Platz. Hängt noch etwas daran, lehnt Docker ab.
-  const removed = await engine.removeImage(current.Image).then(
-    () => true,
-    () => false
-  );
-  await log.add(
-    msgid('Altes Abbild entfernen'),
-    true,
-    removed ? undefined : msgid('Bleibt liegen, es wird noch benutzt.')
-  );
+/** Der Container, der den von Strix ersetzt. */
+const UPDATER = 'strix-updater';
 
-  return (await containerInfo(name))?.version ?? null;
+/**
+ * Bleibt der Helfer stehen, bevor er diesen Container angehalten hat, läuft Strix
+ * unter dem zweiten Namen weiter (`replace.mjs`). Ohne laufenden Helfer bekommt es
+ * seinen Namen zurück. Wirft nie.
+ */
+async function reclaimOwnName(): Promise<void> {
+  try {
+    const own = ownContainer();
+    if (!own) return;
+    const helper: any = await engine.findContainer(UPDATER);
+    if (helper?.State?.Running) return;
+    const self: any = await engine.inspectContainer(own);
+    const name = String(self.Name ?? '').replace(/^\//, '');
+    // Trägt Strix seinen Namen, ist es selbst der neue Container und räumt sich nicht weg.
+    if (plainName(name) === name) return;
+    await recoverReplacement(plainName(name), { log: (line: string) => console.log(`[updates] ${line}`) });
+  } catch (err) {
+    console.error('[updates] Der Container hat seinen Namen nicht zurück:', message(err));
+  }
 }
 
 /**
@@ -192,7 +230,7 @@ async function updateSelf(log: StepLog): Promise<'handover' | null> {
   const socketMount = (current.Mounts ?? []).find((m: any) => m.Destination === '/var/run/docker.sock');
   const socketSource: string = socketMount?.Source ?? '/var/run/docker.sock';
 
-  const helper = 'strix-updater';
+  const helper = UPDATER;
   const stale = await engine.findContainer(helper);
   if (stale) await engine.removeContainer(helper, { force: true });
 
@@ -397,8 +435,6 @@ export function startUpdateWhenFree(component: UpdateComponent, actor: UpdateAct
   return whenFree(async () => backupBusy() || (await updateRunning()), () => startUpdate(component, actor));
 }
 
-const HANDOVER_STEP = msgid('Übergabe');
-
 /** So lange darf die Übergabe an den Helfer dauern, bevor sie als gescheitert gilt. */
 const HANDOVER_TIMEOUT_MS = 10 * 60 * 1000;
 
@@ -424,6 +460,7 @@ export async function expireStaleUpdateRuns(): Promise<void> {
     // Schritt geschrieben, `$updatedAt` ist also der Zeitpunkt der Übergabe.
     if (!steps.some((step) => step.label === HANDOVER_STEP)) continue;
     if (Date.now() - Date.parse(run.$updatedAt ?? run.startedAt) < HANDOVER_TIMEOUT_MS) continue;
+    await reclaimOwnName();
     steps.push({
       label: msgid('Neuer Container'),
       ok: false,
@@ -459,6 +496,7 @@ export async function listUpdateRuns(limit = 20): Promise<UpdateRun[]> {
  * mit dem alten Prozess verschwunden. Der Scheduler holt sie nach.
  */
 export async function reconcileUpdateRuns(): Promise<string | null> {
+  await reclaimOwnName();
   const open = await listDocuments<UpdateRun>(COLLECTIONS.UPDATE_RUNS, [
     Query.equal('status', 'running'),
     Query.limit(50),

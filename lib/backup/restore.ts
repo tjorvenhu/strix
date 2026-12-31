@@ -59,7 +59,6 @@ import {
   updateRunning,
   writeArchive,
   type BackupActor,
-  type BackupFile,
   type BackupRun,
   type BackupTarget,
 } from './run';
@@ -88,7 +87,7 @@ import {
 export const RESTORE_MAX_BYTES = 512 * 1024 * 1024;
 
 /** Der Name des Helfers: der von Strix mit `-restore` dahinter, im Stack aus Compose also `strix-restore`. */
-export function restoreHelperName(ownName: string | null | undefined): string {
+function restoreHelperName(ownName: string | null | undefined): string {
   return `${(ownName || 'strix').replace(/^\//, '')}-restore`;
 }
 const DIR = '.restore';
@@ -470,7 +469,7 @@ async function hostPathOfData(own: string, file: string): Promise<string | null>
   return mount?.Source ? `${mount.Source}/${file}` : null;
 }
 
-export interface PreparedRestore {
+interface PreparedRestore {
   staged: StagedArchive;
   own: string;
 }
@@ -481,6 +480,10 @@ export interface PreparedRestore {
  */
 export async function prepareRestore(id: unknown): Promise<PreparedRestore> {
   const own = requireDocker();
+  const updating = await updateRunning();
+  // Ab hier ohne Warten: ein Archiv, das in der Zwischenzeit hochgeladen wird, träte sonst
+  // ungeprüft an die Stelle des geprüften.
+  guardIdle();
   const staged = readStaged();
   if (!staged || typeof id !== 'string' || staged.id !== id) {
     throw new ApiError(msg('Das geprüfte Archiv liegt nicht mehr bereit. Bitte wählen Sie es erneut.'), 409);
@@ -488,8 +491,7 @@ export async function prepareRestore(id: unknown): Promise<PreparedRestore> {
   if (staged.check.blockers.length > 0) {
     throw new ApiError(msg('Dieses Archiv lässt sich so nicht zurückspielen. Die Gründe stehen bei der Prüfung.'));
   }
-  guardIdle();
-  if ((await updateRunning()) || updateLockHeld()) throw new ApiError(msg('Es läuft gerade ein Update. Bitte warten, bis es fertig ist.'), 409);
+  if (updating || updateLockHeld()) throw new ApiError(msg('Es läuft gerade ein Update. Bitte warten, bis es fertig ist.'), 409);
   if (!claimBackupLock()) throw new ApiError(msg('Es läuft gerade eine Sicherung. Bitte warten, bis sie fertig ist.'), 409);
   flags.__strixRestoreRunning = true;
   return { staged, own };
@@ -776,7 +778,7 @@ export async function reconcileRestore(): Promise<void> {
   await finalizeRestore();
 }
 
-export async function listRestoreRuns(limit = 5): Promise<RestoreRun[]> {
+async function listRestoreRuns(limit = 5): Promise<RestoreRun[]> {
   return listDocuments<RestoreRun>(COLLECTIONS.RESTORE_RUNS, [Query.orderDesc('startedAt'), Query.limit(limit)]);
 }
 
@@ -817,7 +819,6 @@ export async function restoreOverview() {
 }
 
 export type RestoreOverview = Awaited<ReturnType<typeof restoreOverview>>;
-export type { BackupFile };
 
 /** Das laufende Zurückspielen für die Pille unten rechts, ohne den Rest der Übersicht. */
 export function activeRestore(): { runId: string; startedAt: string; name: string } | null {

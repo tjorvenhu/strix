@@ -35,17 +35,7 @@ import {
   type SyslogProtocol,
 } from './options';
 
-export {
-  AUDIT_RETENTION_DEFAULT,
-  AUDIT_RETENTION_MAX,
-  AUDIT_RETENTION_MIN,
-  HTTP_BODIES,
-  SYSLOG_DEFAULT_PORTS,
-  SYSLOG_FORMATS,
-  SYSLOG_FRAMINGS,
-  SYSLOG_PROTOCOLS,
-};
-export type { HttpBody, SyslogFormat, SyslogProtocol };
+export { AUDIT_RETENTION_DEFAULT, AUDIT_RETENTION_MAX, AUDIT_RETENTION_MIN };
 
 const SETTINGS_ID = 'main';
 
@@ -81,7 +71,7 @@ export interface AuditSettings extends DbDoc {
   http: HttpSettings;
 }
 
-export type HttpSettingsView = Omit<HttpSettings, 'headerValue'> & { headerValueSet: boolean };
+type HttpSettingsView = Omit<HttpSettings, 'headerValue'> & { headerValueSet: boolean };
 
 export interface AuditSettingsView {
   retentionDays: number;
@@ -151,7 +141,7 @@ export function validHost(value: string): boolean {
   return net.isIP(value) !== 0 || HOSTNAME.test(value);
 }
 
-export function validPort(value: unknown): value is number {
+function validPort(value: unknown): value is number {
   return typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= 65535;
 }
 

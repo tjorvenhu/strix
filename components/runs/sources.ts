@@ -2,7 +2,7 @@
  * Woher das Fenster der Läufe einen Lauf liest und wie es ihn nennt, je Art.
  *
  * Jede Art hat ihren eigenen Endpunkt und ihre eigene Form. Hier wird daraus
- * eine `RunView`, damit `RunOverlay`, die Pille und die Meldung am Ende nur
+ * eine `RunView`, damit Karte (`RunCard`) und Fenster (`RunOverlay`) nur
  * eine Form kennen. Rein bis auf `fetch` über das übergebene `apiFetch`.
  */
 

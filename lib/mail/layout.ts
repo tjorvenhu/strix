@@ -40,20 +40,14 @@ export {
   MAIL_LOGO_DARK_CID,
   escapeHtml,
   escapeMultiline,
-  htmlToText,
-  mailButtons,
   mailFacts,
-  mailLink,
   mailNote,
-  mailQuote,
   mailSmall,
-  mailSteps,
-  mailSubheading,
   mailText,
 } from '@/ui/mail/layout';
-export type { MailAction, MailFact, MailNoteTone } from '@/ui/mail/layout';
+export type { MailAction, MailFact } from '@/ui/mail/layout';
 
-export const MAIL_PRODUCT = 'Strix';
+const MAIL_PRODUCT = 'Strix';
 
 /**
  * Warum jemand eine Mail von Strix bekommt. Es gibt genau zwei Wege: die Adresse
@@ -120,7 +114,7 @@ export function mailAccent(chosen: string): MailAccent {
 }
 
 /** Was der Rahmen aus der Darstellung bekommt, oder nichts. */
-export function mailBrand(branding: MailBranding | null): MailBrand | undefined {
+function mailBrand(branding: MailBranding | null): MailBrand | undefined {
   if (!branding) return undefined;
   const brand: MailBrand = {
     ...(branding.name ? { name: branding.name } : {}),

@@ -32,9 +32,8 @@ export interface ZoneForClient {
 /**
  * Der Token verlässt den Server nicht.
  *
- * Dieselbe Regel wie beim `coolifyToken` auf einer servers-Zeile: ein Geheimnis,
- * das einmal im Browser war, steht danach im Speicher jeder Erweiterung, die
- * mitliest. Zurück kommt deshalb nie der Wert, sondern nur, ob und wann er
+ * Ein Geheimnis, das einmal im Browser war, steht danach im Speicher jeder
+ * Erweiterung, die mitliest. Zurück kommt deshalb nie der Wert, sondern nur, ob und wann er
  * zuletzt funktioniert hat.
  */
 export function forClient(zone: DnsZone): ZoneForClient {
@@ -102,7 +101,7 @@ export function tokenOf(zone: DnsZone): string {
  * Ein Fehlschlag beim Vermerken hält den Aufrufer nicht auf: die Auskunft, die
  * er gerade holt, ist wichtiger als die Notiz darüber.
  */
-export async function markZone(zone: DnsZone, error: string | null): Promise<void> {
+async function markZone(zone: DnsZone, error: string | null): Promise<void> {
   await updateDocument<DnsZone>(COLLECTIONS.DNS_ZONES, zone.$id, {
     status: error ? 'error' : 'ok',
     lastCheckedAt: new Date().toISOString(),

@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { browserSupportsWebAuthn, startRegistration } from '@simplewebauthn/browser';
 import { useApp } from '@/components/AppShell';
+import { useAccountLocale } from '@/components/useAccountLocale';
 import { useConfirm } from '@/components/ConfirmDialog';
 import { useToast } from '@/components/Toast';
 import { errorText } from '@/components/errorText';
@@ -104,11 +105,11 @@ export default function AccountPage() {
 }
 
 function Account() {
-  const { apiFetch, session, reload } = useApp();
+  const { apiFetch, session } = useApp();
   const [area, selectArea] = useArea(AREAS, '/konto');
   const confirm = useConfirm();
   const { notify } = useToast();
-  const { t, rich, plural, locale, setLocale } = useT();
+  const { t, rich, plural, locale } = useT();
 
   const [account, setAccount] = useState<AccountView | null>(null);
   const [passkeyState, setPasskeyState] = useState<PasskeyState | null>(null);
@@ -133,7 +134,7 @@ function Account() {
   const [newCodes, setNewCodes] = useState<string[] | null>(null);
   const codeActions = useRecoveryCodeActions(newCodes ?? []);
 
-  const [savingLocale, setSavingLocale] = useState(false);
+  const { saving: savingLocale, choose: chooseLocale } = useAccountLocale();
 
   const [passkeyDialog, setPasskeyDialog] = useState<PasskeyDialog | null>(null);
   const [passkeyName, setPasskeyName] = useState('');
@@ -403,34 +404,6 @@ function Account() {
         notify({ variant: 'success', message: t('Der Passkey ist entfernt.') });
       },
     });
-  }
-
-  /**
-   * Erst speichern, dann umschalten. `reload()` holt die Sitzung mit der neuen
-   * Sprache, sonst stellte `AppShell` auf die alte zurück.
-   */
-  async function handleLocale(next: Locale) {
-    if (next === locale) return;
-    setSavingLocale(true);
-    try {
-      const res = await apiFetch('/api/account/locale', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ locale: next }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || t('Die Sprache ließ sich nicht speichern.'));
-      await reload();
-      setLocale(next);
-    } catch (err: unknown) {
-      notify({
-        variant: 'error',
-        title: t('Speichern fehlgeschlagen'),
-        message: errorText(err, t('Die Sprache ließ sich nicht speichern.')),
-      });
-    } finally {
-      setSavingLocale(false);
-    }
   }
 
   const passkeys = passkeyState?.passkeys ?? [];
@@ -734,7 +707,7 @@ function Account() {
               <Select<Locale>
                 id="accountLocale"
                 value={locale}
-                onChange={handleLocale}
+                onChange={(next) => void chooseLocale(next)}
                 disabled={savingLocale}
                 options={LOCALES.map((option) => ({ value: option, label: LOCALE_NAMES[option] }))}
               />
@@ -748,9 +721,7 @@ function Account() {
       )}
 
       {disableOpen && (
-        <Overlay
-          onClick={(e) => e.target === e.currentTarget && !disabling && setDisableOpen(false)}
-        >
+        <Overlay onDismiss={() => !disabling && setDisableOpen(false)}>
           <div className="modal">
             <div className="modal-header">
               <h2 className="modal-title">{t('Zweiten Faktor abschalten')}</h2>
@@ -803,7 +774,7 @@ function Account() {
       )}
 
       {recoveryOpen && (
-        <Overlay onClick={(e) => e.target === e.currentTarget && !newCodes && closeRecovery()}>
+        <Overlay onDismiss={() => !newCodes && closeRecovery()}>
           <div className="modal">
             <div className="modal-header">
               <h2 className="modal-title">{t('Wiederherstellungscodes')}</h2>
@@ -882,9 +853,7 @@ function Account() {
       )}
 
       {passkeyDialog && (
-        <Overlay
-          onClick={(e) => e.target === e.currentTarget && !savingPasskey && setPasskeyDialog(null)}
-        >
+        <Overlay onDismiss={() => !savingPasskey && setPasskeyDialog(null)}>
           <div className="modal">
             <div className="modal-header">
               <h2 className="modal-title">

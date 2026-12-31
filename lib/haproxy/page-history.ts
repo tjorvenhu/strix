@@ -17,7 +17,7 @@
  * Geschichte: das letzte Aussehen ist das jetzige. Fassungen
  * mit eigenem Design („Selbst gestalten“) stehen nicht hier, ihre Dateien
  * kennt nur `page_files`. Die Passwortabfrage fehlt ebenfalls: ihre Seiten
- * schreibt Strix ohnehin bei jeder Abweichung neu (`ensureLockPages`).
+ * schreibt Strix ohnehin bei jeder Abweichung neu (`ensureFiles`).
  *
  * ── Wenn sich die Standardseite ändert ──
  *

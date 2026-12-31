@@ -44,20 +44,19 @@
  */
 
 import { msg, msgid } from '../i18n/translate';
+import { clean, SECTION_KEYWORDS } from './blocks';
 import {
   FORMER_ADMIN_ACL,
   protectionBlockRange,
   HTTPS_MARKER,
   HaproxyConfigError,
-  SECTION_KEYWORDS,
-  clean,
   httpsBlockRange,
   scopeMarkers,
 } from './config';
 import { shieldBlockRange } from './shield';
 import { renderBaseConfig, type BaseConfigOptions } from './base-config';
 
-export type BaseConfigDriftKind = 'missing' | 'changed' | 'extra';
+type BaseConfigDriftKind = 'missing' | 'changed' | 'extra';
 
 export interface BaseConfigDrift {
   /** Stabil, solange sich an der Zeile nichts ändert. Damit wählt die Oberfläche aus. */
@@ -541,11 +540,6 @@ export function additions(drift: Pick<BaseConfigDrift, 'kind' | 'current' | 'pro
   const wanted = (drift.proposed ?? '').split(/\s+/);
   if (!own.every((word) => wanted.includes(word))) return null;
   return wanted.filter((word) => !own.includes(word));
-}
-
-/** Die Abweichungen, die sich übernehmen lassen. */
-export function applicableDrifts(diff: BaseConfigDiff): BaseConfigDrift[] {
-  return diff.drifts.filter((drift) => drift.kind !== 'extra');
 }
 
 /* ── Übernehmen ── */

@@ -177,7 +177,7 @@ export interface ImportEntry {
   stream: CreateStreamInput | null;
 }
 
-export interface SkippedLine {
+interface SkippedLine {
   line: number;
   text: string;
   reason: string;

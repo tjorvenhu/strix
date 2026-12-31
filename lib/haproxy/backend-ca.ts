@@ -6,7 +6,7 @@
  * ── Wozu es sie gibt ──
  *
  * Ein Ziel im eigenen Netz trägt meist ein Zertifikat aus einer internen CA.
- * Die CAs des Systems kennen sie nicht, also blieb bisher nur „HTTPS ohne
+ * Die CAs des Systems kennen sie nicht, bliebe also nur „HTTPS ohne
  * Prüfung". Hier wird die CA als PEM-Datei hinterlegt, und ein Ziel wählt sie
  * aus (`backendTls: 'ca:<name>'`, `config.ts`). Geschrieben wird
  * `ssl verify required ca-file /etc/haproxy/strix-ca/<name>.pem`.
@@ -38,10 +38,11 @@
 import { X509Certificate } from 'node:crypto';
 import { msg, type Message } from '../i18n/translate';
 import { shellEscape } from '../shell';
+import { LISTING_MARK } from './cert-upload';
 import { backendCaFile, isValidCaName, usedBackendCas, type HaproxyService } from './config';
 
 /** Ein Bündel aus Root und Zwischenstellen ist ein paar KB. Mehr ist die Sammlung eines ganzen Systems. */
-export const MAX_CA_INPUT = 300_000;
+const MAX_CA_INPUT = 300_000;
 
 /** Ab hier gilt eine Zertifizierungsstelle als „läuft bald ab". Wie bei hochgeladenen Zertifikaten: niemand erneuert sie von selbst. */
 export const CA_WARN_DAYS = 30;
@@ -271,10 +272,8 @@ export function inspectCaUpload(input: CaUploadInput, now: number): CaCheck {
 
 /* ── Auf der Platte ── */
 
-const LISTING_MARK = '==> ';
-
 /**
- * Jede PEM-Datei des Ordners ganz, je mit `==> <name>` davor. Ganz, weil eine
+ * Jede PEM-Datei des Ordners ganz, je mit `==> <name>` davor (`parsePemListing`). Ganz, weil eine
  * Datei mehrere Zertifikate tragen kann und keines davon ein Geheimnis ist.
  * Begrenzt, damit eine fremde, große Datei die Antwort nicht füllt.
  */
@@ -284,22 +283,6 @@ export function caListingCommand(dir: string): string {
     `for f in ${quoted}/*.pem; do [ -f "$f" ] || continue; printf '${LISTING_MARK}%s\\n' "\${f##*/}"; ` +
     `head -c ${MAX_CA_INPUT} "$f"; printf '\\n'; done`
   );
-}
-
-/** Die Ausgabe von `caListingCommand` in Dateien zerlegen. */
-export function parseCaListing(raw: string): { file: string; pem: string }[] {
-  const entries: { file: string; pem: string }[] = [];
-  let current: { file: string; lines: string[] } | null = null;
-  for (const line of raw.split('\n')) {
-    if (line.startsWith(LISTING_MARK)) {
-      if (current) entries.push({ file: current.file, pem: current.lines.join('\n').trim() });
-      current = { file: line.slice(LISTING_MARK.length).trim(), lines: [] };
-    } else if (current) {
-      current.lines.push(line);
-    }
-  }
-  if (current) entries.push({ file: current.file, pem: current.lines.join('\n').trim() });
-  return entries;
 }
 
 /**

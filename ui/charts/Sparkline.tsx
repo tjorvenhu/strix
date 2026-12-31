@@ -90,5 +90,3 @@ export function Sparkline({
     </div>
   )
 }
-
-export default Sparkline

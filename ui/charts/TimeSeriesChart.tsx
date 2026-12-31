@@ -4,8 +4,6 @@ import type { ReactElement } from "react"
 import dynamic from "next/dynamic"
 import type { TimeSeriesChartProps } from "./TimeSeriesChartView"
 
-export type { ChartReference, ChartSeries, TimeSeriesChartProps } from "./TimeSeriesChartView"
-
 /**
  * Das Diagramm über eine Achse. Gezeichnet wird es in `TimeSeriesChartView.tsx`, und das kommt
  * erst, wenn eines gebraucht wird: recharts wiegt so viel wie der ganze Rest einer Seite. Ohne
@@ -22,10 +20,8 @@ const View = dynamic(load, {
 
 export function TimeSeriesChart<T extends object>(props: TimeSeriesChartProps<T>): ReactElement {
   return (
-    <div className="viz-slot" style={{ minHeight: props.height ?? 200 }}>
+    <div className={props.grow ? "viz-slot is-growing" : "viz-slot"} style={{ minHeight: props.height ?? 200 }}>
       <View {...props} />
     </div>
   )
 }
-
-export default TimeSeriesChart

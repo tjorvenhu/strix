@@ -1,6 +1,6 @@
 'use client';
 
-import { Fragment, Suspense, useCallback, useEffect, useState, type FormEvent } from 'react';
+import { Suspense, useCallback, useEffect, useState, type FormEvent } from 'react';
 import {
   AlertTriangle,
   ArrowDownToLine,
@@ -24,12 +24,9 @@ import { useToast } from '@/components/Toast';
 import { useConfirm } from '@/components/ConfirmDialog';
 import { errorText } from '@/components/errorText';
 import { usePolling } from '@/components/usePolling';
-import { useNow } from '@/components/useNow';
 import { SkeletonDetail } from '@/components/Skeleton';
 import AreaTabs, { useArea, type Area } from '@/components/AreaTabs';
-import { runDuration } from '@/components/system/format';
-import RunStepList from '@/components/runs/RunStepList';
-import RunBadge, { RunToggle } from '@/components/runs/RunBadge';
+import RunHistory from '@/components/runs/RunHistory';
 import { startRun, subscribeRunFinished } from '@/components/runs/runs';
 import { MISSING, formatDateTime, msgid, type Translator } from '@/lib/i18n';
 import { useT } from '@/lib/i18n/react';
@@ -108,7 +105,6 @@ function Sync() {
   const copy = useCopy();
   const confirm = useConfirm();
   const { t, plural, rich, locale } = useT();
-  const now = useNow(1000);
 
   const [data, setData] = useState<SyncOverview | null>(null);
   const [error, setError] = useState('');
@@ -119,7 +115,6 @@ function Sync() {
   const [issuedKey, setIssuedKey] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [peerForm, setPeerForm] = useState<{ url: string; key: string; name: string } | null>(null);
-  const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
 
   const load = useCallback(async () => {
     try {
@@ -305,15 +300,6 @@ function Sync() {
         setData(body.data as SyncOverview);
         notify({ variant: 'success', message: t('Der Folgeknoten ist entfernt.') });
       },
-    });
-  }
-
-  function toggleRun(id: string) {
-    setExpanded((current) => {
-      const next = new Set(current);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
     });
   }
 
@@ -715,77 +701,27 @@ function Sync() {
       )}
 
       {area === 'historie' && (
-        <>
-          <div className="section-header">
-            <h2 className="section-title">
-              {t('Historie')}
-              <span className="section-count">{data.runs.length}</span>
-            </h2>
-            <span className="section-hint">{t('Die letzten Läufe, der neueste zuerst.')}</span>
-          </div>
-
-          {data.runs.length === 0 ? (
-            <div className="empty-state">
-              <ArrowLeftRight size={40} />
-              <h3>{t('Noch kein Lauf')}</h3>
-              <p>{t('Hier steht jeder Abgleich, bei dem ein Stand übertragen wurde oder ein Folgeknoten ausfiel.')}</p>
-            </div>
-          ) : (
-            <div className="table-wrap">
-              <table className="table table-cards">
-                <thead>
-                  <tr>
-                    <th>{t('Zeitpunkt')}</th>
-                    <th>{t('Status')}</th>
-                    <th>{t('Richtung')}</th>
-                    <th>{t('Gegenstelle')}</th>
-                    <th>{t('Dauer')}</th>
-                    <th>{t('Ausgelöst von')}</th>
-                    <th aria-label={t('Schritte')} />
-                  </tr>
-                </thead>
-                <tbody>
-                  {data.runs.map((run) => {
-                    const open = expanded.has(run.$id);
-                    return (
-                      <Fragment key={run.$id}>
-                        <tr>
-                          <td data-label="primary">
-                            <strong>{formatDateTime(locale, run.startedAt)}</strong>
-                          </td>
-                          <td data-label={t('Status')}>
-                            <RunBadge status={run.status} />
-                            {run.error && <div className="detail-error">{t(run.error)}</div>}
-                          </td>
-                          <td data-label={t('Richtung')}>{run.direction === 'receive' ? t('Empfangen') : t('Gesendet')}</td>
-                          <td data-label={t('Gegenstelle')}>{run.peers || MISSING}</td>
-                          <td data-label={t('Dauer')}>
-                            <span className="sys-num">{runDuration(run, now)}</span>
-                          </td>
-                          <td data-label={t('Ausgelöst von')}>{triggeredByLabel(run, t)}</td>
-                          <td data-label="actions">
-                            <RunToggle open={open} onToggle={() => toggleRun(run.$id)} />
-                          </td>
-                        </tr>
-                        {open && (
-                          <tr className="strix-run-detail">
-                            <td colSpan={7} data-label="primary">
-                              <RunStepList steps={run.steps} pending={[]} />
-                            </td>
-                          </tr>
-                        )}
-                      </Fragment>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </>
+        <RunHistory
+          runs={data.runs}
+          columns={[
+            {
+              key: 'direction',
+              label: t('Richtung'),
+              cell: (run) => (run.direction === 'receive' ? t('Empfangen') : t('Gesendet')),
+            },
+            { key: 'peers', label: t('Gegenstelle'), cell: (run) => run.peers || MISSING },
+          ]}
+          triggeredBy={(run) => triggeredByLabel(run, t)}
+          empty={{
+            icon: <ArrowLeftRight size={40} />,
+            title: t('Noch kein Lauf'),
+            text: t('Hier steht jeder Abgleich, bei dem ein Stand übertragen wurde oder ein Folgeknoten ausfiel.'),
+          }}
+        />
       )}
 
       {peerForm && (
-        <Overlay onClick={(event) => event.target === event.currentTarget && !adding && setPeerForm(null)}>
+        <Overlay onDismiss={() => !adding && setPeerForm(null)}>
           <div className="modal">
             <div className="modal-header">
               <h2 className="modal-title">{t('Folgeknoten hinzufügen')}</h2>

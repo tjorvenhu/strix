@@ -49,7 +49,7 @@ services:
 `;
 }
 
-export interface StandaloneFacts {
+interface StandaloneFacts {
   image: string;
   createdAt: Date;
   /** Datei, Domain und Ablauf. */
@@ -58,7 +58,7 @@ export interface StandaloneFacts {
   userLocked: string[];
 }
 
-export function standaloneReadme({ image, createdAt, certificates, userLocked }: StandaloneFacts): string {
+function standaloneReadme({ image, createdAt, certificates, userLocked }: StandaloneFacts): string {
   const expiry = certificates.map((cert) => `  ${cert.notAfter.slice(0, 10)}  ${cert.domain}  (haproxy/certs/${cert.file})`);
   const list = (lines: string[], none: string) => (lines.length > 0 ? lines.join('\n') : `  ${none}`);
   const day = createdAt.toISOString().slice(0, 10);

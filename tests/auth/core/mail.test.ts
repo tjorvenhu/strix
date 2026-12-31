@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { resetPasswordMail, verifyEmailMail, changeEmailMail } from '@/lib/auth/core/mail';
+import { resetPasswordMail } from '@/lib/auth/core/mail';
 
 const base = {
   appName: 'Strix',
@@ -52,31 +52,6 @@ describe('Dauerangabe', () => {
   });
 });
 
-describe('verifyEmailMail', () => {
-  it('sagt, dass Nichtstun folgenlos ist', () => {
-    const mail = verifyEmailMail(base);
-    expect(mail.text).toContain('Ohne Bestätigung passiert nichts weiter');
-  });
-});
-
-describe('changeEmailMail', () => {
-  const mail = changeEmailMail({ ...base, newEmail: 'neu@example.test' });
-
-  it('sagt ausdrücklich, dass die Mail an die ALTE Adresse geht', () => {
-    // Andersherum wäre die Bestätigung wirkungslos: wer ein Konto übernommen
-    // hat, trägt seine eigene Adresse ein und bestätigt sich selbst.
-    expect(mail.text).toContain('bisherige Adresse');
-    expect(mail.text).toContain('neu@example.test');
-  });
-
-  it('warnt davor, den Link anzuklicken, statt zur Ignoranz zu raten', () => {
-    // Bei den anderen Mails ist Ignorieren richtig. Hier nicht: ein fremder
-    // Änderungsversuch ist ein laufender Angriff auf das Konto.
-    expect(mail.text).toContain('NICHT');
-    expect(mail.text).toContain('umgehend');
-  });
-});
-
 /**
  * Text und Bestandteile stammen aus demselben Aufruf. Diese Tests halten fest,
  * dass sie nicht auseinanderlaufen — sonst weicht die HTML-Fassung
@@ -91,37 +66,29 @@ describe('Bestandteile und Text bleiben deckungsgleich', () => {
     expiresInSeconds: 3600,
   };
 
-  const builders = [
-    ['resetPasswordMail', resetPasswordMail(ctx)],
-    ['verifyEmailMail', verifyEmailMail(ctx)],
-    ['changeEmailMail', changeEmailMail({ ...ctx, newEmail: 'neu@example.net' })],
-  ] as const;
+  const mail = resetPasswordMail(ctx);
 
-  for (const [name, mail] of builders) {
-    describe(name, () => {
-      it('nennt die Adresse im Text', () => {
-        expect(mail.text).toContain(ctx.url);
-        expect(mail.url).toBe(ctx.url);
-      });
+  it('nennt die Adresse im Text', () => {
+    expect(mail.text).toContain(ctx.url);
+    expect(mail.url).toBe(ctx.url);
+  });
 
-      it('trägt jeden Absatz auch im Text', () => {
-        for (const paragraph of mail.paragraphs) {
-          expect(mail.text).toContain(paragraph);
-        }
-        expect(mail.text).toContain(mail.disclaimer);
-      });
+  it('trägt jeden Absatz auch im Text', () => {
+    for (const paragraph of mail.paragraphs) {
+      expect(mail.text).toContain(paragraph);
+    }
+    expect(mail.text).toContain(mail.disclaimer);
+  });
 
-      it('gibt die Teile für eine eigene Vorlage mit', () => {
-        expect(mail.headline).toBeTruthy();
-        expect(mail.paragraphs.length).toBeGreaterThan(0);
-        expect(mail.userName).toBe(ctx.userName);
-        expect(mail.expiresInSeconds).toBe(ctx.expiresInSeconds);
-      });
+  it('gibt die Teile für eine eigene Vorlage mit', () => {
+    expect(mail.headline).toBeTruthy();
+    expect(mail.paragraphs.length).toBeGreaterThan(0);
+    expect(mail.userName).toBe(ctx.userName);
+    expect(mail.expiresInSeconds).toBe(ctx.expiresInSeconds);
+  });
 
-      it('enthält kein HTML', () => {
-        // Der Text ist die Rückfallebene. Tags darin stünden sichtbar da.
-        expect(mail.text).not.toMatch(/<[a-z/][^>]*>/i);
-      });
-    });
-  }
+  it('enthält kein HTML', () => {
+    // Der Text ist die Rückfallebene. Tags darin stünden sichtbar da.
+    expect(mail.text).not.toMatch(/<[a-z/][^>]*>/i);
+  });
 });

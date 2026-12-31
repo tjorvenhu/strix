@@ -38,12 +38,23 @@ Namen, die feststehen, weil bestehende Dateien daran hängen: `# Schutzregeln`,
 `strix_bans`, `strix_watch`, `strix_caught`, `/etc/haproxy/strix-shield`, Cookie `strix_bot`,
 Variablen `txn.strix_*`.
 
+### Nach einem Update
+
+Ändert eine neue Fassung von Strix die Zeilen des Blocks, erkennt `parseShield` die alten weiter,
+und jeder Vorgang schreibt sie um. Darauf wartet niemand: fünf Minuten nach dem Start bringt
+`site-access-refresh.ts` die Datei selbst auf die heutige Fassung (`shieldOutdated`,
+`alignConfig`), mit Prüfung, Backup und einem Neuladen. Die fünf Minuten sind Absicht: kommt nach
+einem gescheiterten Update das alte Abbild zurück, erkennt es seinen Block noch. Ein von Hand
+geänderter Block bleibt, wie er ist, und auf einem Folgeknoten kommt die Datei vom Hauptknoten.
+
 ### Die Reihenfolge der Zeilen
 
 Sie ist nicht beliebig (`shieldLines`):
 
 1. **Die ACL der freien Pfade**, immer. Eine Bedingung auf eine unbekannte ACL lehnt
-   HAProxy ab. Freie Adressen sind eine zweite Zeile mit demselben Namen, und nur, wenn es
+   HAProxy ab. Sie gilt nur, wenn sich am Pfad nichts auflösen lässt (`strix_shield_unclear`):
+   HAProxy vergleicht ihn roh, die Anwendung dahinter löst `..` und `%2e` oft auf, und mit
+   `/.well-known/../login` wäre sonst jede Seite frei. Freie Adressen sind eine zweite Zeile mit demselben Namen, und nur, wenn es
    welche gibt: sonst gälte jeder Block von vor dieser Zeile als von Hand geändert.
 2. **Alle Gründe, dann ein Vermerk, dann die Absagen.** Nach einer Absage liest HAProxy
    nicht weiter, der Grund käme nicht mehr ins Log. Es gibt ein Feld für alle Gründe
@@ -72,6 +83,7 @@ Gesucht wird im dekodierten Pfad, in den Parametern und im User-Agent
 - **„Nur melden"** lehnt nichts ab und vermerkt `{muster}` in der Logzeile. Gedacht für die
   ersten Tage.
 - **Pfade ohne Prüfung** gelten für alle Regeln dieser Seite. `/.well-known/` ist immer frei.
+  Mit `..`, Rückstrich oder kaputter Kodierung gilt ein Pfad nicht als frei.
   Eine Sperre auf Zeit gilt trotzdem überall: wer gesperrt ist, bekommt auch dort 403.
 
 - **Adressen ohne Prüfung** (`freeIps`, Adressen und Netze, höchstens 50) gelten genauso für

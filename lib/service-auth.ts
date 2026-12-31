@@ -38,7 +38,8 @@ import { ApiError } from './api';
 import { msg } from './i18n/translate';
 import { getClientIP, logAudit, serviceActor } from './audit';
 import { ACCESS_LABELS, ACCESS_LEVELS, accessOf, accessRefusal, allows, needOf, type AccessLevel } from './service-access';
-import { ipAllowed, parseAllowedIps } from './ip-allow';
+import { ipAllowed, parseAllowedIps, readableEntry } from './ip-allow';
+import { failuresBlocked, rateKey, recordFailure } from './rate-limit';
 import type { ServiceToken } from './types';
 
 /**
@@ -55,45 +56,9 @@ const TOKEN_BYTES = 32;
 /** So viele Zeichen des Klartexts sind später noch sichtbar. */
 const VISIBLE_PREFIX_LENGTH = 12;
 
-/**
- * Fehlversuche je Adresse und Stunde.
- *
- * Ein eigener Zähler statt `lib/rate-limit.ts`, weil hier **nur Fehlversuche**
- * zählen sollen. Der gemeinsame Begrenzer zählt jeden Aufruf, und ein Dienst
- * mit hundert Aufrufen am Tag hätte sich selbst ausgesperrt.
- */
-const FAILED_ATTEMPTS_LIMIT = 20;
-const FAILED_ATTEMPTS_WINDOW_MS = 60 * 60 * 1000;
-
-const failures = new Map<string, number[]>();
-
-function recentFailures(ip: string): number {
-  const cutoff = Date.now() - FAILED_ATTEMPTS_WINDOW_MS;
-  const kept = (failures.get(ip) ?? []).filter((t) => t > cutoff);
-  if (kept.length > 0) failures.set(ip, kept);
-  else failures.delete(ip);
-  return kept.length;
-}
-
-function noteFailure(ip: string): void {
-  const cutoff = Date.now() - FAILED_ATTEMPTS_WINDOW_MS;
-  const kept = (failures.get(ip) ?? []).filter((t) => t > cutoff);
-  kept.push(Date.now());
-  failures.set(ip, kept);
-
-  // Genau eine Instanz, also reicht der Speicher — aber unbegrenzt wachsen darf
-  // er nicht, sonst ist der Begrenzer selbst der Angriffspunkt.
-  if (failures.size > 5000) {
-    for (const [key, times] of failures) {
-      if (times.every((t) => t <= cutoff)) failures.delete(key);
-    }
-  }
-}
-
-/** Nur für Tests: der Zähler lebt im Prozess. */
-export function resetFailedAttempts(): void {
-  failures.clear();
-}
+/** Nur Fehlversuche zählen: ein Dienst mit hundert Aufrufen am Tag hätte sich sonst selbst ausgesperrt. */
+const FAILURES_PER_HOUR = 20;
+const HOUR_MS = 60 * 60 * 1000;
 
 export function generateServiceToken(): string {
   return `${TOKEN_PREFIX}${randomBytes(TOKEN_BYTES).toString('base64url')}`;
@@ -129,13 +94,14 @@ export interface ServiceIdentity {
   access: AccessLevel;
 }
 
-const NOTED_MS = 60 * 60 * 1000;
-const noted = new Map<string, number>();
+// Am Prozess und nicht im Modul, wie in `rate-limit.ts`.
+const g = globalThis as typeof globalThis & { __strixNotedRefusals?: Map<string, number> };
+const noted = (g.__strixNotedRefusals ??= new Map());
 
 /** Ein Skript fragt oft im Minutentakt. Im Protokoll steht dieselbe Absage deshalb einmal je Stunde. */
 function noteOnce(key: string): boolean {
   const now = Date.now();
-  if ((noted.get(key) ?? 0) > now - NOTED_MS) return false;
+  if ((noted.get(key) ?? 0) > now - HOUR_MS) return false;
   if (noted.size > 1000) noted.clear();
   noted.set(key, now);
   return true;
@@ -166,16 +132,17 @@ export async function requireServiceToken(request: Request): Promise<ServiceIden
   // Aufrufer gesetzt und frei wählbar. Wer ihn je Versuch dreht, hätte den
   // Fehlversuchszähler damit wirkungslos gemacht. Steht so in lib/audit.ts.
   const ip = getClientIP(request);
+  const failureKey = `api-key-failures:${rateKey(ip)}`;
 
   // Vor dem Nachschlagen, damit die Datenbank nicht der Flaschenhals ist, den
   // jemand mit erfundenen Token belastet.
-  if (recentFailures(ip) >= FAILED_ATTEMPTS_LIMIT) {
+  if (failuresBlocked(failureKey, FAILURES_PER_HOUR, HOUR_MS).blocked) {
     throw new ApiError('Zu viele Fehlversuche.', 429);
   }
 
   const token = extractToken(request);
   if (!token) {
-    noteFailure(ip);
+    recordFailure(failureKey);
     throw new ApiError('Service-Token ungültig.', 401);
   }
 
@@ -186,13 +153,16 @@ export async function requireServiceToken(request: Request): Promise<ServiceIden
 
   const found = matches[0];
   if (!found || found.revokedAt) {
-    noteFailure(ip);
+    recordFailure(failureKey);
     throw new ApiError('Service-Token ungültig.', 401);
   }
 
   const allowed = parseAllowedIps(found.allowedIps);
   if (!ipAllowed(allowed, ip)) {
-    noteFailure(ip);
+    if (!allowed.some(readableEntry) && noteOnce(`${found.$id} allowedIps`)) {
+      console.error(`[api] Die Adressliste des API-Keys „${found.name}“ ist nicht lesbar. Bis sie neu gesetzt ist, gilt er nirgends.`);
+    }
+    recordFailure(failureKey);
     await logAudit({
       ...serviceActor({ id: found.$id, name: found.name }),
       action: 'service_token_ip_rejected',

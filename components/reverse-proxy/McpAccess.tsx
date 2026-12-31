@@ -28,7 +28,7 @@ type Client = 'claude-code' | 'connector' | 'mcp-json' | 'mcp-remote';
 const TOKEN_PLACEHOLDER = '<API-Key>';
 
 /** `https://strix.example.org` → `https://strix.example.org/api/mcp`. `null` ohne gültige Adresse. */
-export function mcpEndpoint(publicUrl: string | null): string | null {
+function mcpEndpoint(publicUrl: string | null): string | null {
   if (!publicUrl) return null;
   try {
     const url = new URL(publicUrl);
@@ -40,7 +40,7 @@ export function mcpEndpoint(publicUrl: string | null): string | null {
 }
 
 /** Die Schnipsel je Client. Kennungen und JSON bleiben, wie die Clients sie lesen. */
-export function mcpSnippets(endpoint: string): Record<Exclude<Client, 'connector'>, string> {
+function mcpSnippets(endpoint: string): Record<Exclude<Client, 'connector'>, string> {
   return {
     'claude-code': `claude mcp add --scope user --transport http strix ${endpoint} --header "Authorization: Bearer ${TOKEN_PLACEHOLDER}"`,
     'mcp-json': JSON.stringify(

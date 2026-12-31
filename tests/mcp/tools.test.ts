@@ -209,6 +209,13 @@ describe('die Werkzeugliste', () => {
     for (const name of names) expect(name).toMatch(/^[a-z]+(_[a-z]+)*$/);
   });
 
+  it('verspricht dem Modell keinen ganzen Eintrag, wo eine Änderung nur Teile nimmt', () => {
+    // Wer alles zurückschickt, überschreibt, was inzwischen jemand anderes geändert hat.
+    for (const entry of TOOLS) expect(entry.description, entry.name).not.toMatch(/complete definition|send everything back/i);
+    const zones = TOOLS.find((entry) => entry.name === 'list_dns_zones')!.description;
+    for (const provider of ['Cloudflare', 'Hetzner', 'RFC 2136', 'Infoblox']) expect(zones).toContain(provider);
+  });
+
   it('schreibt genau mit den Werkzeugen, die dafür vorgesehen sind', () => {
     expect(TOOLS.filter((entry) => entry.writes).map((entry) => entry.name).sort()).toEqual([...WRITING].sort());
   });

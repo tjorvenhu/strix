@@ -11,7 +11,6 @@ import {
   parseBindPorts,
   parseListeningPorts,
   bindConflict,
-  matchesStreamSearch,
   type CreateStreamInput,
 } from '@/lib/haproxy/streams';
 import { addService, parseHaproxyConfig, HaproxyConfigError } from '@/lib/haproxy/config';
@@ -438,17 +437,6 @@ describe('readStreamInput', () => {
     // `parseInt` machte aus „8080abc" die 8080. Was hier ankommt, soll die
     // Prüfung ablehnen und nicht der Leser reparieren.
     expect(Number.isNaN(readStreamInput({ port: '8080abc' }).port)).toBe(true);
-  });
-});
-
-describe('matchesStreamSearch', () => {
-  const stream = parseStreams(CONFIG)[0];
-
-  it('findet über Kennung, Port und Ziel', () => {
-    expect(matchesStreamSearch(stream, 'pg_')).toBe(true);
-    expect(matchesStreamSearch(stream, '5432')).toBe(true);
-    expect(matchesStreamSearch(stream, '10.10.0.51')).toBe(true);
-    expect(matchesStreamSearch(stream, 'nextcloud')).toBe(false);
   });
 });
 

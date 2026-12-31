@@ -3,12 +3,12 @@
  * MCP-Server gemeinsam tun: den Stand lesen, prüfen, ein Update starten, einen
  * Lauf lesen.
  *
- * Die Logik stand vorher in `app/api/updates/`. Sie ist hier, damit Route,
- * API und Werkzeug dieselbe Prüfung des Bestandteils und dieselbe Antwort
- * haben (docs/mcp.md, „Keine eigene Logik in den Werkzeugen").
+ * Sie steht hier, damit Route, API und Werkzeug dieselbe Prüfung des
+ * Bestandteils und dieselbe Antwort haben (docs/mcp.md, „Keine eigene Logik in
+ * den Werkzeugen").
  */
 
-import { getDocument } from '../db';
+import { findDocument } from '../db';
 import { ApiError } from '../api';
 import { msg } from '../i18n';
 import { getSettings } from '../settings';
@@ -71,12 +71,8 @@ export async function startComponentUpdate(component: unknown, actor: UpdateActo
  * geschlossenen Lauf.
  */
 export async function getUpdateRun(id: string, t: (text: string) => string) {
-  let run: UpdateRun;
-  try {
-    run = await getDocument<UpdateRun>(COLLECTIONS.UPDATE_RUNS, id);
-  } catch {
-    throw new ApiError(msg('Update-Lauf nicht gefunden.'), 404);
-  }
+  const run = await findDocument<UpdateRun>(COLLECTIONS.UPDATE_RUNS, id);
+  if (!run) throw new ApiError(msg('Update-Lauf nicht gefunden.'), 404);
   const steps = parseSteps(run.steps);
   return {
     id: run.$id,
@@ -92,5 +88,3 @@ export async function getUpdateRun(id: string, t: (text: string) => string) {
     log: stepsAsLog(steps, t),
   };
 }
-
-export type UpdateRunView = Awaited<ReturnType<typeof getUpdateRun>>;

@@ -23,7 +23,7 @@ import https from 'node:https';
 import net from 'node:net';
 import tls from 'node:tls';
 import { frame, type SyslogFraming } from './format';
-import type { SyslogProtocol } from './settings';
+import type { SyslogProtocol } from './options';
 
 const CONNECT_TIMEOUT_MS = 5000;
 const WRITE_TIMEOUT_MS = 10_000;

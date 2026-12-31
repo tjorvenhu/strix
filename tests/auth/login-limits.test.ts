@@ -99,7 +99,7 @@ describe('ein Code aus der App gilt einmal', () => {
     expect(totp.matchTOTPStep(secret.base32, codeAt(START - 30_000), START)).toBe(step - 1);
     expect(totp.matchTOTPStep(secret.base32, codeAt(START + 30_000), START)).toBe(step + 1);
     expect(totp.matchTOTPStep(secret.base32, codeAt(START - 90_000), START)).toBeNull();
-    expect(totp.verifyTOTPCode(secret.base32, codeAt(START))).toBe(true);
+    expect(totp.matchTOTPStep(secret.base32, codeAt(START))).toBe(step);
   });
 
   it('nimmt nach einem Code nur einen neueren an', () => {

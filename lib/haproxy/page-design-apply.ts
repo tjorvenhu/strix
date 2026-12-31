@@ -11,7 +11,7 @@
  * ── Die Seiten der Passwortsperre kommen danach ──
  *
  * `provision.ts` schreibt sie vor jedem Schreibvorgang an der Konfiguration
- * (`ensureLockPages`), sobald ihre Prüfsumme abweicht. Ein gespeichertes
+ * (`ensureFiles`), sobald ihre Prüfsumme abweicht. Ein gespeichertes
  * Design soll aber nicht auf den nächsten Vorgang an irgendeinem Ziel warten.
  * Deshalb schreibt dieser Schritt sie selbst, mit denselben Kommandos
  * (`lock-page.ts`), und nur, wenn die Konfiguration auf sie verweist.
@@ -20,39 +20,35 @@
  * jeder Teil bei einem Fehlschlag genau seine eigenen Dateien zurück, und
  * keiner muss wissen, ob der andere neu geladen hat. Der Preis ist ein zweiter
  * Reload, wenn sich beides ändert und eine Passwortsperre in Gebrauch ist.
- *
- * Dieser zweite Schritt läuft außerhalb des Locks aus `provision.ts`, das nicht
- * exportiert ist. Ein gleichzeitiger Vorgang dort schriebe dieselben drei
- * Dateien mit demselben Inhalt.
  */
 
-import { createHash } from 'node:crypto';
 import { sshExec } from '../ssh';
 import { getSSHConfig } from '../helpers';
 import { buildCommand } from '../shell';
 import type { Server } from '../types';
 import { HAPROXY_CFG, LOCK_PAGE_DIR, usesLockPages } from './config';
-import { parseDigests, type ErrorPageEntry } from './error-pages';
-import { lockPages, lockPageDigestCommand, lockPageWriteCommand } from './lock-page';
-import { updateErrorPages, type ProvisionStep } from './provision';
+import type { ErrorPageEntry } from './error-pages';
+import { lockPageWriteCommand } from './lock-page';
+import {
+  lockPageFiles,
+  reloadOrRestore,
+  staleFiles,
+  tail,
+  updateErrorPages,
+  withProxyLock,
+  type ProvisionStep,
+} from './provision';
 import { logAudit } from '../audit';
 
 const SHORT_MS = 30_000;
-/** Für `haproxy -c` und den Reload. HAProxy schlägt dabei jeden Zielnamen nach, und sind mehrere
- *  gerade nicht zu finden, dauert das. Mit kurzer Frist ließe sich dann gar nichts mehr ändern. */
-const CHECK_MS = 180_000;
-
-/** Dasselbe Kommando wie `RELOAD_ARGV` in `provision.ts`. */
-const RELOAD_ARGV = ['strix-reload'];
-
 const previousOf = (path: string) => `${path}.strix-previous`;
 
-function tail(text: string, max = 600): string {
-  const trimmed = text.trim();
-  return trimmed.length > max ? `…${trimmed.slice(-max)}` : trimmed;
+/** Unter der Sperre: sonst läse `haproxy -c` eine `haproxy.cfg`, die ein anderer Lauf gerade ersetzt. */
+function updateLockPages(server: Server): Promise<ProvisionStep[]> {
+  return withProxyLock(server.$id, () => writeLockPages(server));
 }
 
-async function updateLockPages(server: Server): Promise<ProvisionStep[]> {
+async function writeLockPages(server: Server): Promise<ProvisionStep[]> {
   const ssh = await getSSHConfig(server);
 
   const config = await sshExec(ssh, buildCommand(['cat', HAPROXY_CFG]), SHORT_MS);
@@ -60,14 +56,7 @@ async function updateLockPages(server: Server): Promise<ProvisionStep[]> {
   // entstehen mit der ersten Passwortsperre, dann schon im gespeicherten Design.
   if (config.code !== 0 || !usesLockPages(config.stdout)) return [];
 
-  const pages = lockPages().map((page) => ({
-    path: `${LOCK_PAGE_DIR}/${page.file}`,
-    html: page.html,
-    digest: createHash('sha256').update(page.html, 'utf8').digest('hex'),
-  }));
-  const sums = await sshExec(ssh, lockPageDigestCommand(pages.map((page) => page.path)), SHORT_MS);
-  const present = parseDigests(sums.stdout);
-  const stale = pages.filter((page) => present.get(page.path) !== page.digest);
+  const { stale, present } = await staleFiles(ssh, lockPageFiles());
   if (stale.length === 0) return [];
 
   const steps: ProvisionStep[] = [];
@@ -94,7 +83,10 @@ async function updateLockPages(server: Server): Promise<ProvisionStep[]> {
   }
 
   for (const page of stale) {
-    const write = await sshExec(ssh, lockPageWriteCommand(LOCK_PAGE_DIR, page.path, page.html), SHORT_MS);
+    const write = await sshExec(ssh, lockPageWriteCommand(LOCK_PAGE_DIR, page.path, page.content), SHORT_MS).catch((err: unknown) => ({
+      code: 1,
+      stderr: err instanceof Error ? err.message : String(err),
+    }));
     if (write.code !== 0) {
       await restore();
       return failed(`${page.path} schreiben`, tail(write.stderr));
@@ -106,18 +98,8 @@ async function updateLockPages(server: Server): Promise<ProvisionStep[]> {
     detail: stale.map((page) => page.path).join('\n'),
   });
 
-  const check = await sshExec(ssh, buildCommand(['haproxy', '-c', '-f', HAPROXY_CFG]), CHECK_MS);
-  if (check.code !== 0) {
-    await restore();
-    return failed('Konfiguration prüfen', tail(check.stderr || check.stdout));
-  }
-
-  const reload = await sshExec(ssh, buildCommand(RELOAD_ARGV), CHECK_MS);
-  if (reload.code !== 0) {
-    await restore();
-    await sshExec(ssh, buildCommand(RELOAD_ARGV), CHECK_MS).catch(() => null);
-    return failed('HAProxy neu laden', tail(reload.stderr || reload.stdout));
-  }
+  const problem = await reloadOrRestore(ssh, restore);
+  if (problem) return failed(problem.stage === 'check' ? 'Konfiguration prüfen' : 'HAProxy neu laden', problem.detail);
   steps.push({ label: 'HAProxy mit den Seiten der Passwortabfrage neu geladen', ok: true });
   return steps;
 }

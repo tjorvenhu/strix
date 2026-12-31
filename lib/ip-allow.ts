@@ -35,8 +35,6 @@
  * `110.0.0.7` nicht enthält.
  */
 
-import { validateIP, validateIPRange } from './validation';
-
 /** Zwei Adressen sind vergleichbar, wenn sie dieselbe Länge haben: 4 oder 16. */
 type Bytes = number[];
 
@@ -143,7 +141,7 @@ function samePrefix(a: Bytes, b: Bytes, bits: number): boolean {
  * sich nicht als das eine oder das andere lesen lässt, gibt `false` — ein
  * unlesbarer Eintrag erlaubt nichts, statt versehentlich alles zu erlauben.
  */
-export function ipMatches(entry: string, ip: string): boolean {
+function ipMatches(entry: string, ip: string): boolean {
   const [addr, bits] = entry.includes('/') ? entry.split('/') : [entry, null];
 
   const target = ipToBytes(ip);
@@ -162,31 +160,30 @@ export function ipMatches(entry: string, ip: string): boolean {
   return samePrefix(allowed, target, prefix);
 }
 
+/** Ob sich ein Eintrag lesen lässt, als Adresse oder als Bereich. Mit derselben Regel, mit der verglichen wird. */
+export function readableEntry(entry: string): boolean {
+  const [addr, bits, ...rest] = entry.split('/');
+  const bytes = ipToBytes(addr);
+  if (!bytes || rest.length > 0) return false;
+  return bits === undefined || (/^\d{1,3}$/.test(bits) && Number(bits) <= bytes.length * 8);
+}
+
 /**
- * Die gespeicherte Liste lesen.
+ * Die gespeicherte Liste lesen, so wie sie dasteht.
  *
- * Ungültige Einträge fallen weg. Anders als bei den Bereichen ist das hier
- * folgenlos für die Richtung, in die es irren darf: eine Liste, aus der ein
- * Eintrag verschwindet, erlaubt WENIGER, nicht mehr. Bleibt gar nichts übrig,
- * ist die Liste leer — und leer heißt „von überall", was die einzige Stelle
- * ist, an der man aufpassen muss. Deshalb prüft `normaliseAllowedIps` beim
- * Speichern, statt sich auf das Lesen zu verlassen.
+ * Leer heißt „von überall". Aus einer Liste, die sich nicht lesen lässt, darf deshalb keine
+ * leere werden: der Text oder der einzelne Eintrag bleibt stehen, trifft keine Adresse und
+ * erlaubt damit nichts.
  */
 export function parseAllowedIps(raw: string | null | undefined): string[] {
   if (!raw) return [];
-
-  let parsed: unknown;
   try {
-    parsed = JSON.parse(raw);
+    const parsed: unknown = JSON.parse(raw);
+    if (Array.isArray(parsed)) return parsed.map(String);
   } catch {
-    return [];
+    // Kein JSON: unten.
   }
-  if (!Array.isArray(parsed)) return [];
-
-  return parsed.filter(
-    (entry): entry is string =>
-      typeof entry === 'string' && (validateIP(entry) || validateIPRange(entry))
-  );
+  return [raw];
 }
 
 export function serialiseAllowedIps(entries: string[]): string {
@@ -209,7 +206,7 @@ export function normaliseAllowedIps(input: unknown): string[] {
   for (const raw of input) {
     const entry = String(raw ?? '').trim();
     if (!entry) continue;
-    if (!validateIP(entry) && !validateIPRange(entry)) {
+    if (!readableEntry(entry)) {
       throw new Error(`"${entry}" ist keine gültige IP-Adresse und kein CIDR-Bereich.`);
     }
     if (!out.includes(entry)) out.push(entry);

@@ -223,23 +223,21 @@ describe('HELPER_SCRIPT', () => {
   function setup() {
     root = fs.mkdtempSync(path.join(os.tmpdir(), 'strix-backup-'));
     backup = path.join(root, 'backup');
-    for (const dir of ['data/.backup-staging/data', 'etc/haproxy', 'root/.acme.sh', 'backup']) {
+    for (const dir of ['data/.backup-staging/data', 'data/.backup-staging/haproxy', 'data/.backup-staging/.acme.sh', 'backup']) {
       fs.mkdirSync(path.join(root, dir), { recursive: true });
     }
     fs.writeFileSync(path.join(root, 'data/.backup-staging/database.sql'), '-- dump');
     fs.writeFileSync(path.join(root, 'data/.backup-staging/manifest.json'), '{}');
     fs.writeFileSync(path.join(root, 'data/.backup-staging/data/secrets.json'), '{}');
-    fs.writeFileSync(path.join(root, 'etc/haproxy/haproxy.cfg'), 'global');
-    fs.writeFileSync(path.join(root, 'root/.acme.sh/account.conf'), '');
+    fs.writeFileSync(path.join(root, 'data/.backup-staging/haproxy/haproxy.cfg'), 'global');
+    fs.writeFileSync(path.join(root, 'data/.backup-staging/.acme.sh/account.conf'), '');
   }
 
   /** Dieselben Pfade wie im Container, nur unter dem Temp-Verzeichnis. bash wie im Helfer (`pipefail`). */
   function run(env: Record<string, string>): string {
     const base = shPath(root);
     const script = HELPER_SCRIPT.split('/backup').join(`${base}/backup`)
-      .split('"/data/').join(`"${base}/data/`)
-      .split('-C /etc ').join(`-C ${base}/etc `)
-      .split('-C /root ').join(`-C ${base}/root `);
+      .split('"/data/').join(`"${base}/data/`);
     return execFileSync('bash', ['-c', script], {
       env: { ...process.env, ...env },
       encoding: 'utf8',
@@ -388,22 +386,20 @@ describe.skipIf(!GPG)('HELPER_SCRIPT mit Sicherungsschlüssel', () => {
   function setup() {
     root = fs.mkdtempSync(path.join(os.tmpdir(), 'strix-backup-enc-'));
     backup = path.join(root, 'backup');
-    for (const dir of ['data/.backup-staging/data', 'etc/haproxy', 'root/.acme.sh', 'backup']) {
+    for (const dir of ['data/.backup-staging/data', 'data/.backup-staging/haproxy', 'data/.backup-staging/.acme.sh', 'backup']) {
       fs.mkdirSync(path.join(root, dir), { recursive: true });
     }
     fs.writeFileSync(path.join(root, 'data/.backup-staging/database.sql'), '-- dump');
     fs.writeFileSync(path.join(root, 'data/.backup-staging/manifest.json'), '{}');
     fs.writeFileSync(path.join(root, 'data/.backup-staging/data/secrets.json'), '{"encryptionKey":"geheim-im-archiv"}');
-    fs.writeFileSync(path.join(root, 'etc/haproxy/haproxy.cfg'), 'global');
-    fs.writeFileSync(path.join(root, 'root/.acme.sh/account.conf'), '');
+    fs.writeFileSync(path.join(root, 'data/.backup-staging/haproxy/haproxy.cfg'), 'global');
+    fs.writeFileSync(path.join(root, 'data/.backup-staging/.acme.sh/account.conf'), '');
   }
 
   function script(): string {
     const base = shPath(root);
     return HELPER_SCRIPT.split('/backup').join(`${base}/backup`)
-      .split('"/data/').join(`"${base}/data/`)
-      .split('-C /etc ').join(`-C ${base}/etc `)
-      .split('-C /root ').join(`-C ${base}/root `);
+      .split('"/data/').join(`"${base}/data/`);
   }
 
   function run(env: Record<string, string>) {
@@ -538,7 +534,7 @@ describe.skipIf(!GPG)('HELPER_SCRIPT mit Sicherungsschlüssel', () => {
   it('gilt als gescheitert, wenn tar scheitert, und lässt kein halbes Archiv liegen', () => {
     setup();
     // Ohne `pipefail` hätte gpg die leere Ausgabe von tar sauber verschlüsselt, und der Lauf gälte als gelungen.
-    fs.rmSync(path.join(root, 'root/.acme.sh'), { recursive: true });
+    fs.rmSync(path.join(root, 'data/.backup-staging/.acme.sh'), { recursive: true });
     const name = 'strix-backup-20261124-023000.tar.gz.gpg';
     const result = run({ BACKUP_NAME: name, BACKUP_KEEP: '5', BACKUP_ENCRYPT: '1', BACKUP_KEY_FILE: keyFile(PASSPHRASE) });
     expect(result.status).not.toBe(0);

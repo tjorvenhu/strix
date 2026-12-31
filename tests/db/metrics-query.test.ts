@@ -140,6 +140,15 @@ describe.skipIf(!TEST_DATABASE_URL)('Zeitreihe gegen Postgres', () => {
     expect(tcp).toMatchObject({ requests: null, bytesKb: null, responseBottom: 0 });
   });
 
+  it('nennt zu einem Punkt die Zeit, die seine Runden wirklich zählen', async () => {
+    const MINUTE = 60_000;
+    // Der Takt läuft zwanzig Sekunden neben der vollen Minute.
+    const rounds = [-1, 0, 1, 2].map((n) => TEN + n * MINUTE + 20_000);
+    await query.insertMetrics(rounds.map((at) => row('blog', at)));
+    expect(await query.readRoundWindow(TEN, TEN + 2 * MINUTE)).toEqual({ after: rounds[0], until: rounds[2] });
+    expect(await query.readRoundWindow(TEN + HOUR, TEN + 2 * HOUR)).toBeNull();
+  });
+
   it('liest für die Live-Werte die Zeilen selbst, mit Dienst nur dessen Backend', async () => {
     await query.insertMetrics([row('blog', TEN), row('blog', TEN, { kind: 'frontend' }), row('shop', TEN), row('blog', TEN - HOUR)]);
     const since = new Date(TEN).toISOString();

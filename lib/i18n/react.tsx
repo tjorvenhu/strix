@@ -23,16 +23,21 @@ interface I18nContextValue {
 const I18nContext = createContext<I18nContextValue | null>(null);
 
 /** Das Cookie im Browser setzen. Dieselben Angaben wie `setLocaleCookie` auf dem Server. */
-export function writeLocaleCookie(locale: Locale): void {
+function writeLocaleCookie(locale: Locale): void {
   document.cookie = `${LOCALE_COOKIE}=${locale}; Path=/; Max-Age=${LOCALE_COOKIE_MAX_AGE}; SameSite=Lax`;
 }
 
-export function I18nProvider({ initialLocale, children }: { initialLocale: Locale; children: ReactNode }) {
+export function I18nProvider(props: { initialLocale: Locale; children: ReactNode }) {
   // Das HTML vom Server steht schon in dieser Sprache da. Übernommen wird es erst mit dem
-  // Wörterbuch, sonst spränge es kurz ins Deutsche.
-  const missing = loadDictionary(initialLocale);
+  // Wörterbuch, sonst spränge es kurz ins Deutsche. Hier und nicht in `LocaleState`: nach dem Warten
+  // rendert React dieselbe Komponente noch einmal, und ein Zustand hinter einem `use`, das dann
+  // wegfällt, bricht die ganze Seite ab.
+  const missing = loadDictionary(props.initialLocale);
   if (missing) use(missing);
+  return <LocaleState {...props} />;
+}
 
+function LocaleState({ initialLocale, children }: { initialLocale: Locale; children: ReactNode }) {
   const [locale, setLocaleState] = useState<Locale>(initialLocale);
 
   const setLocale = useCallback((next: Locale) => {
@@ -50,7 +55,7 @@ export function I18nProvider({ initialLocale, children }: { initialLocale: Local
   return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;
 }
 
-export interface ClientTranslator extends Translator {
+interface ClientTranslator extends Translator {
   /** Die Sprache wechseln: Zustand, `<html lang>` und Cookie. Speichert nichts am Konto. */
   setLocale: (locale: Locale) => void;
   /**
@@ -81,7 +86,7 @@ export function useT(): ClientTranslator {
 }
 
 /** Zerlegt den übersetzten Text an seinen Platzhaltern und setzt die Elemente ein. */
-export function richText(text: string, nodes: Record<string, ReactNode>): ReactNode {
+function richText(text: string, nodes: Record<string, ReactNode>): ReactNode {
   const parts = text.split(/\{(\w+)\}/g);
   return parts.map((part, index) => {
     // Ungerade Stellen sind die Namen der Platzhalter.

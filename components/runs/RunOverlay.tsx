@@ -1,6 +1,5 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
 import { Check, ChevronRight, X } from 'lucide-react';
 import { useNow } from '@/components/useNow';
 import { useT } from '@/lib/i18n/react';
@@ -37,14 +36,6 @@ export default function RunOverlay({ run, onClose }: { run: RunRef; onClose: () 
   const { t } = useT();
   const now = useNow();
   const { view, state, stages, index, queued, settled } = useRunProgress(run);
-  const boxRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    boxRef.current?.focus();
-    const onKey = (event: KeyboardEvent) => event.key === 'Escape' && onClose();
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [onClose]);
 
   const tone: VisualTone = !settled || !view || view.status === 'running' ? 'running' : view.status === 'cancelled' ? 'warning' : view.status;
   const running = tone === 'running';
@@ -68,8 +59,8 @@ export default function RunOverlay({ run, onClose }: { run: RunRef; onClose: () 
         : t(doneText(view!));
 
   return (
-    <Overlay onClick={(event) => event.target === event.currentTarget && onClose()}>
-      <div className="modal run-window" role="dialog" aria-modal="true" aria-label={runTitle(view, run, t)} tabIndex={-1} ref={boxRef}>
+    <Overlay onDismiss={onClose} label={runTitle(view, run, t)}>
+      <div className="modal run-window">
         <button type="button" className="modal-close run-window__close" onClick={onClose} aria-label={t('Dialog schließen')}>
           <X size={18} />
         </button>

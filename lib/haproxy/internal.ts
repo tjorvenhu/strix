@@ -10,13 +10,8 @@
  *
  * ── Was hier NICHT noch einmal entsteht ──
  *
- * Kein zweiter Weg auf `haproxy.cfg`. Die Routen unter `/api/internal` nehmen
- * denselben Rumpf (`readServiceInput`), prüfen ihn mit derselben Funktion
- * (`validateCreateInput`), gehen durch dieselbe Vorabprüfung (`precheck*`) und
- * starten denselben abgekoppelten Lauf (`startHaproxyRun`) wie der Dialog. Ein
- * eigener Schreibpfad „für Dienste" wäre der, in dem eine Regel fehlt, die man
- * beim Dialog später ergänzt — und aufgefallen wäre das im Betrieb, nicht
- * hier.
+ * Kein zweiter Weg auf `haproxy.cfg`. Die Routen unter `/api/internal` rufen
+ * dieselben Funktionen wie der Dialog (`api-actions.ts`).
  *
  * Der einzige Unterschied ist der Aufrufer: ein Token statt einer Sitzung, und
  * damit `serviceActor` im Audit und in der Historie. Wer im Nachhinein fragt,
@@ -38,7 +33,6 @@ import { autoDnsDomains, domainsWithoutZone } from '../dns/sync';
 import { selectedDnsDomains } from '../dns/zones';
 import { probeProxy, type ProxyProbe } from './provision';
 import {
-
   parseScopes,
   scopeSlug,
   serviceHealth,
@@ -54,11 +48,6 @@ import { surfaceTarget, type SurfaceProtection, type SurfaceTarget } from './pro
 import type { HaproxyActor } from './runner';
 import type { Server } from '../types';
 import { localServer } from '../helpers';
-
-/** Die Maschinen dieser API: immer genau eine, als Liste. */
-export async function proxyServers(): Promise<Server[]> {
-  return [localServer()];
-}
 
 /**
  * Die Maschine, auf der der Aufruf landet.
@@ -130,7 +119,7 @@ export async function readDnsOrders(value: unknown, domains: string[]): Promise<
  * Zeile schreiben, in der vorher keine stand — der Diff wäre voll von
  * Änderungen, die niemand angefordert hat.
  */
-export interface ServerEntry {
+interface ServerEntry {
   name: string;
   target: string;
   check: boolean;
@@ -219,8 +208,7 @@ export interface ServiceView {
    *  `ca:<name>` gegen eine hinterlegte Zertifizierungsstelle. */
   backendTls: BackendTls;
   /** Der feste Name, gegen den das Zertifikat der Ziele geprüft wird. `null`:
-   *  die Domain der Anfrage. Immer dabei: ein PATCH ersetzt die ganze
-   *  Definition, und wer das Feld nicht zurückschickt, nähme den Namen weg. */
+   *  die Domain der Anfrage. */
   backendVerifyHost: string | null;
   editable: boolean;
   removable: boolean;
@@ -232,10 +220,13 @@ export interface ServiceView {
   surface: boolean;
   /** Die ID des Eintrags, dessen Weiche diesem den Verkehr wegnimmt. */
   shadowedBy: string | null;
+  /** Die IDs der Ziele, deren gesperrte Wildcard auch dieses trifft. `lockMode: null` heißt dann
+   *  nicht, dass es offen ist. */
+  lockedBy: string[];
   /** Was der Bearbeiten-Weg nicht abbilden kann. Leer ist der Normalfall. */
   extras: string[];
-  /** Was HAProxy über die Ziele sagt. `unknown` heißt: kein Stats-Socket, kein
-   *  socat oder kein Healthcheck — nie „alles unten". */
+  /** Was HAProxy über die Ziele sagt. `unknown` heißt: keine Antwort am
+   *  Stats-Socket oder kein Healthcheck, nie „alles unten". */
   health: ServiceHealth;
 }
 
@@ -285,6 +276,7 @@ export function serviceView(
     removable: service.removable,
     surface: surface?.serviceId === service.id,
     shadowedBy: service.shadowedBy,
+    lockedBy: service.lockedBy,
     extras: service.extras,
     health,
   };
@@ -413,7 +405,6 @@ export async function proxyView(server: Server): Promise<ProxyView> {
       acmeReady: probe.acmeReady,
       dnsHooks: probe.dnsHooks,
       scopes: parseScopes(probe.raw),
-
       serviceCount: probe.services.length,
       streamCount: probe.streams.length,
       trialPorts: trialPorts(probe.raw),

@@ -26,11 +26,8 @@
  * diesen beiden Aktionen, und beim Ändern kommt der neue Wert zuerst: so ist
  * der Name nie leer (ein leerer Satz wird bei Hetzner samt seiner TTL
  * gelöscht), und scheitert der zweite Schritt, stehen beide Werte da und keiner
- * fehlt.
- *
- * Die eine Ausnahme ist der CNAME: ein Name trägt nur einen, „erst hinzufügen"
- * geht dort nicht. Sein Wert wird mit `set_records` ersetzt, und weil der Satz
- * nur diesen einen Wert hat, geht dabei nichts Fremdes verloren.
+ * fehlt. Einen CNAME ändert Strix nie: davon trägt ein Name nur einen, und
+ * „erst hinzufügen" ginge dort nicht.
  *
  * ── Wie Hetzner Werte schreibt ──
  *
@@ -45,7 +42,7 @@ import { msg, type Message } from '../i18n';
 import { normalizeDomain, recordName } from './zones';
 import type { DnsRecord } from './records';
 
-export interface HetznerRecord {
+interface HetznerRecord {
   value: string;
   comment?: string;
 }
@@ -73,10 +70,9 @@ export interface ValueTarget extends RecordKey {
   ttl: number | null;
 }
 
-export type RRSetAction =
+type RRSetAction =
   | 'add_records'
   | 'remove_records'
-  | 'set_records'
   | 'update_records'
   | 'change_ttl';
 
@@ -199,7 +195,7 @@ export function readValue(
   return { content: value, priority: null };
 }
 
-/** Aus der Eingabe der Oberfläche der Wert, wie Hetzner ihn führt. */
+/** Die Gegenrichtung: der Wert, wie Hetzner ihn führt. */
 export function writeValue(type: string, content: string, priority: number | null): string {
   if (NAME_TYPES.includes(type)) return writtenTarget(content);
   if (type === 'MX') return `${priority ?? 0} ${writtenTarget(content)}`;
@@ -219,10 +215,9 @@ export function rrsetName(fqdn: string, zoneName: string): string {
  * ist `app.example.org.example.org` (so entsteht er, wenn jemand bei Hetzner
  * den vollen Namen ins Feld tippt).
  *
- * Nicht `recordFqdn`: das hält einen Namen, der auf die Zone endet, für schon
- * vollständig. Der vertippte Eintrag stünde dann als `app.example.org` in der
- * Liste, und Strix hielte ihn für den Eintrag des Ziels: mit dem Ziel ginge
- * der falsche weg. Die Gegenrichtung (`rrsetName`) nimmt genau eine Zone weg und
+ * Ein Name, der auf die Zone endet, gilt deshalb nicht als schon vollständig: der
+ * vertippte Eintrag stünde sonst als `app.example.org` in der Liste, und Strix
+ * hielte ihn für den Eintrag des Ziels. Mit dem Ziel ginge der falsche weg. Die Gegenrichtung (`rrsetName`) nimmt genau eine Zone weg und
  * passt damit dazu.
  */
 export function rrsetFqdn(name: string, zoneName: string): string {
@@ -271,10 +266,6 @@ export function hasValue(rrset: HetznerRRSet | null, value: string): boolean {
   return rrset?.records.some((record) => record.value === value) ?? false;
 }
 
-function inSameSet(a: RecordKey, b: RecordKey): boolean {
-  return a.name === b.name && a.type === b.type;
-}
-
 function written(next: ValueTarget): HetznerRecord {
   return next.comment ? { value: next.value, comment: next.comment } : { value: next.value };
 }
@@ -291,11 +282,10 @@ export function writeConflict(
   current: RecordKey | null
 ): Message | null {
   if (!target) return null;
-  const moved = current === null || !inSameSet(current, next);
-  if (hasValue(target, next.value) && (moved || current.value !== next.value)) {
+  if (hasValue(target, next.value) && current?.value !== next.value) {
     return msg('Ein Eintrag mit diesem Namen, dieser Art und diesem Wert steht dort bereits.');
   }
-  if (moved && SINGLE_VALUE_TYPES.includes(next.type) && target.records.length > 0) {
+  if (current === null && SINGLE_VALUE_TYPES.includes(next.type) && target.records.length > 0) {
     return msg('Unter diesem Namen steht bereits ein {type}-Eintrag, und ein Name trägt nur einen.', { type: next.type });
   }
   return null;
@@ -337,37 +327,24 @@ export function planDelete(current: RecordKey): RRSetStep[] {
 }
 
 /**
- * Einen Wert ändern. Eine leere Liste heißt: es steht schon so da.
- *
- * `target` ist der Satz unter dem NEUEN Namen und der neuen Art. Bleiben beide
- * gleich, ist es der Satz, in dem `current` steht.
+ * Einen Wert in seinem Satz ändern, Name und Art bleiben. Eine leere Liste heißt:
+ * es steht schon so da. `rrset` ist der Satz, frisch gelesen.
  */
-export function planUpdate(
-  current: RecordKey,
-  next: ValueTarget,
-  target: HetznerRRSet | null
-): RRSetStep[] {
-  if (!inSameSet(current, next)) return [...planCreate(next, target), ...planDelete(current)];
-
+export function planUpdate(current: RecordKey, next: ValueTarget, rrset: HetznerRRSet): RRSetStep[] {
   const steps: RRSetStep[] = [];
-  const at = { name: next.name, type: next.type };
+  const at = { name: current.name, type: current.type };
 
   if (next.value !== current.value) {
-    if (SINGLE_VALUE_TYPES.includes(next.type)) {
-      steps.push({ action: 'set_records', ...at, body: { records: [written(next)] } });
-    } else {
-      const ttl = target?.ttl ?? null;
-      steps.push(
-        {
-          action: 'add_records',
-          ...at,
-          body: { ...(ttl === null ? {} : { ttl }), records: [written(next)] },
-        },
-        ...planDelete(current)
-      );
-    }
+    steps.push(
+      {
+        action: 'add_records',
+        ...at,
+        body: { ...(rrset.ttl === null ? {} : { ttl: rrset.ttl }), records: [written(next)] },
+      },
+      ...planDelete(current)
+    );
   } else {
-    const before = target?.records.find((record) => record.value === current.value);
+    const before = rrset.records.find((record) => record.value === current.value);
     if ((before?.comment ?? '') !== (next.comment ?? '')) {
       steps.push({
         action: 'update_records',
@@ -377,7 +354,7 @@ export function planUpdate(
     }
   }
 
-  if (target && next.ttl !== target.ttl) {
+  if (next.ttl !== rrset.ttl) {
     steps.push({ action: 'change_ttl', ...at, body: { ttl: next.ttl } });
   }
   return steps;

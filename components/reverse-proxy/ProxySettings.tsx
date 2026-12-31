@@ -13,7 +13,7 @@ import { useApp } from '@/components/AppShell';
 import { useToast } from '@/components/Toast';
 import { errorText } from '@/components/errorText';
 import { usePolling } from '@/components/usePolling';
-import { startRun } from '@/components/runs/runs';
+import { startRun, subscribeRunFinished } from '@/components/runs/runs';
 import { HTTPS_MARKER, type GlobalSettings } from '@/lib/haproxy/config';
 import { SkeletonDetail, SkeletonRows } from '@/components/Skeleton';
 
@@ -46,7 +46,7 @@ import { msgid } from '@/lib/i18n';
  * direkt aus der Datei auf der Maschine.
  *
  * Geschrieben wird über denselben Weg wie ein Dienst: prüfen, Backup,
- * einsetzen, reloaden — abgekoppelt, sichtbar in der Pille unten rechts.
+ * einsetzen, reloaden — abgekoppelt, sichtbar auf der Karte unten rechts.
  *
  * Zwei Seiten zeigen sie, jede ihre Reiter: „HAProxy“ (`/reverse-proxy/einstellungen`)
  * die Technik samt Grundkonfiguration und früheren Fassungen, „Zugriff“ (`/zugriff`),
@@ -75,7 +75,7 @@ const PAGES: Record<SettingsPageKey, { title: string; note: string; path: string
     path: '/zugriff',
     areas: [
       { key: 'zugriff', label: msgid('Regeln'), icon: Lock },
-      { key: 'laender', label: msgid('Länder-Tabelle'), icon: Globe },
+      { key: 'laender', label: msgid('Herkunft von Adressen'), icon: Globe },
     ],
   },
 };
@@ -96,9 +96,6 @@ interface Draft {
   /** `null`: der Block steht von Hand geändert da und geht nicht mit. */
   protection: ProtectionDraft | null;
 }
-
-/** So viele Abfragen eines Laufs dürfen in Folge scheitern, bevor die Seite ihn aufgibt. */
-const MAX_UNREAD_POLLS = 5;
 
 export default function ProxySettings({ page }: { page: SettingsPageKey }) {
   // `useSearchParams` verlangt eine Suspense-Grenze, sonst scheitert der Build.
@@ -131,10 +128,8 @@ function SettingsPage({ page }: { page: SettingsPageKey }) {
   /**
    * Der laufende Vorgang samt der Eingabe, die er schreibt.
    *
-   * Die Eingabe bleibt stehen, bis er durch ist. Vorher wurde sie beim Klick
-   * verworfen, und bis HAProxy neu geladen hatte, stand wieder der alte Stand
-   * im Formular: eine eben eingetragene Adresse verschwand und kam erst Sekunden
-   * später zurück. `sent` ist die Eingabe beim Speichern: nur sie wird danach
+   * Die Eingabe bleibt stehen, bis er durch ist: bis dahin steht in der Datei der
+   * alte Stand. `sent` ist die Eingabe beim Speichern: nur sie wird danach
    * verworfen, nicht was jemand inzwischen weiter getippt hat.
    */
   const [pendingRun, setPendingRun] = useState<{ id: string; label: string; rowId: string; sent: string } | null>(null);
@@ -164,49 +159,18 @@ function SettingsPage({ page }: { page: SettingsPageKey }) {
   // im Minutentakt. Nachgeladen wird nur, solange niemand tippt — sonst
   // überschriebe der nächste Takt die halbe Eingabe.
   usePolling(() => {
-    if (Object.keys(draft).length === 0) load(true);
+    if (Object.keys(draft).length === 0) return load(true);
   }, 60_000);
 
   useEffect(() => {
     if (!pendingRun) return;
-    let cancelled = false;
-    // Ein Takt mit Nachladen dauert länger als drei Sekunden. Der nächste
-    // wartet, sonst zählte und meldete er dasselbe ein zweites Mal.
-    let busy = false;
-    // Abfragen in Folge ohne Antwort. Nach `MAX_UNREAD_POLLS` gibt die Seite den
-    // Lauf auf, sonst bliebe der Knopf für immer bei „Wird übernommen“.
-    let unread = 0;
-
-    const poll = async () => {
-      if (busy) return;
-      busy = true;
-      try {
-        const data = await apiFetch(`/api/haproxy/runs/${pendingRun.id}`)
-          .then((r) => r.json())
-          .catch(() => null);
-        if (cancelled) return;
-        if (!data?.success) {
-          unread += 1;
-          if (unread < MAX_UNREAD_POLLS) return;
-          // Die Eingabe bleibt: ob sie angekommen ist, weiß hier niemand.
-          clearInterval(interval);
-          setPendingRun(null);
-          notify({
-            variant: 'error',
-            title: pendingRun.label,
-            message: t('Der Stand des Vorgangs ließ sich nicht abfragen. Die Schritte stehen in den Logs.'),
-          });
-          return;
-        }
-        unread = 0;
-        if (data.data.status === 'running') return;
-        // Erst nachladen, dann die Eingabe verwerfen und melden: sonst steht für
-        // einen Augenblick der alte Stand der Maschine da. Scheitert der Vorgang,
-        // bleibt die Eingabe, damit man sie korrigieren und erneut speichern kann.
-        const ok = data.data.status === 'success';
+    return subscribeRunFinished((run, status) => {
+      if (run.id !== pendingRun.id) return;
+      void (async () => {
+        // Erst nachladen, dann die Eingabe verwerfen: sonst steht für einen Augenblick der alte Stand
+        // da. Ist der Vorgang gescheitert, bleibt sie, damit man sie berichtigen kann.
         await load(true);
-        if (cancelled) return;
-        if (ok) {
+        if (status === 'success') {
           setDraft((current) => {
             if (JSON.stringify(current[pendingRun.rowId]) !== pendingRun.sent) return current;
             const rest = { ...current };
@@ -214,19 +178,17 @@ function SettingsPage({ page }: { page: SettingsPageKey }) {
             return rest;
           });
         }
-        clearInterval(interval);
         setPendingRun(null);
-      } finally {
-        busy = false;
-      }
-    };
-
-    const interval = setInterval(poll, 700);
-    return () => {
-      cancelled = true;
-      clearInterval(interval);
-    };
-  }, [pendingRun, apiFetch, load, notify, t]);
+        if (status === null) {
+          notify({
+            variant: 'error',
+            title: pendingRun.label,
+            message: t('Der Stand des Vorgangs ließ sich nicht abfragen. Die Schritte stehen in den Logs.'),
+          });
+        }
+      })();
+    });
+  }, [pendingRun, load, notify, t]);
 
   async function refresh() {
     setRefreshing(true);
@@ -344,8 +306,6 @@ function SettingsPage({ page }: { page: SettingsPageKey }) {
       {area === 'zugriff' && <SurfaceAccessCard />}
       {area === 'grundkonfiguration' && <BaseConfigPanel />}
       {area === 'fassungen' && <VersionsView />}
-
-      {/* Ein laufender Vorgang steht in der Pille unten rechts, nicht hier. */}
 
       {(area === 'https' || area === 'zugriff') &&
         (loading ? (

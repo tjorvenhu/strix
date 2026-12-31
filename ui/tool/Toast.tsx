@@ -42,15 +42,15 @@ import { errorCodeIn, openErrorDetail } from '@/lib/error-code';
  * selbst, weil sie nicht von selbst aufhören.
  */
 
-export type ToastVariant = 'success' | 'error' | 'warning' | 'info';
+type ToastVariant = 'success' | 'error' | 'warning' | 'info';
 
-export interface ToastAction {
+interface ToastAction {
   label: string;
   /** Der Toast schließt sich danach von selbst — die Handlung ist erledigt. */
   onClick: () => void;
 }
 
-export interface ToastInput {
+interface ToastInput {
   message: string;
   /** Fett über der Meldung. Für „was" — die Meldung selbst sagt „wie es ausging". */
   title?: string;

@@ -70,6 +70,7 @@ export type AuditAction =
   | 'haproxy_trial_ended'
   | 'haproxy_trial_failed'
   | 'haproxy_version_failed'
+  | 'haproxy_restarted'
   | 'geoip_table_updated'
   | 'geoip_table_reset'
   | 'dns_zone_created'
@@ -151,8 +152,8 @@ export async function logAudit(params: AuditParams): Promise<void> {
     auditWritten();
     // Der Abgleich zwischen Knoten, falls die Handlung etwas ändert, das er überträgt.
     auditedChange(params.action);
-  } catch {
-    console.error(`[audit] Eintrag nicht geschrieben: ${params.action} von ${params.userEmail}`);
+  } catch (err) {
+    console.error(`[audit] Eintrag nicht geschrieben: ${params.action} von ${params.userEmail}:`, err instanceof Error ? err.message : err);
   }
 }
 
@@ -178,7 +179,8 @@ function isLoopback(address: string): boolean {
  * des Sockets der Aufrufer, und `X-Forwarded-For` ist eine Behauptung von ihm,
  * die nicht zählt. Oder über das eigene HAProxy: dann kommt die Anfrage von
  * 127.0.0.1, und der letzte Eintrag in `X-Forwarded-For` ist der, den HAProxy
- * selbst gesehen hat (`option forwardfor` hängt ihn hinten an).
+ * selbst gesehen hat: die Grundkonfiguration setzt die Kopfzeile neu,
+ * `option forwardfor` hängte ihn hinten an.
  *
  * `X-Real-IP` wird nicht gelesen: die Grundkonfiguration setzt es zwar für die
  * Ziele, eine ältere `haproxy.cfg` aber nicht, und direkt über den Port käme es

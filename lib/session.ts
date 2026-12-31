@@ -20,6 +20,7 @@ import { headers } from 'next/headers';
 import { createHmac } from 'node:crypto';
 import { auth } from './auth/config';
 import { roleOf } from './auth/roles';
+import { oncePerRequest, sessionsChanged } from './auth/session-cache';
 import { validateCsrfToken } from './csrf';
 import { pruneAuthTables } from './db/auth-tables';
 import { secrets } from './secrets';
@@ -49,40 +50,50 @@ const ANONYMOUS: Session = Object.freeze({
   email: '',
   name: '',
   twoFactorVerified: false,
-  twoFactorSetupRequired: false,
   csrfToken: '',
 });
 
-export async function getSession(): Promise<Session> {
-  const result = await (await auth()).api.getSession({ headers: await headers() });
-  if (!result?.session || !result.user) return ANONYMOUS;
+interface Loaded {
+  session: Session;
+  /** Steht mit Absicht nicht in `SessionData`, damit es in keiner Antwort und in keinem Protokoll landet. */
+  token: string;
+}
+
+async function readSession(requestHeaders: Headers): Promise<Loaded> {
+  const result = await (await auth()).api.getSession({ headers: requestHeaders });
+  if (!result?.session || !result.user) return { session: ANONYMOUS, token: '' };
 
   const userId = result.user.id;
+  const [role, has2FA] = await Promise.all([roleOf(userId), has2FAEnabled(userId)]);
   // Ein Konto nur für Websites hat hier nichts verloren, auch mit gültiger Sitzung nicht.
-  if ((await roleOf(userId)) !== 'admin') return ANONYMOUS;
+  if (role !== 'admin') return { session: ANONYMOUS, token: '' };
   const token = result.session.token;
 
-  return Object.freeze({
+  const session = Object.freeze({
     userId,
     email: result.user.email,
     name: result.user.name,
     // Ohne eingerichteten zweiten Faktor gibt es nichts zu bestätigen.
-    twoFactorVerified: (await has2FAEnabled(userId)) ? await check2FAVerified(userId, token) : true,
-    // In Strix ist der zweite Faktor freiwillig.
-    twoFactorSetupRequired: false,
+    twoFactorVerified: has2FA ? await check2FAVerified(userId, token) : true,
     csrfToken: csrfFor(token),
   });
+  return { session, token };
 }
 
-/**
- * Das Token der Sitzung dieser Anfrage. Nur für die Stellen, die den Nachweis
- * des zweiten Faktors daran binden: es steht mit Absicht nicht in `SessionData`,
- * damit es in keiner Antwort und in keinem Protokoll landet.
- */
+async function loadSession(): Promise<Loaded> {
+  const requestHeaders = await headers();
+  return oncePerRequest(requestHeaders, () => readSession(requestHeaders));
+}
+
+export async function getSession(): Promise<Session> {
+  return (await loadSession()).session;
+}
+
+/** Das Token der Sitzung dieser Anfrage. Nur für die Stellen, die den Nachweis des zweiten Faktors daran binden. */
 export async function currentSessionToken(): Promise<string> {
-  const result = await (await auth()).api.getSession({ headers: await headers() });
-  if (!result?.session) throw new Error('Unauthorized');
-  return result.session.token;
+  const { token } = await loadSession();
+  if (!token) throw new Error('Unauthorized');
+  return token;
 }
 
 /** Angemeldet, und ein eingerichteter zweiter Faktor ist in dieser Sitzung gezeigt. */
@@ -131,6 +142,7 @@ export async function requireCsrf(request: Request): Promise<void> {
 /** Alle anderen Sitzungen des angemeldeten Kontos beenden, etwa nach einem neuen Passwort. */
 export async function revokeOtherSessions(): Promise<void> {
   await (await auth()).api.revokeOtherSessions({ headers: await headers() });
+  sessionsChanged();
 }
 
 /**

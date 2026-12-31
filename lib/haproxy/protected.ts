@@ -24,8 +24,7 @@
  * (`WITHOUT_SURFACE_PROTECTION`).
  *
  * Die Adresse kommt als Wert herein und wird hier nicht gelesen, wie die Art
- * der Installation in `challenge.ts`: `provision.ts` bleibt ohne Datenbank, und
- * dieselben Funktionen laufen im Browser (Karte und Formular zeigen den Stand,
+ * der Installation in `challenge.ts`: dieselben Funktionen laufen im Browser (Karte und Formular zeigen den Stand,
  * statt einen Knopf anzubieten, der dann scheitert).
  */
 

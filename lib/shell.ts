@@ -40,7 +40,7 @@ export function withEnv(env: Record<string, string>, argv: string[]): string {
 
 /**
  * Join independent command lines with `; ` and a separator marker between them,
- * so several probes travel in one SSH connection and can be split apart again.
+ * so several probes run in one shell and can be split apart again.
  *
  * The marker is echoed through a quoted argument, so it cannot be forged by
  * command output that happens to contain the same text on its own line —
@@ -65,7 +65,7 @@ export const HEREDOC_DELIMITER = 'STRIX_STDIN_EOF';
 /**
  * Feed `body` to a command on stdin instead of passing it as an argument.
  *
- * The reason is `ps`. An argument is visible to every user on the remote
+ * The reason is `ps`. An argument is visible to every user on the
  * machine for as long as the process runs, so `psql -c "CREATE ROLE … PASSWORD
  * 'secret'"` publishes the password it is in the middle of setting. A heredoc
  * does not appear in the argument list — the shell writes it to a private

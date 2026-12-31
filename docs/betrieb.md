@@ -9,7 +9,7 @@ ablaufen.
 | Container | Abbild | Aufgabe |
 |---|---|---|
 | `strix` | `ghcr.io/tjorvenhu/strix` | Oberfläche, Scheduler, Zertifikate, das Kommando `strix-ctl` |
-| `strix-haproxy` | `haproxy:3.4.9` (offiziell, unverändert; die Fassung steht fest, siehe „Updates“) | HAProxy |
+| `strix-haproxy` | `haproxy:3.4.11` (offiziell, unverändert; die Fassung steht fest, siehe „Updates“) | HAProxy |
 | `strix-postgres` | `postgres:17-alpine` (offiziell, unverändert) | Die Datenbank von Strix |
 
 Alle Daten liegen in einem Ordner auf dem Server: `STRIX_STORAGE`, ohne Angabe
@@ -164,6 +164,8 @@ Sicherung gelten die Codes weiter, weil `secrets.json` mitkommt.
   Kontos. Ohne Zeile verwaltet ein Konto Strix: so brauchen bestehende Konten keine
   Umstellung. Lässt sich die Tabelle nicht lesen, fliegt der Fehler weiter. Aus
   „nicht lesbar“ darf kein Konto werden, das alles darf.
+- **Beim Anlegen steht die Zeile vor dem Konto** (`createUser`), beim Entfernen fällt
+  sie nach ihm: ein Konto, dem sie auch nur kurz fehlt, verwaltet Strix.
 - **Durchgesetzt in `getSession`** (`lib/session.ts`), nicht erst bei der Anmeldung:
   eine Sitzung aus der Zeit vor der Umstellung nützt danach nichts mehr. Die
   Anmeldung mit Passwort oder Passkey lehnt solche Konten zusätzlich mit `403` ab,
@@ -179,14 +181,16 @@ Sicherung gelten die Codes weiter, weil `secrets.json` mitkommt.
 ## Der Docker-Socket
 
 Strix bindet `/var/run/docker.sock` ein. Das ist voller Zugriff auf Docker und
-damit auf den Host. Gebraucht wird er für drei Dinge, und ohne ihn gibt es keines
-davon:
+damit auf den Host. Gebraucht wird er hierfür, und ohne ihn gibt es nichts davon:
 
 - **Prüfen mit dem HAProxy, das läuft.** `haproxy -c` muss dieselbe Fassung sein,
   die die Datei danach lädt. Also `exec` im HAProxy-Container statt einer zweiten
   Installation im Strix-Abbild, die bei jedem Update auseinanderliefe.
 - **Updates.** Abbild holen, Container ersetzen.
 - **Das Log.** HAProxy schreibt auf stdout, Strix folgt dem Log des Containers.
+- **Sicherung und Zurückspielen.** `pg_dump` im Postgres-Container und einmalige
+  Helfer, die den Ordner auf dem Server sehen. Stirbt Strix, bevor es einen Helfer
+  weggeräumt hat, holt der tägliche Durchgang das nach (`removeStaleHelpers`).
 
 Die Engine wird nur über `lib/docker/` angesprochen (`engine.mjs`, HTTP über den
 Socket, keine Abhängigkeit, kein Docker-CLI im Abbild).
@@ -546,10 +550,17 @@ und lehnt alles außer `differs` ab (409).
 - **HAProxy:** das mitgelieferte Abbild holen. Dann prüft **das neue Abbild
   die vorhandene Konfiguration** (ein einmaliger Container mit denselben
   Volumes, ohne Netz). Lehnt es sie ab, endet der Lauf und nichts hat sich
-  geändert. Sonst wird der Container ersetzt (`replace.mjs`): anhalten,
-  beiseitelegen, neu anlegen mit derselben Einrichtung und dem neuen Tag,
-  starten. Steht der neue nach 90 Sekunden nicht, kommt der alte zurück.
-  HAProxy ist dabei wenige Sekunden nicht erreichbar.
+  geändert. Sonst wird der Container ersetzt (`replace.mjs`): der alte bekommt
+  einen anderen Namen (`strix-haproxy-strix-alt`) und läuft weiter, der neue wird
+  mit derselben Einrichtung und dem neuen Tag angelegt, und erst dann wird der
+  alte angehalten und der neue gestartet. Steht der neue nach 90 Sekunden nicht
+  oder scheitert ein Schritt davor, kommt der alte zurück. HAProxy ist dabei
+  wenige Sekunden nicht erreichbar. Prüfen und Tauschen stehen hinter der Sperre
+  der Läufe: ein Vorgang am Proxy fände seinen Container sonst nicht.
+- **Stirbt der Prozess mitten im Tausch,** liegt der alte unter seinem zweiten
+  Namen da. `recoverReplacement` bringt das in Ordnung, beim Start von Strix, noch
+  bevor es Anfragen annimmt, und vor jedem weiteren Update: läuft der neue, gilt
+  er, sonst läuft wieder der alte.
 - **Strix selbst:** ein Prozess kann den Container, in dem er läuft, nicht
   ersetzen. Er startet aus dem neuen Abbild einen Helfer (`strix-updater`), der
   nur `strix-ctl replace` ausführt. Der neue Strix findet den Lauf beim Start
@@ -728,7 +739,8 @@ In diesem Prozess, also genau eine Instanz: jede Minute die Zähler von HAProxy
 dem Start die Erneuerung der Zertifikate (`lib/acme/renew.ts`), die eingeschalteten Sperrlisten
 ([`schutzregeln.md`](schutzregeln.md#sperrlisten)) und das Aufräumen (Metriken nach
 14 Tagen, Historie nach 180, Protokoll nach der eingestellten Dauer, ohne
-Angabe 365: [`protokoll.md`](protokoll.md)). Jede Minute liefert er außerdem
+Angabe 365: [`protokoll.md`](protokoll.md)). Aufgeräumt wird in Portionen und jeder
+Teil für sich (`lib/housekeeping.ts`): scheitert einer, laufen die übrigen. Jede Minute liefert er außerdem
 dem SIEM nach, was es vom Protokoll noch nicht angenommen hat. Alle zwei Minuten sieht er für
 die Benachrichtigungen nach, ob HAProxy läuft und die Ziele antworten.
 Ein Hauptknoten fragt alle fünf Minuten seine Folgeknoten nach ihrem Stand, und auf
@@ -1040,6 +1052,10 @@ Nicht im Archiv: das Zugriffsprotokoll und die Abbilder.
   wird er trotzdem eng (`checkHostPath`): ein Doppelpunkt trennt in einer
   Einbindung Quelle, Ziel und Optionen, und in Ordnern des Systems räumt kein
   Lauf als root Dateien weg.
+- **Ein stimmiger Stand.** `/etc/haproxy` und `/root/.acme.sh` kommen hinter der Sperre
+  der Läufe erst in den Zwischenordner, zu Datenbank und Schlüssel, und von dort ins
+  Archiv. Ein Vorgang oder Abgleich, der nebenher Dateien tauscht, ließe `tar` sonst
+  scheitern oder einen halben Stand ins Archiv.
 - **Geschrieben wird unter einem vorläufigen Namen**, erst danach umbenannt.
   Ein abgebrochener Lauf hinterlässt kein Archiv, das wie ein fertiges aussieht
   und als jüngstes ein gutes verdrängt.
@@ -1418,9 +1434,10 @@ Let's Encrypt nur, wenn die Zone auch im Internet ausgeliefert wird.
 | Ziel | Port | Wer | Wofür | Nötig |
 |---|---|---|---|---|
 | `download.db-ip.com` | 443 | Strix (`lib/geoip/fetch.ts`) | Neue Tabellen der Länder und Netzbetreiber. Strix folgt nur Weiterleitungen innerhalb von `db-ip.com` | nein, die mitgelieferte Länder-Tabelle gilt weiter, der Netzbetreiber bleibt unbekannt |
+| `raw.githubusercontent.com` | 443 | Strix (`lib/geoip/network-kinds-store.ts`) | Netze von VPN-Anbietern und Rechenzentren (X4BNet), einmal am Tag. Derselbe Schalter wie die Länder-Tabelle | nein, ohne sie fehlen die Marken im Fenster einer Adresse |
 | `www.spamhaus.org` | 443 | Strix (`lib/haproxy/blocklist-fetch.ts`) | Sperrliste „Spamhaus DROP“, einmal am Tag | nur mit dieser Liste |
 | `lists.blocklist.de` | 443 | Strix | Sperrliste „blocklist.de“ | nur mit dieser Liste |
-| `check.torproject.org` | 443 | Strix | Sperrliste „Tor-Ausgänge“ | nur mit dieser Liste |
+| `check.torproject.org` | 443 | Strix | Marke „Tor“ zu einer Adresse, dazu die Sperrliste „Tor-Ausgänge“ | nein, ohne sie fehlt die Marke |
 | SMTP-Server | 587, 465 oder der eingetragene Port | Strix | Mails | wenn Mails eingerichtet sind |
 | Syslog-Server oder HTTP-Endpunkt des SIEM | der eingetragene Port (üblich 6514, 514, 443) | Strix | Weiterleitung des Protokolls ([`protokoll.md`](protokoll.md)) | wenn sie eingerichtet ist |
 
@@ -1519,8 +1536,21 @@ docker exec strix node -e "fetch('https://ghcr.io/v2/').then(r => console.log(r.
 docker build -t strix .
 ```
 
+**In `docs/` und in `.md`-Dateien steht nichts, was ins Abbild gehört oder ein Test
+liest:** `.dockerignore` lässt sie weg, und ein Push, der nur sie ändert, baut nichts
+(`paths-ignore`). Sonst startete jede Installation mit selbsttätigem Update nachts für
+eine geänderte Anleitung neu.
+
 Ohne Secret und ohne Build-Argument, das nötig wäre (`STRIX_VERSION` setzt die
-Versionsangabe). Die CI (`.github/workflows/image.yml`) baut für amd64 und arm64
+Versionsangabe, sonst gilt `package.json`).
+
+**Jeder Stand auf `main` hat seine eigene Nummer:** die aus `package.json`, hinten
+hochgezählt um die Commits, seit sie dort steht. `1.0.0` ist der Commit, der sie
+einträgt, der dritte danach ist `1.0.3`. So nennt „Updates“ zwei Nummern und nicht zweimal
+dieselbe. Für eine größere Änderung die Nummer in `package.json` von Hand heben, als letzten
+Commit vor dem Push.
+
+ Die CI (`.github/workflows/image.yml`) baut für amd64 und arm64
 und veröffentlicht nach GHCR. Jede Architektur baut auf einem Rechner ihrer Art
 (`ubuntu-latest`, `ubuntu-24.04-arm`) und legt ihr Abbild unter seiner
 Prüfsumme ab, der Job `merge` fasst beide unter den Namen zusammen, auch unter dem

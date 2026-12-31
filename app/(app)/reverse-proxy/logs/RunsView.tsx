@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import RefreshButton from '@/components/RefreshButton';
 import ErrorNote from '@/components/ErrorNote';
 import {
@@ -108,7 +109,9 @@ export default function RunsView() {
   const [error, setError] = useState('');
 
   const [actionFilter, setActionFilter] = useState('');
-  const [statusFilter, setStatusFilter] = useState('');
+  // `?status=error`: die Kennzahl der Übersicht führt gleich zu dem, was sie zählt.
+  const wantedStatus = useSearchParams().get('status') ?? '';
+  const [statusFilter, setStatusFilter] = useState(Object.hasOwn(RUN_STATUS_LABELS, wantedStatus) ? wantedStatus : '');
   const [page, setPage] = useState(0);
 
   // Filter, Blättern und Polling können sich überholen: es zählt die Antwort auf die letzte Anfrage.
@@ -194,6 +197,8 @@ export default function RunsView() {
             onChange={(v) => {
               setStatusFilter(v);
               setPage(0);
+              // Sonst stellte ein Neuladen den Filter aus der Adresse wieder ein.
+              if (wantedStatus) window.history.replaceState(null, '', '/reverse-proxy/logs');
             }}
             options={[
               { value: '', label: t('Alle Status') },
@@ -211,7 +216,7 @@ export default function RunsView() {
         </div>
       </div>
 
-      {loading ? (
+      {loading && runs.length === 0 ? (
         <SkeletonTable columns={6} rows={10} />
       ) : runs.length === 0 ? (
         // Nach einem gescheiterten Laden steht nur die Meldung oben: ob es Einträge gibt, ist dann unbekannt.
@@ -310,7 +315,7 @@ export default function RunsView() {
       )}
 
       {/* Außerhalb der Tabelle: von einer leeren Seite hinter der ersten führt nur „Zurück“ wieder weg. */}
-      {!loading && (runs.length > 0 || page > 0) && (
+      {(runs.length > 0 || page > 0) && (
         <Pager
           page={page + 1}
           onBack={page > 0 ? () => setPage((p) => p - 1) : undefined}

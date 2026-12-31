@@ -9,7 +9,7 @@ import { changeCertificateSettings } from '@/lib/settings-actions';
  *
  * Eine eigene Route und kein Feld von `/api/settings`: ein eigener Server wird
  * erst gespeichert, wenn Strix ein Konto bei ihm angemeldet hat, und der
- * EAB-Schlüssel dafür geht an Strix und nicht in die Einstellungen. Ins
+ * EAB-Schlüssel dafür geht an den Server und nicht in die Einstellungen. Ins
  * Protokoll kommt, was eingestellt ist, nie der Schlüssel.
  */
 export async function PUT(request: Request) {

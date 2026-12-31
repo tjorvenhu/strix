@@ -1,7 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { renderBaseConfig, type BaseConfigOptions } from '@/lib/haproxy/base-config';
 import {
-  applicableDrifts,
   applyBaseConfigDrifts,
   detectIpv6,
   diffBaseConfig,
@@ -111,7 +110,6 @@ describe('diffBaseConfig', () => {
     ]);
     expect(diff.drifts[0].hint).toMatch(/Vordergrund/);
     expect(diff.drifts[1].hint).toBeNull();
-    expect(applicableDrifts(diff)).toEqual([]);
     expect(() => applyBaseConfigDrifts(text, OPTIONS, [diff.drifts[0].id])).toThrow(/nicht angefasst/);
   });
 

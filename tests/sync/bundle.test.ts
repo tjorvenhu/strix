@@ -13,7 +13,7 @@ import {
   fingerprintOf,
   isExcluded,
   isExcludedPath,
-  pack,
+  describeState, pack,
   unpack,
   validEntryPath,
   type BundleEntry,
@@ -57,7 +57,7 @@ afterEach(() => {
 });
 
 function packed() {
-  return pack({ seq: 1_800_000_000_000, sender: SENDER }, collect({ haproxy, acme }));
+  return pack(1_800_000_000_000, describeState(SENDER, collect({ haproxy, acme })));
 }
 
 describe('Ausschlussliste', () => {
@@ -161,8 +161,8 @@ describe('Fingerabdruck', () => {
 });
 
 describe('Packen und Auspacken', () => {
-  it('bringt jeden Inhalt unverändert hinüber', () => {
-    const { bundle, meta } = packed();
+  it('bringt jeden Inhalt unverändert hinüber', async () => {
+    const { bundle, meta } = await packed();
     const unpacked = unpack(bundle);
     expect(unpacked.meta.fingerprint).toBe(meta.fingerprint);
     expect(unpacked.meta.sender).toEqual(SENDER);
@@ -172,29 +172,29 @@ describe('Packen und Auspacken', () => {
     expect(unpacked.entries.filter((entry) => entry.type === 'dir').map((entry) => entry.path)).toContain('errors');
   });
 
-  it('überträgt auch eine leere Datei', () => {
+  it('überträgt auch eine leere Datei', async () => {
     write(haproxy, 'strix-geo/de.lst', '');
-    const unpacked = unpack(packed().bundle);
+    const unpacked = unpack((await packed()).bundle);
     expect(unpacked.contents.get('haproxy:strix-geo/de.lst')!.length).toBe(0);
   });
 });
 
 describe('der Datenteil', () => {
-  const withData = (data: SyncData | null) => pack({ seq: 1_800_000_000_000, sender: SENDER }, collect({ haproxy, acme }), data);
+  const withData = (data: SyncData | null) => pack(1_800_000_000_000, describeState(SENDER, collect({ haproxy, acme }), data));
 
-  it('geht mit und trägt zwei eigene Fingerabdrücke', () => {
+  it('geht mit und trägt zwei eigene Fingerabdrücke', async () => {
     const data = sampleSyncData();
-    const { bundle, meta } = withData(data);
+    const { bundle, meta } = await withData(data);
     expect(meta.dataFingerprint).toBe(dataFingerprint(data));
     const unpacked = unpack(bundle);
     expect(unpacked.data).toEqual(data);
     expect(unpacked.meta).toMatchObject({ dataFingerprint: meta.dataFingerprint });
     // Die Dateien haben ihren eigenen: ein neues Passwort ist kein Grund, HAProxy neu zu laden.
-    expect(meta.fingerprint).toBe(packed().meta.fingerprint);
+    expect(meta.fingerprint).toBe((await packed()).meta.fingerprint);
   });
 
-  it('fehlt, wenn nur Dateien gepackt werden', () => {
-    expect(unpack(packed().bundle)).toMatchObject({ data: null, meta: { dataFingerprint: null } });
+  it('fehlt, wenn nur Dateien gepackt werden', async () => {
+    expect(unpack((await packed()).bundle)).toMatchObject({ data: null, meta: { dataFingerprint: null } });
   });
 
   it('wird geprüft wie die Dateien: falsche Form und falscher Fingerabdruck lehnen das ganze Paket ab', () => {

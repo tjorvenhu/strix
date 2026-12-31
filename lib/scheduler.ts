@@ -12,14 +12,11 @@
  *  - alle fünf Minuten: tragen die Folgeknoten den Stand von hier (`lib/sync/`)
  */
 
-import { pruneApiRequests } from './idempotency';
 import { reloadWhenResolved } from './haproxy/unresolved';
-import { deleteWhere, Query } from './db';
-import { COLLECTIONS } from './types';
 import { systemActor } from './audit';
 import { getSettings } from './settings';
 import { renewCertificates, shortLivedDue } from './acme/renew';
-import { pruneExpiredSessions } from './session';
+import { cleanUp } from './housekeeping';
 import { checkUpdates } from './updates/check';
 import { expireStaleUpdateRuns, reconcileUpdateRuns, startUpdateWhenFree } from './updates/apply';
 import { alignBundled, waitForUpdateRun } from './updates/align';
@@ -27,17 +24,16 @@ import { reconcileOrphanedHaproxyRuns } from './haproxy/reconcile';
 import {
   collectHaproxyMetrics,
   HAPROXY_METRICS_INTERVAL_MS,
-  HAPROXY_METRICS_RETENTION_DAYS,
 } from './haproxy/stats-collect';
 import { startLogFollower } from './haproxy-log';
 import { HEALTH_CHECK_INTERVAL_MS, runDailyChecks, runHealthChecks } from './notifications/checks';
 import { maybeRefreshGeoip } from './geoip/fetch';
+import { maybeRefreshNetworkKinds } from './geoip/network-kinds-store';
 import { warmHistory } from './haproxy/stats-history';
 import { getBackupSettings } from './backup/settings';
 import {
   BACKUP_INTERRUPTED,
   onBackupFailure,
-  pruneBackupRuns,
   reconcileBackupRuns,
   backupMissedSince,
   startBackupWhenFree,
@@ -46,7 +42,7 @@ import {
 import { finalizeRestore, reconcileRestore } from './backup/restore';
 import { notify } from './notifications';
 import { timeReached } from './schedule-time';
-import { AUDIT_RETENTION_DEFAULT, getAuditSettings } from './audit-log/settings';
+import { getAuditSettings } from './audit-log/settings';
 import { onForwardingFailing, runAuditForwarding, startAuditForwarding } from './audit-log/forward';
 import { localServer } from './helpers';
 import { onProxyChange, refreshBlocklists } from './haproxy/provision';
@@ -55,19 +51,14 @@ import { onDataChange } from './sync/kick';
 import { refreshSiteAccess, refreshSiteAccessSoon } from './haproxy/site-access-refresh';
 import { reconcileSync } from './sync/apply';
 import { isReplica } from './sync/role';
-import { pruneSyncRuns } from './sync/store';
 
 const UPDATE_CHECK_MS = 6 * 60 * 60 * 1000;
 /** So oft fragt ein Hauptknoten seine Folgeknoten, welchen Stand sie tragen. */
 const SYNC_CHECK_MS = 5 * 60_000;
 const ACCESS_CHECK_MS = 5 * 60_000;
-const DAY_MS = 24 * 60 * 60 * 1000;
 const RENEW_SHORT_MS = 60 * 60_000;
 /** Genug Abstand, dass eine Neustartschleife nicht bei jedem Start Zertifikate beantragt. */
 const DAILY_AFTER_START_MS = 10 * 60_000;
-
-/** Wie lange Historie und Protokoll aufgehoben werden. */
-const RUN_RETENTION_DAYS = 180;
 
 interface SchedulerState {
   started: boolean;
@@ -137,17 +128,14 @@ async function tickStats(): Promise<void> {
   }
 }
 
-function daysAgo(days: number): string {
-  return new Date(Date.now() - days * DAY_MS).toISOString();
-}
-
-export async function runDaily(): Promise<void> {
+async function runDaily(): Promise<void> {
   const s = state();
   if (s.dailyRunning) return;
   s.dailyRunning = true;
   try {
     // Die Länder-Tabelle, falls ein neuer Monat begonnen hat. Wirft nie.
     void maybeRefreshGeoip();
+    void maybeRefreshNetworkKinds();
     // Die eingeschalteten Sperrlisten. Scheitert eine Quelle, gilt die Liste von gestern.
     void refreshBlocklists(localServer()).catch((err) => log(`Sperrlisten nicht geholt: ${err instanceof Error ? err.message : String(err)}`));
 
@@ -161,27 +149,13 @@ export async function runDaily(): Promise<void> {
     if (!renewal.ok) log(`Erneuerung der Zertifikate meldet einen Fehler:\n${renewal.output}`);
     // Benachrichtigen, ohne den Lauf aufzuhalten. Wirft nie.
     void runDailyChecks(renewal);
-
-    await deleteWhere(COLLECTIONS.HAPROXY_METRICS, [
-      Query.lessThan('collectedAt', daysAgo(HAPROXY_METRICS_RETENTION_DAYS)),
-    ]);
-    await deleteWhere(COLLECTIONS.HAPROXY_RUNS, [Query.lessThan('startedAt', daysAgo(RUN_RETENTION_DAYS))]);
-    await deleteWhere(COLLECTIONS.UPDATE_RUNS, [Query.lessThan('startedAt', daysAgo(RUN_RETENTION_DAYS))]);
-    // Die Dauer steht unter „Protokoll", Reiter „Aufbewahrung". Ist sie nicht zu lesen, gilt die Vorgabe.
-    const auditDays = await getAuditSettings()
-      .then((settings) => settings.retentionDays)
-      .catch(() => AUDIT_RETENTION_DEFAULT);
-    await deleteWhere(COLLECTIONS.AUDIT_LOGS, [Query.lessThan('timestamp', daysAgo(auditDays))]);
-    await pruneBackupRuns(daysAgo(RUN_RETENTION_DAYS));
-    await pruneSyncRuns(daysAgo(RUN_RETENTION_DAYS));
-    await pruneApiRequests();
-    await pruneExpiredSessions();
-    s.lastDailyRun = new Date().toISOString();
   } catch (err) {
     log(`Täglicher Lauf gescheitert: ${err instanceof Error ? err.message : String(err)}`);
-  } finally {
-    s.dailyRunning = false;
   }
+  // Auch, wenn die Erneuerung gescheitert ist. Wirft nie.
+  await cleanUp(log);
+  s.lastDailyRun = new Date().toISOString();
+  s.dailyRunning = false;
 }
 
 /** Zertifikate, die nur Tage gelten, liefen zwischen zwei täglichen Läufen ab. */
@@ -361,6 +335,7 @@ export async function initializeScheduler(): Promise<void> {
   setTimeout(() => void alignBundled((line) => log(`Angleichen: ${line}`)), 90_000);
   // Eine frische Installation bringt den Stand des Abbilds mit: gleich nachsehen.
   setTimeout(() => void maybeRefreshGeoip(), 30_000);
+  setTimeout(() => void maybeRefreshNetworkKinds(), 35_000);
   setTimeout(() => void warmHistory().catch((err) => log(`Zeitreihe nicht vorgeladen: ${err instanceof Error ? err.message : String(err)}`)), 45_000);
   // Ein Server, der nachts aus ist, erreicht 03:17 nie: ohne das erneuerte er nichts und warnte auch nicht.
   setTimeout(() => void runDaily(), DAILY_AFTER_START_MS);

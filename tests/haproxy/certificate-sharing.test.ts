@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { SECTION_SEP } from '@/lib/shell';
 import { addScope, addService, parseHaproxyConfig, type CreateServiceInput } from '@/lib/haproxy/config';
 import { renderBaseConfig } from '@/lib/haproxy/base-config';
+import { BOT_LINE } from '@/lib/haproxy/shield';
 import { certificateRequest, pemFileName, type AcmeCertificate } from '@/lib/haproxy/certs';
 import type { ChallengeChoice } from '@/lib/haproxy/challenge';
 import { WITHOUT_SURFACE_PROTECTION } from '@/lib/haproxy/protected';
@@ -22,6 +23,9 @@ const machine = vi.hoisted(() => ({
   copyFails: false,
   reloadFails: false,
   reloads: 0,
+  experimental: false,
+  /** Was `haproxy -c` zum Ordner der Zertifikate sagt. `throws`: die Zeit läuft ab. */
+  check: (() => null) as () => string | 'throws' | null,
 }));
 const CFG = '/etc/haproxy/haproxy.cfg';
 const DIR = '/etc/haproxy/certs';
@@ -34,10 +38,10 @@ vi.mock('@/lib/haproxy/config-version-store', async (original) => ({
 }));
 vi.mock('@/lib/settings', async (original) => ({
   ...(await original<typeof import('@/lib/settings')>()),
-  getSettings: async () => ({ experimental: false, publicUrl: null }),
+  getSettings: async () => ({ experimental: machine.experimental, publicUrl: null }),
 }));
 vi.mock('@/lib/acme', () => ({
-  acmeStatus: () => ({ ready: true, accountEmail: null }),
+  acmeReady: () => true,
   configuredHooks: () => machine.hooks,
   listCertificates: () => machine.certs,
   newestCertificates: () => new Map(machine.certs.map((cert) => [cert.mainDomain, cert])),
@@ -62,7 +66,7 @@ vi.mock('@/lib/ssh', () => ({
       return out(['HAProxy version 3.4.0-abc 2026/01/01', 'ja', 'f'.repeat(64), files.get(CFG) ?? ''].join(`\n${SECTION_SEP}\n`));
     }
     if (command.includes('sha256sum')) return out('f'.repeat(64));
-    if (command.startsWith('for f in ')) {
+    if (command.startsWith("'awk'")) {
       return out([...files.keys()].filter((path) => path.startsWith(`${DIR}/`)).map((path) => `==> ${path.slice(DIR.length + 1)}\n`).join(''));
     }
     const aside = /^test -f '([^']+)' && (mv|cp -a) '[^']+' '([^']+)' && echo ja$/.exec(command);
@@ -87,7 +91,11 @@ vi.mock('@/lib/ssh', () => ({
       files.set(args[2], files.get(args[1])!);
       files.delete(args[1]);
     } else if (args[0] === 'rm') for (const path of args.slice(2)) files.delete(path);
-    else if (args[0] === 'strix-reload') {
+    else if (args[0] === 'haproxy') {
+      const answer = machine.check();
+      if (answer === 'throws') throw new Error('Zeitüberschreitung nach 180 s');
+      if (answer) return out(answer, 1);
+    } else if (args[0] === 'strix-reload') {
       machine.reloads++;
       if (machine.reloadFails && files.get(CFG) !== undefined && machine.reloads === 1) return out('abgelehnt', 1);
     }
@@ -95,7 +103,7 @@ vi.mock('@/lib/ssh', () => ({
   }),
 }));
 
-const { createService, updateService, deleteService } = await import('@/lib/haproxy/provision');
+const { createService, updateService, deleteService, deployRenewed } = await import('@/lib/haproxy/provision');
 
 const SERVER = { $id: 'local', name: 'test' } as never;
 const CHALLENGE: ChallengeChoice = {
@@ -134,6 +142,8 @@ const BASE = addScope(renderBaseConfig({ ipv6: false, errorStatuses: [] }), 'STA
 beforeEach(() => {
   machine.files.clear();
   machine.certs = [];
+  machine.check = () => null;
+  machine.experimental = false;
   machine.expired.clear();
   machine.requests = [];
   machine.hooks = ['dns_cf'];
@@ -257,5 +267,76 @@ describe('wenn das Einsetzen scheitert', () => {
     expect(machine.files.get(`${DIR}/a.org.pem`)).toBe('a.org');
     // Neu laden, zurückrollen, und noch einmal mit der Datei.
     expect(machine.reloads).toBe(3);
+  });
+
+  it.each([
+    ['die Prüfung die Zeit überschreitet', () => (machine.check = () => 'throws')],
+    ['ein von Hand geänderter Block jeden Vorgang aufhält', () => {
+      // Ein Ziel mit Bot-Prüfung, und der Block rechnet sie nicht: `syncShield` wirft.
+      const text = machine.files.get(CFG)!.replace(/^backend b$/m, `backend b\n    ${BOT_LINE}`);
+      machine.experimental = true;
+      machine.files.set(CFG, text.replace('    # Globale HTTPS-Settings', '    # Schutzregeln\n    acl fremd path /x\n\n    # Globale HTTPS-Settings'));
+    }],
+  ])('liegt das Zertifikat wieder da, wenn %s', async (_, arrange) => {
+    route(service('a', ['a.org']), service('b', ['b.org']));
+    present(['a.org']);
+    arrange();
+    const before = machine.files.get(CFG);
+    const result = await deleteService(SERVER, 'a', WITHOUT_SURFACE_PROTECTION);
+    expect(result.steps.some((step) => !step.ok)).toBe(true);
+    expect(machine.files.get(CFG)).toBe(before);
+    expect(machine.files.get(`${DIR}/a.org.pem`)).toBe('a.org');
+    expect(uncovered()).toEqual(['b.org']);
+  });
+});
+
+describe('erneuerte Zertifikate einsetzen', () => {
+  const placed = (name: string) => machine.files.get(`${DIR}/${name}.pem`)?.trim();
+  beforeEach(() => {
+    route(service('a', ['a.org']), service('b', ['b.org']));
+    for (const name of ['a.org', 'b.org']) {
+      issued([name]);
+      machine.files.set(`${DIR}/${name}.pem`, 'alt');
+    }
+  });
+
+  it('lässt weg, was es inzwischen nicht mehr gibt, und setzt die übrigen ein', async () => {
+    await deployRenewed(SERVER, ['weg.org', 'a.org', 'b.org']);
+    expect([placed('a.org'), placed('b.org'), placed('weg.org')]).toEqual(['a.org', 'b.org', undefined]);
+    expect(machine.reloads).toBe(1);
+  });
+
+  it('hält wegen eines abgelehnten nicht die übrigen auf und nennt es', async () => {
+    machine.check = () => (placed('a.org') === 'a.org' ? 'unable to load certificate' : null);
+    await expect(deployRenewed(SERVER, ['a.org', 'b.org'])).rejects.toThrow(/^a\.org: .*unable to load/);
+    expect([placed('a.org'), placed('b.org')]).toEqual(['alt', 'b.org']);
+  });
+
+  it('versucht es nur einmal, wenn es nicht an den Zertifikaten liegt', async () => {
+    const check = vi.fn(() => 'unknown keyword');
+    machine.check = check;
+    await expect(deployRenewed(SERVER, ['a.org', 'b.org'])).rejects.toThrow('unknown keyword');
+    // Mit den neuen, und einmal ohne sie.
+    expect(check).toHaveBeenCalledTimes(2);
+    expect([placed('a.org'), placed('b.org')]).toEqual(['alt', 'alt']);
+  });
+});
+
+describe('die Sperre einer Wildcard', () => {
+  const notes = (result: { steps: { label: string; detail?: string }[] }) =>
+    result.steps.filter((step) => step.label === 'Sperre einer Wildcard gilt auch hier').map((step) => step.detail);
+  const locked = { ...service('wild', ['*.x.org']), lockedDomains: ['*.x.org'], allowedIps: ['10.0.0.0/8'] };
+
+  it('meldet der Lauf am neuen Ziel darunter und beim Sperren der Wildcard, danach nicht mehr', async () => {
+    present(['x.org', '*.x.org']);
+    route(locked);
+    const created = await createService(SERVER, service('app', ['app.x.org']), CHALLENGE);
+    ok(created);
+    expect(notes(created)).toEqual([expect.stringContaining('*.x.org hält auch Besucher von app.x.org auf')]);
+    expect(notes(await update('app', ['app.x.org']))).toEqual([]);
+
+    route(service('wild', ['*.x.org']), service('app', ['app.x.org']));
+    const change = await updateService(SERVER, 'wild', locked, CHALLENGE, WITHOUT_SURFACE_PROTECTION);
+    expect(notes(change)).toHaveLength(1);
   });
 });

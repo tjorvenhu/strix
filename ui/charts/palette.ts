@@ -43,9 +43,6 @@ const SHADES = [
   (color: string) => `color-mix(in oklab, ${color} 72%, var(--viz-shade))`,
 ] as const
 
-/** Wie viele Reihen unterscheidbare Farben bekommen, bevor es von vorn anfängt. */
-export const DISTINCT_SERIES = VIZ_COLORS.length * SHADES.length
-
 /** Die Farbe der i-ten Reihe. Für i < 8 die reine Palette. */
 export function seriesColor(index: number): string {
   const base = VIZ_COLORS[index % VIZ_COLORS.length] ?? VIZ_COLORS[0]
@@ -102,11 +99,4 @@ export function formatAxisTime(ms: number, rangeMs: number, locale: Locale = "de
 /** Zeitpunkt im Tooltip: Datum und Uhrzeit. */
 export function formatTooltipTime(ms: number, locale: Locale = "de"): string {
   return formatDateTimeMedium(locale, ms)
-}
-
-/** Aus `2026-08-26` wird `26.08.` bzw. `08/26`: die Jahreszahl steht schon im Zeitraum. */
-export function formatDay(day: string, locale: Locale = "de"): string {
-  const [, month, date] = day.split("-")
-  if (!month || !date) return day
-  return locale === "de" ? `${date.slice(0, 2)}.${month}.` : `${month}/${date.slice(0, 2)}`
 }

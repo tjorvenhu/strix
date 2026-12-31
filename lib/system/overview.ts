@@ -8,7 +8,7 @@
  */
 
 import fs from 'node:fs';
-import pkg from '../../package.json';
+import { STRIX_VERSION } from '../version';
 import { listDocuments, Query } from '../db';
 import { COLLECTIONS, type HaproxyAction, type HaproxyRun, type RunStatus, type UpdateState } from '../types';
 import { localServer } from '../helpers';
@@ -29,7 +29,7 @@ import { msgid } from '../i18n';
 
 export type { CertificateDue } from './certificates';
 
-export interface SystemDocker {
+interface SystemDocker {
   available: boolean;
   version: string | null;
   error: string | null;
@@ -49,7 +49,7 @@ export interface SystemContainer {
   error: string | null;
 }
 
-export interface SystemStrix {
+interface SystemStrix {
   version: string;
   /** `false` auf einem Entwicklungsrechner: dann gibt es kein Abbild und kein Update. */
   containerized: boolean;
@@ -58,14 +58,14 @@ export interface SystemStrix {
   nodeName: string;
 }
 
-export interface SystemAcme {
+interface SystemAcme {
   /** Ob sich Zertifikate ausstellen lassen: Ordner und Rechte stimmen. */
   ready: boolean;
   /** Unter dieser Adresse ist das Konto bei der Zertifizierungsstelle angemeldet. */
   accountEmail: string | null;
 }
 
-export interface SystemScheduler {
+interface SystemScheduler {
   started: boolean;
   lastStatsRun: string | null;
   lastStatsError: string | null;
@@ -74,13 +74,13 @@ export interface SystemScheduler {
   lastRenewal: { at: string; ok: boolean; output: string | null } | null;
 }
 
-export interface SystemLogFollower {
+interface SystemLogFollower {
   connected: boolean;
   lines: number;
   last: string | null;
 }
 
-export interface UnhealthyTarget {
+interface UnhealthyTarget {
   id: string;
   kind: 'service' | 'stream';
   health: Extract<ServiceHealth, 'down' | 'partial'>;
@@ -120,7 +120,7 @@ export interface SystemCertificates {
   error: string | null;
 }
 
-export interface SystemRun {
+interface SystemRun {
   $id: string;
   serviceId: string;
   action: HaproxyAction;
@@ -131,7 +131,7 @@ export interface SystemRun {
   error: string | null;
 }
 
-export interface SystemRuns {
+interface SystemRuns {
   /** `null` heißt: die Historie war nicht zu lesen. */
   recent: SystemRun[] | null;
   running: number | null;
@@ -205,7 +205,7 @@ async function readContainer(name: string): Promise<SystemContainer> {
 
 async function readStrix(): Promise<SystemStrix> {
   const base: SystemStrix = {
-    version: pkg.version,
+    version: STRIX_VERSION,
     containerized: false,
     image: null,
     startedAt: null,
@@ -218,7 +218,7 @@ async function readStrix(): Promise<SystemStrix> {
     if (!info) return { ...base, containerized: true };
     return {
       ...base,
-      version: info.version ?? pkg.version,
+      version: info.version ?? STRIX_VERSION,
       containerized: true,
       image: info.reference || null,
       startedAt: info.startedAt,

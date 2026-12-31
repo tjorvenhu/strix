@@ -6,7 +6,7 @@ import ErrorNote from '@/components/ErrorNote';
 import PageHeading from '@/components/PageHeading';
 import { useRouter, useSearchParams } from 'next/navigation';
 import {
-  BarChart3, Loader2, RefreshCw, Globe, Activity, AlertTriangle,
+  BarChart3, Loader2, RefreshCw, Activity, AlertTriangle,
   ArrowDownUp, ArrowRight, Timer, Users, ShieldBan, FileText,
 } from 'lucide-react';
 import { useApp } from '@/components/AppShell';
@@ -23,10 +23,11 @@ import MetricChart, { ChartCard } from '@/components/systems/MetricChart';
 import { seriesColor } from '@/lib/systems/series';
 import ConnectionsSheet from '@/components/reverse-proxy/ConnectionsSheet';
 import LiveTraffic, { type LiveMetric } from '@/components/reverse-proxy/LiveTraffic';
-import TrafficSheet, { type TrafficOpening } from '@/components/reverse-proxy/TrafficSheet';
+import TrafficSheet, { openingAt, type TrafficOpening } from '@/components/reverse-proxy/TrafficSheet';
 import { useTargetNames } from '@/components/reverse-proxy/useTargetNames';
 import type { StatsOverview } from '@/lib/haproxy/stats-overview';
 import type { TrafficOverview } from '@/lib/haproxy/traffic';
+import { timeFilter } from '@/lib/haproxy/access-log';
 import { statusColor, statusName, type Dimension } from '@/lib/haproxy/traffic-detail';
 import type { ChartPoint } from '@/lib/systems/series';
 import { MISSING, formatBytes, formatCount, formatDateTime, formatShare, formatTime, msgid } from '@/lib/i18n';
@@ -54,9 +55,8 @@ import { STATS_FORMATS, STATUS_SERIES, seriesPerLocale } from './format';
  *    und eine neue kommt leise hinterher. Danach ein eigener, langsamer Takt
  *    (`TRAFFIC_POLL_MS`), und nie zwei Läufe gleichzeitig.
  *
- * Sie in EINE Route zu legen hätte geheißen, dass jeder Poll-Takt das Log
- * liest. Deshalb zwei Routen und zwei Ladezustände, sichtbar getrennt: der
- * untere Block trägt seinen eigenen Knopf und seinen eigenen Zeitstempel.
+ * Deshalb zwei Routen und zwei Ladezustände, sichtbar getrennt: der untere
+ * Block trägt seinen eigenen Knopf und seinen eigenen Zeitstempel.
  *
  * Nachladen ist immer leise: kein Platzhalter, kein Spinner. Den gibt es nur
  * beim ersten Laden und beim Wechsel des Dienstes. Ein anderer Zeitraum tauscht
@@ -116,9 +116,7 @@ const TIMING_SERIES = seriesPerLocale([
 ]);
 
 /** Eine einzelne Reihe fängt bei der ersten Farbe an, wie jede andere
- *  Einzelreihe im Werkzeug. Sie stand auf `seriesColor(4)` und war damit rosa —
- *  neben Diagrammen, in denen Rottöne die Fehler sind, liest sich das als
- *  Warnung, und offene Verbindungen sind keine. */
+ *  Einzelreihe im Werkzeug. */
 const SESSION_SERIES = seriesPerLocale([
   { key: 'sessionsCurrent', name: msgid('Offene Verbindungen'), color: seriesColor(0) },
 ]);
@@ -153,7 +151,7 @@ function StatsView() {
   const { apiFetch } = useApp();
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { t, locale } = useT();
+  const { t, plural, locale } = useT();
   const fmt = STATS_FORMATS[locale];
 
   const [hours, setHours] = useState('24');
@@ -207,6 +205,12 @@ function StatsView() {
   /** Das Fenster mit den Einzelheiten. `null`: zu. */
   const [opening, setOpening] = useState<TrafficOpening | null>(null);
   const closeSheet = useCallback(() => setOpening(null), []);
+  const bucketMinutes = stats?.bucketMinutes ?? 0;
+  const inspect = useCallback((at: number, key: string) => setOpening(openingAt(at, bucketMinutes, key)), [bucketMinutes]);
+  const inspectHour = useCallback(
+    (at: number) => setOpening({ tab: 'backend', within: { dim: 'time', value: timeFilter('log', at, at + 3_600_000) } }),
+    []
+  );
   /** Das Fenster mit den offenen Verbindungen. Es bleibt gemerkt, während eine Adresse daraus offen ist. */
   const [connections, setConnections] = useState(false);
   /** Das Diagramm, auf das gerade eine Kachel zeigte. */
@@ -267,8 +271,7 @@ function StatsView() {
   }, [loadStats]);
 
   // Kein eigener Takt: `LiveTraffic` meldet die neue Runde des Sammlers, und
-  // genau dann gibt es einen neuen Punkt. Ein fester Takt von einer Minute lag
-  // bis zu einer Minute daneben, ein schnellerer läse dieselben Zeilen mehrfach.
+  // genau dann gibt es einen neuen Punkt.
   const onRound = useCallback(() => void loadStats(), [loadStats]);
 
   /** Eigener Zustand für den Knopf, damit die Liste stehen bleibt statt hinter
@@ -372,6 +375,7 @@ function StatsView() {
   const shownHours = stats?.hours ?? Number(hours);
   const rangeMs = shownHours * 3_600_000;
   const totals = stats?.totals ?? {};
+  const known = (value: number | null | undefined, format: (value: number) => string) => (typeof value === 'number' ? format(value) : MISSING);
   const requests = totals.requests ?? null;
   const errorRate =
     requests && requests > 0 && totals.http5xx !== null && totals.http5xx !== undefined
@@ -386,13 +390,7 @@ function StatsView() {
     <>
       <div className="page-header">
         <div>
-          {/*
-            Der Rückweg richtet sich danach, wo man steht, und nicht danach, wo
-            die Seite im Menü hängt. Aus der Auswertung EINES Dienstes führt er
-            zur Gesamtauswertung — dorthin, wo man herkam. Dass er von der
-            Übersicht aus zur Zielliste zeigte, war beim Drilldown die falsche
-            Richtung: er sprang zwei Ebenen und verlor den Zeitraum dazu.
-          */}
+          {/* Aus der Auswertung eines Dienstes führt der Rückweg zur Gesamtauswertung. */}
           <PageHeading
             title={scope ? t('Statistik: {scope}', { scope: nameOf(scope) }) : t('Statistik')}
             back={
@@ -410,19 +408,9 @@ function StatsView() {
         {/* Der Zeitraum steht im Seitenkopf und nicht über den Diagrammen: er
             gilt für alles darunter. Siehe docs/oberflaeche.md. */}
         <div className="page-actions">
-          {/*
-            Der zweite Weg zu einem Dienst, neben dem Klick in der Liste unten.
-            Er steht hier, weil er beim Drilldown der einzige bleibt: dort gibt
-            es die Liste nicht mehr, und ohne ihn müsste man erst zurück, um
-            den nächsten Dienst anzusehen.
-          */}
+          {/* Auch in der Auswertung eines Dienstes, dort gibt es die Liste unten nicht. */}
           {(!stats || stats.services.length > 0) && (
-            /*
-              Breit genug für lange Dienstnamen (dreißig Zeichen und mehr): die
-              Auswahl soll nicht kürzen müssen. Die Anzahl der Anfragen steht dabei NICHT im
-              Hinweis: sie machte die Zeile ein Drittel breiter für eine Zahl,
-              die zwei Zeilen tiefer in der Dienstliste ohnehin steht.
-            */
+            // Breit genug für lange Dienstnamen (dreißig Zeichen und mehr).
             <div style={{ minWidth: 300 }}>
               <Select
                 value={scope}
@@ -457,7 +445,7 @@ function StatsView() {
       {!stats ? (
         !error && (
           <>
-            <SkeletonKpis count={8} />
+            <SkeletonKpis count={6} />
             <div className="viz-grid">
               <SkeletonChart />
               <SkeletonChart />
@@ -466,15 +454,8 @@ function StatsView() {
         )
       ) : (
         <>
-          {/*
-            Der eine Fall, der wie ein Fehler aussieht und keiner ist.
-
-            `show stat` liefert Zählerstände, kein Fenster. Nach dem Start von
-            Strix gibt es genau eine Probe, und aus einer Probe lässt sich
-            keine Differenz bilden: die Momentanwerte stehen schon da, alles
-            andere erst nach der zweiten Runde. Ohne diesen Satz stehen fünf
-            Diagramme auf „keine Messwerte", und das liest sich wie „kaputt".
-          */}
+          {/* `show stat` liefert Zählerstände, und aus einer einzigen Probe lässt sich keine
+              Differenz bilden. Ohne diesen Satz sähen fünf leere Diagramme kaputt aus. */}
           {stats.samples < 2 && (
             <div className="alert alert-info sys-block">
               <Timer size={16} style={{ flexShrink: 0 }} />
@@ -491,99 +472,51 @@ function StatsView() {
           <div className="live-kpis-head">
             <strong>{t(RANGES.find((range) => Number(range.value) === shownHours)?.label ?? RANGES[1].label)}</strong>
           </div>
-          <div className="kpi-grid strix-kpis-8 sys-block">
-            <Kpi
-              icon={<Activity size={16} />}
-              label={t('Anfragen')}
-              value={requests === null ? MISSING : fmt.count(requests)}
-            />
-            <Kpi
-              icon={<BarChart3 size={16} />}
-              label={t('Erfolgsquote')}
-              value={formatShare(locale, successRate, 1)}
-            />
-            <Kpi
-              icon={<AlertTriangle size={16} />}
-              label={t('Serverfehler (5xx)')}
-              value={
-                totals.http5xx === null || totals.http5xx === undefined
-                  ? MISSING
-                  : `${fmt.count(totals.http5xx)}${errorRate === null ? '' : ` · ${formatShare(locale, errorRate, 1)}`}`
-              }
-            />
-            <Kpi
-              icon={<ArrowDownUp size={16} />}
-              label={t('Ausgehend')}
-              value={
-                totals.bytesOutKb === null || totals.bytesOutKb === undefined
-                  ? MISSING
-                  : fmt.kb(totals.bytesOutKb)
-              }
-            />
-            <Kpi
-              icon={<Timer size={16} />}
-              label={t('Ø Antwortzeit')}
-              value={
-                totals.responseMs === null || totals.responseMs === undefined
-                  ? MISSING
-                  : fmt.ms(totals.responseMs)
-              }
-            />
-            <Kpi
-              icon={<Users size={16} />}
-              label={t('IP-Adressen')}
-              value={traffic ? fmt.count(traffic.uniqueIps) : MISSING}
-              onClick={traffic?.parsed ? () => setOpening({ tab: 'ip' }) : undefined}
-            />
-            <Kpi
-              icon={<Globe size={16} />}
-              label={t('Länder')}
-              value={traffic ? fmt.count(traffic.countries.length) : MISSING}
-              onClick={traffic?.countries.length ? () => setOpening({ tab: 'country' }) : undefined}
-            />
-            <Kpi
-              icon={<ShieldBan size={16} />}
-              label={t('Abgewiesen')}
-              value={
-                totals.denied === null || totals.denied === undefined
-                  ? MISSING
-                  : fmt.count(totals.denied)
-              }
-            />
+          <div className="kpis-six sys-block">
+            <div className="kpi-six-grid">
+              <Kpi
+                icon={<Activity size={16} />}
+                label={t('Anfragen')}
+                value={requests === null ? MISSING : fmt.count(requests)}
+                sub={successRate === null ? undefined : t('{share} erfolgreich', { share: formatShare(locale, successRate, 1) })}
+              />
+              <Kpi
+                icon={<AlertTriangle size={16} />}
+                label={t('Serverfehler (5xx)')}
+                value={known(totals.http5xx, fmt.count)}
+                sub={errorRate === null ? undefined : formatShare(locale, errorRate, 1)}
+                onClick={
+                  totals.http5xx && points.length > 0
+                    ? () => setOpening(openingAt(points[0].t, shownHours * 60 + stats.bucketMinutes, 'http5xx'))
+                    : undefined
+                }
+              />
+              <Kpi icon={<ArrowDownUp size={16} />} label={t('Ausgehend')} value={known(totals.bytesOutKb, fmt.kb)} />
+              <Kpi icon={<Timer size={16} />} label={t('Ø Antwortzeit')} value={known(totals.responseMs, fmt.ms)} />
+              <Kpi
+                icon={<Users size={16} />}
+                label={t('IP-Adressen')}
+                value={traffic ? fmt.count(traffic.uniqueIps) : MISSING}
+                sub={
+                  traffic?.countries.length
+                    ? plural(traffic.countries.length, { one: 'aus {count} Land', other: 'aus {count} Ländern' })
+                    : undefined
+                }
+                onClick={traffic?.parsed ? () => setOpening({ tab: 'ip' }) : undefined}
+              />
+              <Kpi
+                icon={<ShieldBan size={16} />}
+                label={t('Abgewiesen')}
+                value={known(totals.denied, fmt.count)}
+                href="/reverse-proxy/schutz?bereich=abgewiesen"
+              />
+            </div>
           </div>
 
           {/* ── Die Zeitreihe ── */}
           <div className="viz-grid">
-            {/*
-              Linien, dieselbe Form wie unter „Systeme → Durchschnittslast".
-
-              Zwei Zwischenstände stehen hinter dieser einen Zeile, und beide
-              waren begründet und trotzdem falsch:
-
-              Zuerst Balken, mit dem Argument aus `MetricChart` — ein Punkt ist
-              die Summe über ein Fenster, und eine Linie dazwischen behauptet
-              einen Zwischenwert, den es nicht gibt. Recharts teilt die
-              Zeichenfläche aber unter den vorhandenen Punkten auf: bei einer
-              frischen Zeitreihe wurden daraus Farbflächen über die halbe Kachel.
-
-              Dann ein Stapel, wegen der Zusammensetzung auf einen Blick. Ein
-              gestapeltes Band ist in `MetricChart` aber **deckend**
-              (`fillOpacity: 1`), und das aus gutem Grund: bei halber Deckkraft
-              scheint das Raster durch jedes Band. Neben vier Diagrammen mit
-              feinen Linien stand damit eine massive Farbfläche.
-
-              Also Linien, wie überall sonst auf dieser Seite, wo mehrere Reihen
-              nebeneinanderliegen. Der Preis ist ehrlich: die Gesamtzahl ist
-              nicht mehr die Höhe des Bandes. Sie steht als Kennzahl oben.
-
-              Unter den Linien liegt trotzdem eine Fläche (`area`, OHNE
-              `stacked`), wie bei jedem Diagramm dieser Seite. Das ist kein
-              Rückfall in den Stapel: ungestapelt zeichnet `TimeSeriesChart` je
-              Reihe einen eigenen Verlauf, der nach unten ausläuft, bei drei und
-              mehr Reihen mit 18 % Deckkraft oben. Die Flächen überlagern sich
-              durchscheinend, keine trägt eine andere, und die Linie bleibt das,
-              was man liest. Deckend und massiv ist nur der Stapel.
-            */}
+            {/* Linien und kein Stapel: gestapelt läge die Linie einer Klasse ohne Anfragen auf der
+                Summe der anderen. Die Gesamtzahl steht als Kennzahl oben. */}
             <ChartCard
               {...chart('anfragen')}
               title={t('Anfragen nach Statusklasse')}
@@ -595,6 +528,7 @@ function StatsView() {
               <MetricChart
                 data={points}
                 series={STATUS_SERIES[locale]}
+                onInspect={inspect}
                 format={fmt.countShort}
                 integers
                 rangeMs={rangeMs}
@@ -612,6 +546,7 @@ function StatsView() {
               <MetricChart
                 data={points}
                 series={TRAFFIC_SERIES[locale]}
+                onInspect={inspect}
                 format={fmt.kb}
                 rangeMs={rangeMs}
                 area
@@ -632,6 +567,7 @@ function StatsView() {
               <MetricChart
                 data={points}
                 series={TIMING_SERIES[locale]}
+                onInspect={inspect}
                 format={fmt.ms}
                 rangeMs={rangeMs}
                 area
@@ -697,6 +633,7 @@ function StatsView() {
                 <MetricChart
                   data={hourPoints}
                   series={REQUEST_SERIES[locale]}
+                  onInspect={inspectHour}
                   format={fmt.countShort}
                   integers
                   rangeMs={24 * 3_600_000}
@@ -935,19 +872,8 @@ function TrafficSection({
             />
           </div>
 
-          {/*
-            Pfade und die Log-Zahlen dieses einen Dienstes gibt es NUR im
-            Drilldown, und das ist keine Platzfrage.
-
-            Über alle Dienste zusammen ist eine Pfad-Rangliste keine Auskunft:
-            `/` steht dann für dreißig verschiedene Websites, und die Zeile
-            darunter für eine einzelne API. Erst innerhalb eines Dienstes gehören
-            die Pfade zueinander und lassen sich vergleichen. Dieselbe Rechnung
-            bei den Zahlen aus dem Log — welcher Dienst wie viel hatte, sagt in
-            der Übersicht schon die Dienstliste aus der Zeitreihe, und zwei
-            Listen derselben Sache aus zwei Quellen nebeneinander sind vor allem
-            eine Frage danach, welche denn nun stimmt.
-          */}
+          {/* Pfade nur zu einem Dienst: über alle zusammen stünde `/` für dreißig
+              verschiedene Websites. Die Zahlen je Dienst nennt sonst schon die Dienstliste. */}
           {scope && (
             <div className="metrics-row">
               <RankingCard

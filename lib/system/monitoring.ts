@@ -23,7 +23,7 @@ import { listCertificateExpiries, systemOverview } from './overview';
 const BACKUP_WINDOW = 20;
 
 /** Der Stand der Sicherung. `null`: nicht zu lesen, also unbekannt. */
-export async function readBackupHealth(): Promise<BackupHealthInput | null> {
+async function readBackupHealth(): Promise<BackupHealthInput | null> {
   try {
     const [settings, runs] = await Promise.all([getBackupSettings(), listBackupRuns(BACKUP_WINDOW)]);
     const last = runs[0] ?? null;
@@ -39,7 +39,7 @@ export async function readBackupHealth(): Promise<BackupHealthInput | null> {
 }
 
 /** Die Ziele der Weiterleitung des Protokolls. `null`: nicht zu lesen. */
-export async function readForwardHealth(): Promise<ForwardHealthInput[] | null> {
+async function readForwardHealth(): Promise<ForwardHealthInput[] | null> {
   try {
     return (await forwardingStatus()).map(({ destination, enabled, failingSince, backlog }) => ({
       destination,
@@ -53,7 +53,7 @@ export async function readForwardHealth(): Promise<ForwardHealthInput[] | null> 
 }
 
 /** Der Abgleich zwischen Knoten, wie die Seite „Abgleich" ihn zeigt. `null`: nicht zu lesen. */
-export async function readSyncHealth(): Promise<SyncHealthInput | null> {
+async function readSyncHealth(): Promise<SyncHealthInput | null> {
   try {
     const overview = await syncOverview();
     return {

@@ -428,19 +428,12 @@ export function createInfoblox(send: WapiSend = httpsSend): InfobloxProvider {
       return readBack(access, ref, input.type.toUpperCase());
     },
 
-    async updateRecord(token, zone, current, input): Promise<DnsRecord> {
+    async updateRecord(token, _zone, current, input): Promise<DnsRecord> {
       const access = accessOf(token);
       assertOwn(current);
-      const type = input.type.toUpperCase();
-      if (type !== current.type.toUpperCase()) {
-        // Eine andere Art ist bei Infoblox ein anderes Objekt: erst das neue, dann das alte weg.
-        const created = await this.createRecord(token, zone, input);
-        await call<string>(access, 'DELETE', current.id);
-        return created;
-      }
       const { body } = writeBody(access, input);
       const ref = await call<string>(access, 'PUT', current.id, body);
-      return readBack(access, ref, type);
+      return readBack(access, ref, input.type.toUpperCase());
     },
 
     async deleteRecord(token, _zone, current): Promise<void> {

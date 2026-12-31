@@ -4,12 +4,9 @@ import { ok, handleError, jsonBody, ApiError } from '@/lib/api';
 import { msg } from '@/lib/i18n';
 import { getT } from '@/lib/i18n/server';
 import { getClientIP } from '@/lib/audit';
-import { getProxyServer, precheckStreamCreate, checkStreamPort } from '@/lib/haproxy/provision';
-import { startHaproxyRun } from '@/lib/haproxy/runner';
-import { HaproxyConfigError } from '@/lib/haproxy/config';
-import { readStreamInput, validateNewStream } from '@/lib/haproxy/streams';
-import { LOCAL_SERVER_ID } from '@/lib/helpers';
-import { getSettings } from '@/lib/settings';
+import { createStreamRun } from '@/lib/haproxy/api-actions';
+import { checkStreamPort } from '@/lib/haproxy/provision';
+import { getServer, LOCAL_SERVER_ID } from '@/lib/helpers';
 
 /**
  * TCP-Weiterleitungen: ein Port dieses Servers, durchgereicht an ein Ziel
@@ -51,7 +48,7 @@ export async function GET(request: Request) {
     // den Port behält, einen Konflikt mit sich selbst.
     const exclude = url.searchParams.get('exclude')?.trim() || undefined;
 
-    const server = await getProxyServer(serverId);
+    const server = await getServer(serverId);
     const { t } = await getT();
     return ok(await checkStreamPort(server, port, exclude, t));
   } catch (err) {
@@ -71,35 +68,9 @@ export const POST = onlyOnce(async (request: Request) => {
   try {
     await requireCsrf(request);
     const session = await requireSession();
-    const body = await jsonBody<{ serverId?: string }>(request);
-
-    const server = await getProxyServer(body.serverId || LOCAL_SERVER_ID);
-
-    const draft = readStreamInput(body);
-    // Dieselbe Funktion wie im Formular. Zwei Regelwerke wären ein Dialog, der
-    // etwas durchlässt, was die Route danach ablehnt.
-    const invalid = validateNewStream(draft);
-    if (invalid) throw new ApiError(invalid);
-
-    // Die Kennung schickt das Formular nicht mit: sie ergibt sich aus dem Port
-    // und wird hier vergeben, wo die Datei vorliegt.
-    let input;
-    try {
-      input = await precheckStreamCreate(server, draft, { publicUrl: (await getSettings()).publicUrl });
-    } catch (err) {
-      if (err instanceof HaproxyConfigError) throw new ApiError(err, 409);
-      throw err;
-    }
-
-    const run = await startHaproxyRun({
-      server,
-      action: 'stream-create',
-      serviceId: input.id,
-      streamInput: input,
-      actor: { userId: session.userId, email: session.email, ip: getClientIP(request) },
-    });
-
-    return ok({ runId: run.$id, serviceId: input.id });
+    const actor = { userId: session.userId, email: session.email, ip: getClientIP(request) };
+    const { runId, streamId } = await createStreamRun(await jsonBody(request), actor);
+    return ok({ runId, serviceId: streamId });
   } catch (err) {
     return handleError(err);
   }

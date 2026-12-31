@@ -105,4 +105,23 @@ describe('renewCertificates', () => {
       spy.mockRestore();
     }
   });
+
+  it('setzt noch einmal ein, was ausgestellt ist und HAProxy fehlt, obwohl ein Ziel es braucht', async () => {
+    const read = fs.readFileSync;
+    const spy = vi.spyOn(fs, 'readFileSync').mockImplementation(((file: string, ...rest: []) =>
+      file === '/etc/haproxy/haproxy.cfg'
+        ? 'frontend https_in\n    acl host_k hdr(host),lower -i kurz.example.org\n    use_backend k if host_k\nbackend k\n    server s1 192.0.2.1:80\n'
+        : read(file, ...rest)) as typeof fs.readFileSync);
+    try {
+      certificate('kurz.example.org', FUTURE);
+      certificate('kurz-unbenutzt.example.net', FUTURE);
+      // Auch der stündliche Lauf: ein Zertifikat für 24 Stunden wartet nicht auf die Nacht.
+      expect(shortDue()).toBe(true);
+      expect((await renew(true)).ok).toBe(true);
+      expect(issue).not.toHaveBeenCalled();
+      expect(deploy.mock.calls[0][1]).toEqual(['kurz.example.org']);
+    } finally {
+      spy.mockRestore();
+    }
+  });
 });

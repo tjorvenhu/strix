@@ -3,8 +3,8 @@ import { requireSession, requireCsrf } from '@/lib/session';
 import { ok, handleError, jsonBody, ApiError } from '@/lib/api';
 import { msg } from '@/lib/i18n';
 import { logAudit, getClientIP } from '@/lib/audit';
-import { getProxyServer, writeDnsCredentials } from '@/lib/haproxy/provision';
-import { LOCAL_SERVER_ID } from '@/lib/helpers';
+import { writeDnsCredentials } from '@/lib/haproxy/provision';
+import { getServer, LOCAL_SERVER_ID } from '@/lib/helpers';
 import { findDnsProvider } from '@/lib/haproxy/dns-credentials';
 
 /**
@@ -35,7 +35,7 @@ export const PUT = onlyOnce(async (request: Request) => {
       values?: Record<string, string>;
     }>(request);
 
-    const server = await getProxyServer(body.serverId || LOCAL_SERVER_ID);
+    const server = await getServer(body.serverId || LOCAL_SERVER_ID);
 
     const hook = String(body.hook ?? '').trim();
     const provider = findDnsProvider(hook);
@@ -88,7 +88,7 @@ export const DELETE = onlyOnce(async (request: Request) => {
     const session = await requireSession();
     const body = await jsonBody<{ serverId?: string; hook?: string }>(request);
 
-    const server = await getProxyServer(body.serverId || LOCAL_SERVER_ID);
+    const server = await getServer(body.serverId || LOCAL_SERVER_ID);
 
     const hook = String(body.hook ?? '').trim();
     const provider = findDnsProvider(hook);

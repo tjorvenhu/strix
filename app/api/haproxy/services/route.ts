@@ -1,39 +1,28 @@
 import { onlyOnce } from '@/lib/answers';
 import { requireSession, requireCsrf } from '@/lib/session';
-import { ok, handleError, jsonBody, ApiError } from '@/lib/api';
+import { ok, handleError, jsonBody } from '@/lib/api';
 import { getT } from '@/lib/i18n/server';
 import { getClientIP } from '@/lib/audit';
-import {
-  baseConfigOptions,
-  getProxyServer,
-  probeProxy,
-  precheckCreate,
-  readPemCoverage,
-  readBackendCas,
-} from '@/lib/haproxy/provision';
+import { baseConfigOptions, probeProxy, readPemCoverage, readBackendCas } from '@/lib/haproxy/provision';
+import { createServiceRun } from '@/lib/haproxy/api-actions';
 import { diffBaseConfig } from '@/lib/haproxy/base-config-diff';
-import { startHaproxyRun } from '@/lib/haproxy/runner';
 import { getSettings, challengeFor } from '@/lib/settings';
-import { selectedDnsDomains } from '@/lib/dns/zones';
-import { readServiceRequest } from '@/lib/haproxy/password-lock';
 import {
-  validateNewService,
   withoutLockSecret,
   parseGlobalHeaders,
   parseDefaultsTunnel,
   parseGlobalSettings,
   parseScopes,
   serviceHealth,
-  HaproxyConfigError,
   type HaproxyService,
   type HaproxyScopeInfo,
+  type HeaderDirection,
   type ServiceHealth,
 } from '@/lib/haproxy/config';
-import type { HeaderDirection } from '@/lib/haproxy/config';
 import type { HaproxyStream } from '@/lib/haproxy/streams';
 import { fromTrialPorts, trialPorts, type TrialPort } from '@/lib/haproxy/trial-ports';
 import { surfaceTarget, type SurfaceTarget } from '@/lib/haproxy/protected';
-import { LOCAL_SERVER_ID, localServer } from '@/lib/helpers';
+import { localServer } from '@/lib/helpers';
 import type { CertificateSource, Exposure } from '@/lib/types';
 
 /**
@@ -102,7 +91,7 @@ interface ProxyRow {
    */
   streams: HaproxyStream[];
   /** Was HAProxy über die Ziele weiß, je Dienst-ID. Fehlt ein Eintrag, ist
-   *  nichts bekannt — kein Stats-Socket, kein socat oder kein Healthcheck.
+   *  nichts bekannt: keine Antwort am Stats-Socket oder kein Healthcheck.
    *  Die TCP-Weiterleitungen stehen mit drin: ein `listen`-Abschnitt taucht in
    *  `show stat` unter seinem Namen auf wie jedes Backend. */
   health: Record<string, ServiceHealth>;
@@ -115,114 +104,91 @@ interface ProxyRow {
   error: string | null;
 }
 
+type Reading = Omit<ProxyRow, '$id' | 'name' | 'host' | 'exposure' | 'certificateSource' | 'httpChallenge' | 'clientIp'>;
+
+/** Nicht gelesen heißt: nichts bekannt. */
+const UNREAD: Omit<Reading, 'error'> = {
+  version: null,
+  acmeReady: false,
+  dnsHooks: [],
+  presentCertificates: [],
+  backendCas: [],
+  services: [],
+  surface: null,
+  streams: [],
+  scopes: [],
+  globalHeaders: { request: [], response: [] },
+  botCheck: 'off',
+  defaultsTunnel: null,
+  health: {},
+  baseConfigMissing: 0,
+  trialPorts: [],
+};
+
 export async function GET(request: Request) {
   try {
     await requireSession();
     const { t } = await getT();
 
-    const servers = [localServer()];
+    const server = localServer();
     const settings = await getSettings();
-    const { exposure, publicUrl } = settings;
     const seen = getClientIP(request);
-    const clientIp = seen === 'unknown' ? null : seen;
-    const certificateBase = {
-      certificateSource: settings.certificateSource,
-      httpChallenge: challengeFor(settings, null).httpReachable,
-    };
 
     // Ein Fehler steht in der Zeile und wirft nicht: HAProxy, das gerade nicht
     // antwortet, ist eine Auskunft.
-    const rows: ProxyRow[] = await Promise.all(
-      servers.map(async (server) => {
-        const base = { clientIp, $id: server.$id, name: server.name, host: server.host, exposure, ...certificateBase };
-        try {
-          const [probe, presentCertificates, authorities] = await Promise.all([
-            probeProxy(server),
-            readPemCoverage(server),
-            readBackendCas(server),
-          ]);
-          if (!probe.configReadable) {
-            return {
-              ...base,
-              version: probe.version,
-              acmeReady: probe.acmeReady,
-              dnsHooks: probe.dnsHooks,
-              presentCertificates: [],
-              backendCas: [],
-              services: [],
-              surface: null,
-              streams: [],
-              scopes: [],
-              globalHeaders: { request: [], response: [] },
-              botCheck: 'off',
-              defaultsTunnel: null,
-              health: {},
-              baseConfigMissing: 0,
-              trialPorts: [],
-              error: t('Die HAProxy-Konfiguration ist nicht lesbar.'),
-            };
-          }
-          return {
-            ...base,
-            version: probe.version,
-            acmeReady: probe.acmeReady,
-            dnsHooks: probe.dnsHooks,
-            presentCertificates,
-            backendCas: (authorities ?? []).map((ca) => ca.name),
-            // Ohne Hash und Cookie-Wert der Passwortsperre: der Cookie-Wert
-            // ist der Durchlass selbst und gehört nicht in den Browser.
-            services: probe.services.map(withoutLockSecret),
-            surface: surfaceTarget(probe.services, { publicUrl }),
-            streams: probe.streams,
-            scopes: parseScopes(probe.raw),
+    const read = async (): Promise<Reading> => {
+      const [probe, presentCertificates, authorities] = await Promise.all([
+        probeProxy(server),
+        readPemCoverage(server),
+        readBackendCas(server),
+      ]);
+      const { version, acmeReady, dnsHooks, raw } = probe;
+      if (!probe.configReadable) {
+        return { ...UNREAD, version, acmeReady, dnsHooks, error: t('Die HAProxy-Konfiguration ist nicht lesbar.') };
+      }
+      return {
+        version,
+        acmeReady,
+        dnsHooks,
+        presentCertificates,
+        backendCas: (authorities ?? []).map((ca) => ca.name),
+        // Ohne Hash und Cookie-Wert der Passwortsperre: der Cookie-Wert
+        // ist der Durchlass selbst und gehört nicht in den Browser.
+        services: probe.services.map(withoutLockSecret),
+        surface: surfaceTarget(probe.services, { publicUrl: settings.publicUrl }),
+        streams: probe.streams,
+        scopes: parseScopes(raw),
+        globalHeaders: parseGlobalHeaders(raw),
+        botCheck: !settings.experimental ? 'off' : parseGlobalSettings(raw).shield?.bot === 'always' ? 'all' : 'targets',
+        defaultsTunnel: parseDefaultsTunnel(raw),
+        health: Object.fromEntries([
+          ...probe.services.map((service) => [service.id, serviceHealth(service, probe.serverStates)]),
+          // Dieselbe Rechnung: ein `listen`-Abschnitt hat keine Pfad-Regeln,
+          // sonst ist er für `show stat` ein Proxy wie jeder andere.
+          ...probe.streams.map((stream) => [stream.id, serviceHealth({ id: stream.id, routes: [] }, probe.serverStates)]),
+        ]),
+        baseConfigMissing: diffBaseConfig(fromTrialPorts(raw), baseConfigOptions(raw)).drifts.filter(
+          (drift) => drift.kind === 'missing'
+        ).length,
+        trialPorts: trialPorts(raw),
+        error: null,
+      };
+    };
 
-            globalHeaders: parseGlobalHeaders(probe.raw),
-            botCheck: !settings.experimental ? 'off' : parseGlobalSettings(probe.raw).shield?.bot === 'always' ? 'all' : 'targets',
-            defaultsTunnel: parseDefaultsTunnel(probe.raw),
-            health: Object.fromEntries([
-              ...probe.services.map((service) => [
-                service.id,
-                serviceHealth(service, probe.serverStates),
-              ]),
-              // Dieselbe Rechnung: ein `listen`-Abschnitt hat keine Pfad-Regeln,
-              // sonst ist er für `show stat` ein Proxy wie jeder andere.
-              ...probe.streams.map((stream) => [
-                stream.id,
-                serviceHealth({ id: stream.id, routes: [] }, probe.serverStates),
-              ]),
-            ]),
-            baseConfigMissing: diffBaseConfig(fromTrialPorts(probe.raw), baseConfigOptions(probe.raw)).drifts.filter(
-              (drift) => drift.kind === 'missing'
-            ).length,
-            trialPorts: trialPorts(probe.raw),
-            error: null,
-          };
-        } catch (err) {
-          return {
-            ...base,
-            version: null,
-            acmeReady: false,
-            dnsHooks: [],
-            presentCertificates: [],
-            backendCas: [],
-            services: [],
-            surface: null,
-            streams: [],
-            scopes: [],
-            globalHeaders: { request: [], response: [] },
-            botCheck: 'off',
-              defaultsTunnel: null,
-            health: {},
-            baseConfigMissing: 0,
-            trialPorts: [],
-            error: err instanceof Error ? err.message : t('HAProxy ist nicht erreichbar.'),
-          };
-        }
-      })
-    );
-
-    rows.sort((a, b) => a.name.localeCompare(b.name, 'de'));
-    return ok(rows);
+    const row: ProxyRow = {
+      clientIp: seen === 'unknown' ? null : seen,
+      $id: server.$id,
+      name: server.name,
+      host: server.host,
+      exposure: settings.exposure,
+      certificateSource: settings.certificateSource,
+      httpChallenge: challengeFor(settings, null).httpReachable,
+      ...(await read().catch((err: unknown) => ({
+        ...UNREAD,
+        error: err instanceof Error ? err.message : t('HAProxy ist nicht erreichbar.'),
+      }))),
+    };
+    return ok([row]);
   } catch (err) {
     return handleError(err);
   }
@@ -233,9 +199,7 @@ export async function GET(request: Request) {
  *
  * Die Antwort trägt die ID des Laufs und die Dienst-ID. Alles, was Zeit kostet
  * — Zertifikat, Prüfung, Reload — läuft abgekoppelt weiter
- * (lib/haproxy/runner.ts), sichtbar in der Pille unten rechts. Vorher
- * blockierte diese Route bis zum Reload, also bis zu fünf Minuten, und der
- * Dialog stand so lange offen.
+ * (lib/haproxy/runner.ts), sichtbar in der Pille unten rechts.
  *
  * Die Dienst-ID schickt das Formular nicht mit: sie ergibt sich aus der
  * Hauptdomain und wird in der Vorabprüfung vergeben, wo die Datei vorliegt
@@ -249,50 +213,9 @@ export const POST = onlyOnce(async (request: Request) => {
   try {
     await requireCsrf(request);
     const session = await requireSession();
-    const body = await jsonBody<{
-      serverId?: string;
-      dnsHook?: string;
-      dnsDomains?: string[];
-    }>(request);
-
-    const server = await getProxyServer(body.serverId || LOCAL_SERVER_ID);
-
-    // Mit dem Passwort der Sperre, falls eins mitkam (lib/haproxy/password-lock.ts).
-    const draft = readServiceRequest(body);
-    // Dieselbe Funktion wie im Formular. Ein Dialog, der etwas durchlässt, was
-    // die Route danach ablehnt, ist schlimmer als gar keine Vorabprüfung.
-    const invalid = validateNewService(draft);
-    if (invalid) throw new ApiError(invalid);
-
-    // Nicht Teil der Eingabe: der Hook steht in keiner Zeile der Konfiguration,
-    // siehe `RunOptions.dnsHook`.
-    const dnsHook = String(body.dnsHook ?? '').trim() || null;
-    // Intern oder öffentlich: davon hängt ab, ob HTTP-01 überhaupt geht (`challenge.ts`).
-    const settings = await getSettings();
-    const challenge = challengeFor(settings, dnsHook);
-
-    let input;
-    try {
-      // Mit der Adresse von Strix: in die Gruppe der Oberfläche legt niemand von Hand an.
-      input = await precheckCreate(server, draft, challenge, { publicUrl: settings.publicUrl });
-    } catch (err) {
-      // Ein Namens- oder Domainkonflikt ist eine Auskunft an den Benutzer und
-      // kein 500er.
-      if (err instanceof HaproxyConfigError) throw new ApiError(err, 409);
-      throw err;
-    }
-
-    const run = await startHaproxyRun({
-      server,
-      action: 'create',
-      serviceId: input.id,
-      input,
-      challenge,
-      dns: { ensure: selectedDnsDomains(body.dnsDomains, input.domains) },
-      actor: { userId: session.userId, email: session.email, ip: getClientIP(request) },
-    });
-
-    return ok({ runId: run.$id, serviceId: input.id });
+    const actor = { userId: session.userId, email: session.email, ip: getClientIP(request) };
+    const { runId, serviceId } = await createServiceRun(await jsonBody(request), actor);
+    return ok({ runId, serviceId });
   } catch (err) {
     return handleError(err);
   }

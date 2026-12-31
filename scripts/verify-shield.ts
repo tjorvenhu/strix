@@ -188,6 +188,11 @@ async function verify(version: string) {
       const { status } = await get(path);
       check(`lässt durch: ${path}`, status === 200, String(status));
     }
+    // Die Anwendung dahinter löst den Pfad oft selbst auf: frei ist er dann keiner mehr.
+    for (const path of ['/.well-known/../.env', '/.well-known/%2e%2e/.env', '/.well-known/%252e%252e/.env', '/.well-known/..;/.env', '/.well-known/..%5c.env', '/frei/../.env']) {
+      const { status } = await get(path);
+      check(`ein freier Pfad führt nicht hinaus: ${path}`, status === 403 || status === 400, String(status));
+    }
   });
 
   await withProxy(version, { ...DEFAULT_SHIELD, probes: 'block', ban: { hits: 3, duration: '10m' } }, false, async () => {
@@ -259,7 +264,11 @@ async function verify(version: string) {
     check('lehnt eine falsche Zahl ab', (await get('/', { cookie: `${name}=${slot}.${Number(nonce) + 1}` })).status === 403);
     check('lehnt ein fremdes Fenster ab', (await get('/', { cookie: `${name}=${Number(slot) + 1}.${nonce}` })).status === 403);
     check('lehnt Unsinn ab', (await get('/', { cookie: `${name}=x.y.z` })).status === 403);
-    check('nimmt freie Pfade aus', (await get('/api/x')).status === 200);
+    check('nimmt freie Pfade aus', (await get('/api/x')).status === 200 && (await get('/api/gruppe%2Fprojekt')).status === 200);
+    for (const path of ['/api/../x', '/api/%2e%2e/x', '/.well-known/../x', '/api/sync/../../x', '/api/sync/%2e%2e/%2e%2e/x', '/api/%zz/../x']) {
+      const { status } = await get(path);
+      check(`löst die Aufgabe auch, wer über einen freien Pfad kommt: ${path}`, status === 403, String(status));
+    }
     check('nimmt den Abgleich zwischen Knoten aus', (await get('/api/sync/apply', { host: 'knoten.test' })).status === 200);
     check('nimmt die Oberfläche aus', (await get('/', { host: 'strix.test' })).status === 200);
   });

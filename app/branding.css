@@ -347,7 +347,7 @@
 }
 
 /* Die Zeile der echten Leiste: so breit wie dort (Leiste minus Innenabstand
-   und Rand von `.shell-sidebar__header`), mit `zoom` auf die Innenbreite der
+   und Rand der Kopfzeile), mit `zoom` auf die Innenbreite der
    Leiste hier gebracht (11.5rem minus 2 × 8px Abstand und 2 × 1px Rand). So
    stehen Logo und Pille im selben Verhältnis wie in echt. */
 .brand-app__logo-row {

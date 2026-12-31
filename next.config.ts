@@ -2,13 +2,16 @@ import type { NextConfig } from 'next';
 
 const isDev = process.env.NODE_ENV !== 'production';
 
+// `base-uri`, `form-action` und `frame-ancestors` erben nichts von `default-src`.
+const COMMON = "style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'";
 // Der Dev-Server von Turbopack braucht 'unsafe-eval' für das Nachladen.
 const CSP = isDev
-  ? "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self' ws:; frame-ancestors 'none'"
-  : "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self'; frame-ancestors 'none'";
+  ? `default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; connect-src 'self' ws:; ${COMMON}`
+  : `default-src 'self'; script-src 'self' 'unsafe-inline'; connect-src 'self'; ${COMMON}`;
 
 const nextConfig: NextConfig = {
   output: 'standalone',
+  poweredByHeader: false,
   turbopack: {},
   // Der Treiber öffnet Sockets und bleibt außerhalb des Bündels. Next legt ihn
   // dafür in den Standalone-Baum, wo ihn der Server zur Laufzeit lädt.
@@ -44,8 +47,14 @@ const nextConfig: NextConfig = {
         { key: 'X-Frame-Options', value: 'DENY' },
         { key: 'X-Content-Type-Options', value: 'nosniff' },
         { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
-        { key: 'Content-Security-Policy', value: CSP },
+        { key: 'Content-Security-Policy', value: `${CSP}; form-action 'self'` },
       ],
+    },
+    {
+      // Die Anmeldung vor einer Website: danach geht es auf die Website, und leitet die weiter
+      // auf eine andere Domain, zählte das für den Browser noch zum Formular.
+      source: '/api/access/:path*',
+      headers: [{ key: 'Content-Security-Policy', value: CSP }],
     },
     {
       // Hochgeladene Bilder der Darstellung, ohne Anmeldung erreichbar. Ein SVG, das

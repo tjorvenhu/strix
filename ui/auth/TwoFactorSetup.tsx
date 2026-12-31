@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState, useRef, type FormEvent } from "react"
+import { useState, useRef, type FormEvent } from "react"
 import { useT } from "@/lib/i18n/react"
 import { ShieldCheck, Copy, Check, Download, Loader2, ArrowLeft, ArrowRight, X } from "lucide-react"
 import { RecoveryCodeGrid, useRecoveryCodeActions } from "./RecoveryCodes"
@@ -55,15 +55,6 @@ export default function TwoFactorSetup({ start, verify, onComplete, onCancel, re
   // aktiv, und „Abbrechen“ wäre eine Behauptung, die nicht stimmt.
   const cancellable = !!onCancel && (step === "intro" || step === "loading" || step === "scan" || step === "verify")
 
-  useEffect(() => {
-    if (!cancellable) return
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onCancel?.()
-    }
-    document.addEventListener("keydown", onKey)
-    return () => document.removeEventListener("keydown", onKey)
-  }, [cancellable, onCancel])
-
   async function startSetup() {
     setStep("loading")
     try {
@@ -112,10 +103,10 @@ export default function TwoFactorSetup({ start, verify, onComplete, onCancel, re
   )
 
   return (
-    <Overlay>
-      <div className="modal" role="dialog" aria-modal="true" aria-labelledby="two-factor-title">
+    <Overlay onEscape={() => cancellable && onCancel?.()}>
+      <div className="modal">
         <div className="modal-header">
-          <h2 className="modal-title" id="two-factor-title">
+          <h2 className="modal-title">
             {step === "recovery" ? t("Wiederherstellungscodes speichern") : t("Zwei-Faktor-Authentifizierung einrichten")}
           </h2>
           {cancellable && (

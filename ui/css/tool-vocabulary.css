@@ -294,12 +294,9 @@ a { color: var(--accent); text-decoration: none; }
  * Leiste, nicht innerhalb der Leiste. */
 .page-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
 
-/* Ein Wähler bekommt eine Mindestbreite und schrumpft nicht — dieselbe
- * Begründung wie in `.studio-toolbar-actions`: `.custom-select-trigger` ist
+/* Ein Wähler bekommt eine Mindestbreite: `.custom-select-trigger` ist
  * `width: 100%` und schrumpft in einem Flex-Kasten ohne Untergrenze so weit,
- * bis seine Beschriftung umbricht. „HTTP-Weiterleitung" stand dann zweizeilig
- * in einem Knopf doppelter Höhe. Gekürzt werden darf sie nicht: sie IST der
- * aktuelle Wert. Kürzen soll das Suchfeld daneben. */
+ * bis seine Beschriftung umbricht. Kürzen soll das Suchfeld daneben. */
 .page-actions > .custom-select { min-width: 13.5rem; flex-shrink: 0; }
 
 /* Der Kopf einer Unterseite (`components/PageHeading.tsx`): der Rückweg steht klein über dem Titel. */
@@ -359,9 +356,16 @@ a { color: var(--accent); text-decoration: none; }
 }
 
 .card-header {
-  display: flex; align-items: center; justify-content: space-between;
+  display: flex; align-items: flex-start; justify-content: space-between;
   margin-bottom: 0.875rem; gap: 12px;
 }
+
+/* Der Titel steht in jeder Karte auf derselben Höhe, mit und ohne Knopf daneben: der Knopf steht auf
+   der Zeile des Titels und macht den Kopf nicht höher. Sonst säßen die Titel zweier Karten
+   nebeneinander verschieden hoch. Dasselbe tut `.viz-card__action`. */
+.card-header > :not(:first-child), .viz-card__action { margin-block: -0.4375rem; }
+.card-header > .badge-status:not(:first-child) { margin-block: -0.0625rem; }
+.card-header > :is(.toggle-switch, .switch-busy, label):not(:first-child) { margin-block: -0.1875rem; }
 
 /* Eine Karte, die nur aus ihrem Kopf besteht (ein Schalter mit seinem Namen):
    der Abstand nach unten gälte einem Inhalt, den es nicht gibt, und stünde als
@@ -374,6 +378,9 @@ a { color: var(--accent); text-decoration: none; }
 }
 
 .card-subtitle { font-size: 0.75rem; color: var(--text-secondary); margin-top: 2px; }
+
+/* Mit einem Symbol davor steht der Satz unter dem Titel, wie in jedem Abschnitt eines Formulars. */
+.card-title:has(> svg:first-child) + .card-subtitle { padding-left: 1.5625rem; }
 
 /* Der senkrechte Stapel innerhalb einer .card. Die älteren Seiten setzen die
  * Abstände zwischen ihren Feldgruppen einzeln (mal 12, mal 16, mal als
@@ -405,11 +412,11 @@ a { color: var(--accent); text-decoration: none; }
 
 /* Die Karten der Ziele tragen kurze Zeilen (Domain, Adresse, Knöpfe): mit 22rem
    standen auf einem gewöhnlichen Bildschirm zwei breite Spalten mit viel Leere. */
-.entity-grid.is-compact { grid-template-columns: repeat(auto-fill, minmax(min(18rem, 100%), 1fr)); }
-
-/* Karten wachsen einzeln (aufgeklappte Bearbeitung), ohne die Nachbarn der
-   Zeile mitzudehnen. */
-.entity-grid.align-start { align-items: start; }
+/* Vier, zwei oder eine je Reihe, nie drei: darüber stehen vier Kennzahlen (Seite „Ziele“), und die
+   Kanten beider Reihen liegen so untereinander. */
+.entity-grid.is-compact { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 1399px) { .entity-grid.is-compact { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 760px) { .entity-grid.is-compact { grid-template-columns: minmax(0, 1fr); } }
 
 .entity-card {
   background: var(--surface); border: 1px solid var(--border);
@@ -422,21 +429,6 @@ a { color: var(--accent); text-decoration: none; }
   min-width: 0;
   transition: border-color var(--transition), box-shadow var(--transition);
 }
-
-/* Eine Karte, die gerade entfernt wird. Sie verschwindet gleich, es kann also
-   nichts flackern — und ohne Farbe sähe „wird angelegt" genauso aus wie „ist
-   gleich weg". Kein Ton für Warnungen: das sagt ein Badge. */
-.entity-card.is-danger { border-color: var(--danger); background: var(--danger-light); }
-
-/* Ein Eintrag, den Strix für sich selbst angelegt hat (die Gruppe der Oberfläche). */
-.entity-card.is-system {
-  border-color: color-mix(in srgb, var(--accent), transparent 55%);
-  background: linear-gradient(135deg, var(--accent-light), var(--surface) 70%);
-}
-
-.entity-card.is-system:hover { border-color: var(--accent); }
-
-.entity-card.is-system .entity-card-icon { background: var(--accent); color: var(--surface); }
 
 .entity-card:hover { border-color: var(--border-hover); }
 
@@ -459,10 +451,8 @@ a { color: var(--accent); text-decoration: none; }
 
 /* Ein Titel bricht an Wortgrenzen um. `overflow-wrap: break-word` trennt nur
    dann im Wort, wenn ein einzelnes Wort breiter ist als die ganze Zeile.
-   Hier stand `word-break: break-word`: das erlaubt den Umbruch an jeder Stelle,
-   sobald es eng wird, und aus „Systemupdates: Wöchentliches Update" wurde
-   „Systemupdates" und in der nächsten Zeile ein einzelner Doppelpunkt.
-   `tests/ui/title-wrap.test.ts` hält das für alle Überschriften fest. */
+   `word-break: break-word` bräche an jeder Stelle um, sobald es eng wird, und
+   ließe in der nächsten Zeile einen einzelnen Doppelpunkt stehen. */
 .entity-card-name {
   font-weight: 600; font-size: 0.9375rem; color: var(--text);
   line-height: 1.3; overflow-wrap: break-word;
@@ -501,9 +491,7 @@ a { color: var(--accent); text-decoration: none; }
   margin-top: auto;
 }
 
-/* ── Card tags & meta rows ──
- * The dense card body: a wrap row of categorical pills over one or two compact
- * meta lines, instead of a stack of uppercase-labelled field blocks. */
+/* Marken in einer Zeile, die umbricht (ProtectionSection). */
 .entity-card-tags { display: flex; flex-wrap: wrap; gap: 6px; }
 
 .entity-card-tag {
@@ -524,13 +512,6 @@ a { color: var(--accent); text-decoration: none; }
 .entity-card-tag.danger { color: var(--danger); }
 
 .entity-card-tag.danger svg { color: var(--danger); }
-
-.entity-card-meta {
-  display: flex; align-items: center; flex-wrap: wrap; gap: 8px;
-  font-size: 0.8125rem; color: var(--text);
-}
-
-.entity-card-note { color: var(--text-tertiary); }
 
 /* ── Detail rows ──
  * Two-column label/value layout for the server detail view. The entity-card-*
@@ -588,7 +569,12 @@ a { color: var(--accent); text-decoration: none; }
 
 a.kpi { color: inherit; }
 
-button.kpi { width: 100%; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+/* Ein Knopf stellt seinen Inhalt von sich aus in die Mitte: neben einer höheren Kachel säße er tiefer. */
+button.kpi { display: flex; flex-direction: column; justify-content: flex-start; width: 100%; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+
+/* Ein Zusatz hinter der Zahl rutscht ganz in die nächste Zeile, nie halb, und beginnt dort am Rand. */
+.kpi-value small { display: inline-block; }
+.kpi-value .kpi-sub { margin-left: 0; }
 :is(a, button).kpi:hover { border-color: var(--border-hover); box-shadow: var(--shadow-lift); transform: translateY(-2px); }
 
 .kpi-icon { display: inline-flex; flex-shrink: 0; color: var(--text-tertiary); }
@@ -717,6 +703,9 @@ button.kpi { width: 100%; font: inherit; color: inherit; text-align: left; curso
   animation: shell-fade-in var(--shell-base) var(--shell-ease);
 }
 
+/* Den Fokus bekommt das Fenster selbst beim Öffnen, ein Rahmen darum sagt nichts. */
+.modal-overlay:focus { outline: none; }
+
 .modal {
   background: var(--surface); border-radius: var(--radius-xl);
   width: 100%; max-width: 560px; max-height: 90vh;
@@ -775,20 +764,17 @@ button.kpi { width: 100%; font: inherit; color: inherit; text-align: left; curso
 .sheet {
   display: flex; flex-direction: column;
   width: min(54rem, 100%); height: 100%;
-  border-left: 1px solid var(--border); outline: none;
+  border-left: 1px solid var(--border);
   background: var(--surface); box-shadow: var(--shadow-overlay);
   overflow: hidden;
 }
-
-/* Den Fokus bekommt das Fenster selbst beim Öffnen, ein Rahmen darum sagt nichts. */
-.modal-overlay > .sheet:focus-visible { outline: none; }
 
 .sheet__head { display: flex; align-items: center; gap: 0.75rem; flex-shrink: 0; padding: 1.25rem 1.5rem 1rem; }
 
 .sheet__heading { flex: 1 1 auto; min-width: 0; }
 
 .sheet__title {
-  display: flex; align-items: center; gap: 0.625rem;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.625rem;
   width: fit-content; max-width: 100%;
   font-size: 1.375rem; font-weight: 600; line-height: 1.25; letter-spacing: -0.02em; overflow-wrap: anywhere;
 }
@@ -947,7 +933,6 @@ button.kpi { width: 100%; font: inherit; color: inherit; text-align: left; curso
 
 .group-pick__name { max-width: 11rem; line-height: 1.4; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-.shell-menu__item .group-pick__check { margin-left: auto; color: var(--accent); }
 
 @media (max-width: 640px) {
   /* Der Kopf in einer Zeile: Symbol, Titel, Schließen. Der Satz darunter fällt
@@ -1294,10 +1279,8 @@ button.kpi { width: 100%; font: inherit; color: inherit; text-align: left; curso
  * components/Toast.tsx — die Klassen sind nicht dafür gedacht, von Hand
  * zusammengesetzt zu werden.
  *
- * `bottom: 84px` und nicht 24: dort sitzt die Aktivitäts-Pille. Ein Toast, der
- * sie verdeckt, nimmt einem den Weg zu einem laufenden Vorgang — und zwar
- * genau dann, wenn gerade einer läuft. Der Abstand bleibt auch ohne Pille; 60
- * Pixel Luft am unteren Rand fallen niemandem auf. */
+ * `bottom: 84px` und nicht 24: dort sitzt die Karte eines laufenden Vorgangs.
+ * Der Abstand bleibt auch ohne sie. */
 .toast-stack {
   position: fixed; right: 24px; bottom: 84px; z-index: 300;
   display: flex; flex-direction: column; align-items: flex-end; gap: 10px;
@@ -1434,13 +1417,6 @@ button.kpi { width: 100%; font: inherit; color: inherit; text-align: left; curso
 .alert-danger > svg { color: var(--danger); }
 .alert-success > svg { color: var(--success); }
 
-/* ── Loading Spinner ── */
-.spinner {
-  width: 20px; height: 20px; border: 2px solid var(--border);
-  border-top-color: var(--accent); border-radius: 50%;
-  animation: spin 0.8s linear infinite;
-}
-
 /* ── Zwischenüberschrift auf einer Listenseite ──
  * "Offen" / "Behoben" auf derselben Seite. Bewusst kleiner als .page-title und
  * mit Abstand nach oben, damit die zweite Gruppe sichtbar eine zweite ist. */
@@ -1508,6 +1484,8 @@ button.kpi { width: 100%; font: inherit; color: inherit; text-align: left; curso
   line-height: 1.5; margin-bottom: 1.25rem;
 }
 
+.confirm-dialog-pending { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 1.25rem; }
+
 .confirm-dialog-actions {
   display: flex; justify-content: flex-end; gap: 0.5rem; width: 100%;
 }
@@ -1542,11 +1520,8 @@ button.kpi { width: 100%; font: inherit; color: inherit; text-align: left; curso
 
 /* Der Pfeil sitzt in der Lücke UNTER der Sprechblase, nicht in ihr.
  *
- * Er stand auf `bottom: calc(100% + 3px)`: der Kasten ist 10px hoch, sein
- * sichtbares Dreieck sind die oberen 5px — und die lagen damit genau hinter der
- * Blase, die bei `+8px` beginnt. Der Pfeil war gezeichnet und nie zu sehen.
- * `100% - 2px` schiebt den Kasten so weit herunter, dass das Dreieck die Lücke
- * zwischen Element und Blase füllt. */
+ * Der Kasten ist 10px hoch, sein sichtbares Dreieck sind die oberen 5px, und die
+ * Blase beginnt bei `+8px`: bei `100% - 2px` füllt das Dreieck die Lücke dazwischen. */
 [data-tooltip]::after {
   content: '';
   bottom: calc(100% - 2px); left: 50%;
@@ -1771,14 +1746,8 @@ button.kpi { width: 100%; font: inherit; color: inherit; text-align: left; curso
  */
 .sys-block { margin-bottom: 1.5rem; }
 
-/* Die Elementform (`.table th`) ist Absicht und keine Verdopplung: `.table th`
- * setzt `text-align: left` und ist mit Element PLUS Klasse spezifischer als
- * diese eine Klasse — die Ausrichtung hier verlor also gegen sie, egal in
- * welcher Reihenfolge die Regeln stehen. In der Flottentabelle fiel das nie
- * auf, weil `SortHeaders` den Inhalt über `.sys-sort` als Flexbox nach rechts
- * schiebt; ein Kopf, in dem einfach ein Wort steht, blieb links stehen, während
- * die Zahlen darunter rechts standen — `.table td` setzt keine Ausrichtung, und
- * `.sys-td-num` greift deshalb ungehindert. */
+/* `.table th` dazu, weil es `text-align: left` setzt und spezifischer ist als
+ * diese eine Klasse. */
 .sys-th-num, .table th.sys-th-num { text-align: right; width: 132px; }
 
 .sys-td-num { text-align: right; }
@@ -1861,13 +1830,6 @@ button.kpi { width: 100%; font: inherit; color: inherit; text-align: left; curso
 .entity-card-title > .entity-card-heading { flex: 1 1 11rem; }
 
 .entity-card-title > .badge-status { max-width: 100%; }
-
-/* Die Karte, auf die gerade verwiesen wurde (`highlighted`). Der Aufrufer nimmt die
- * Hervorhebung nach ein paar Sekunden zurück: eine dauerhafte wäre nach dem zweiten Blick
- * nur noch eine Karte, die anders aussieht als die anderen. */
-.entity-card.is-highlighted {
-  border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-light);
-}
 
 /* ── Bausteine mit eigenem Markup: Passkey-Knopf und globale Suche ──
    `auth/PasskeyLoginButton` und `shell/GlobalSearch` bringen ihre Klassen mit
@@ -2472,7 +2434,7 @@ button.kpi { width: 100%; font: inherit; color: inherit; text-align: left; curso
 /* ── Karten in einer Reihe ──
    Stehen zwei Karten nebeneinander, enden sie auf derselben Höhe, und ein leerer Zustand
    steht in der Mitte des Platzes, den die Nachbarin vorgibt. */
-.metrics-row > .card, .strix-cols > .card, .strix-main-side > .card, .strix-side-main > .card,
+.metrics-row > .card, .strix-cols > .card, .strix-main-side > .card,
 .strix-side > .card, .strix-stack > .card { display: flex; flex-direction: column; }
 
 .card > .viz-empty, .viz-card > .viz-empty, .card > .empty-state { flex: 1; }

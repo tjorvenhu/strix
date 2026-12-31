@@ -12,7 +12,6 @@ import { SkeletonDetail } from '@/components/Skeleton';
 import AddressMoveWizard from '@/components/system/AddressMoveWizard';
 import { MOVE_STAGE_LABELS, moveOutcome } from '@/lib/address-move/rules';
 import { targetHref } from '@/lib/haproxy/target-links';
-import type { ProxyRow } from '@/components/reverse-proxy/types';
 import { useT } from '@/lib/i18n/react';
 import EnterpriseCard from '@/components/system/EnterpriseCard';
 import ExperimentalCard from '@/components/system/ExperimentalCard';
@@ -50,20 +49,15 @@ export default function GeneralSettingsPage() {
 
   const load = useCallback(async () => {
     try {
-      const res = await apiFetch('/api/settings', { cache: 'no-store' });
-      const body = await res.json();
-      if (!body.success) throw new Error(body.error);
+      const read = (url: string) => apiFetch(url, { cache: 'no-store' }).then((res) => res.json());
+      const [body, moveBody] = await Promise.all([read('/api/settings'), read('/api/settings/address?ziel=1')]);
+      if (!body.success || !moveBody.success) throw new Error(body.error ?? moveBody.error);
       setSettings(body.data as SettingsView);
-      const moveRes = await apiFetch('/api/settings/address', { cache: 'no-store' });
-      const moveBody = await moveRes.json();
-      if (!moveBody.success) throw new Error(moveBody.error);
-      const next = moveBody.data as AddressMoveView;
+      const next = moveBody.data as AddressMoveView & { surfaceId: string | null };
       setMoveView(next);
+      setSurfaceHref(next.surfaceId ? targetHref(next.surfaceId) : null);
       if (openRunningMove.current && moveOutcome(next.move) === 'running') setWizardOpen(true);
       openRunningMove.current = false;
-      const proxies = await apiFetch('/api/haproxy/services').then((r) => r.json()).catch(() => null);
-      const surface = (proxies?.data as ProxyRow[] | undefined)?.[0]?.surface;
-      setSurfaceHref(surface?.scope ? targetHref(surface.serviceId) : null);
       setError('');
     } catch {
       setError(t('Die Einstellungen konnten nicht geladen werden.'));

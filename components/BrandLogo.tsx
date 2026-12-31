@@ -12,13 +12,3 @@ export default function BrandLogo({ brand, size = 16 }: { brand: Brand; size?: n
     <Image src={`/brands/${brand}.png`} alt="" width={size} height={size} className="strix-brand-logo" unoptimized />
   );
 }
-
-/** Zeichen und Name nebeneinander. */
-export function BrandName({ brand, children, size = 16 }: { brand: Brand; children: React.ReactNode; size?: number }) {
-  return (
-    <span className="strix-brand">
-      <BrandLogo brand={brand} size={size} />
-      {children}
-    </span>
-  );
-}

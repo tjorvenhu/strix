@@ -10,7 +10,7 @@ import { NOTIFICATION_EVENT_TYPES, type ChannelKind, type NotificationEventType 
 
 export type ChannelField = 'url' | 'token' | 'chatId' | 'secret';
 
-export interface ChannelFieldInfo {
+interface ChannelFieldInfo {
   name: ChannelField;
   /** Schlüssel für `t()`. */
   label: string;

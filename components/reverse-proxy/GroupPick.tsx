@@ -53,7 +53,7 @@ export default function GroupPick({
             >
               <Folder size={16} />
               {option.label}
-              {option.name === value && <Check size={16} className="group-pick__check" />}
+              {option.name === value && <Check size={16} className="shell-menu__check" />}
             </button>
           ))}
         </>

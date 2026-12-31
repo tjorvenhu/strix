@@ -28,7 +28,7 @@ import { msg } from './i18n/translate';
 import { requireServiceToken } from './service-auth';
 import { COLLECTIONS, type ApiRequestRecord } from './types';
 
-export const IDEMPOTENCY_HEADER = 'Idempotency-Key';
+const IDEMPOTENCY_HEADER = 'Idempotency-Key';
 /** Steht an einer Antwort, die schon einmal hinausging. */
 export const REPLAYED_HEADER = 'Idempotency-Replayed';
 

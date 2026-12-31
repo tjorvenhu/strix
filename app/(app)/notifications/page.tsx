@@ -133,13 +133,13 @@ function Notifications() {
     } catch {
       setError(t('Die Einstellungen konnten nicht geladen werden.'));
     }
-    await loadStatus();
-  }, [apiFetch, loadStatus, t]);
+  }, [apiFetch, t]);
 
   useEffect(() => {
     void load();
+    void loadStatus();
     void loadChannels();
-  }, [load, loadChannels]);
+  }, [load, loadStatus, loadChannels]);
 
   usePolling(loadStatus, POLL_MS);
   usePolling(loadChannels, POLL_MS);

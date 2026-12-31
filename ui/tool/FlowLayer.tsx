@@ -33,6 +33,11 @@ export function FlowLayer() {
     const spots = new WeakMap<Element, Spot>()
 
     function measure(list: Element): void {
+      // Zu viele messen hält die Seite an, und eine alte Stelle bewegte später das Falsche.
+      if (list.children.length > MANY) {
+        for (const child of list.children) spots.delete(child)
+        return
+      }
       const base = list.getBoundingClientRect()
       for (const child of list.children) {
         if (child.classList.contains("flow-ghost")) continue
@@ -75,10 +80,11 @@ export function FlowLayer() {
     }
 
     function settle(list: HTMLElement, removed: HTMLElement[]): void {
+      if (list.children.length > MANY) return measure(list)
       const known = [...list.children].filter((child) => spots.has(child))
       const before = new Map(known.map((child) => [child, spots.get(child)!]))
       measure(list)
-      if (known.length === 0 || list.children.length > MANY) return
+      if (known.length === 0) return
       for (const [child, old] of before) {
         const now = spots.get(child)!
         const x = old.left - now.left

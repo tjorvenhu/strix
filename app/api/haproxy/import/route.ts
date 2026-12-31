@@ -4,7 +4,7 @@ import { ok, handleError, jsonBody, ApiError } from '@/lib/api';
 import { msg } from '@/lib/i18n';
 import { getT } from '@/lib/i18n/server';
 import { getClientIP, logAudit } from '@/lib/audit';
-import { getProxyServer, probeProxy, readCoverage } from '@/lib/haproxy/provision';
+import { probeProxy, readCoverage } from '@/lib/haproxy/provision';
 import { startHaproxyRun } from '@/lib/haproxy/runner';
 import { challengeFor, getSettings } from '@/lib/settings';
 import { findScope, parseScopes } from '@/lib/haproxy/config';
@@ -16,7 +16,7 @@ import {
   parseImport,
 } from '@/lib/haproxy/import';
 import { importTitle, type ImportPlan } from '@/lib/haproxy/import-run';
-import { LOCAL_SERVER_ID } from '@/lib/helpers';
+import { getServer, LOCAL_SERVER_ID } from '@/lib/helpers';
 
 /**
  * Einen Import ausführen.
@@ -64,7 +64,7 @@ export const POST = onlyOnce(async (request: Request) => {
     const createScope = body.newScope === true;
     const dnsHook = typeof body.dnsHook === 'string' && body.dnsHook.trim() ? body.dnsHook.trim() : null;
 
-    const server = await getProxyServer(LOCAL_SERVER_ID);
+    const server = await getServer(LOCAL_SERVER_ID);
     const [probe, settings] = await Promise.all([probeProxy(server), getSettings()]);
     const { exposure } = settings;
     if (!probe.configReadable) {

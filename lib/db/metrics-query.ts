@@ -9,6 +9,7 @@
  * Text, Werte sind Parameter.
  */
 
+import { MAX_GAP_MS } from '../haproxy/stats-parse';
 import { GAUGE, SUMMED, WEIGHTED } from '../haproxy/stats-series';
 import { COLLECTIONS, type HaproxyMetric } from '../types';
 import { runStatement } from './postgres-driver';
@@ -62,6 +63,24 @@ export async function readMetricSlots(from: number, to: number, width: number): 
     metricSlotsSql(from, to, width)
   );
   return rows.map(({ slot, ...row }) => ({ ...row, at: slot * width }));
+}
+
+/**
+ * Welche Zeit die Runden von `from` bis `to` (ausschließlich) wirklich zählen: von der Runde davor
+ * bis zur letzten darin. `null`: darin liegt keine.
+ */
+export async function readRoundWindow(from: number, to: number): Promise<{ after: number; until: number } | null> {
+  const iso = (ms: number) => new Date(ms).toISOString();
+  const [row] = await runStatement<{ before: string | null; first: string | null; last: string | null }>(COLLECTIONS.HAPROXY_METRICS, {
+    text:
+      `select max(at) filter (where at < $2::text) as before, min(at) filter (where at >= $2::text) as first, ` +
+      `max(at) filter (where at >= $2::text) as last ` +
+      `from (select ${COLLECTED} as at from ${tableName(COLLECTIONS.HAPROXY_METRICS)} ` +
+      `where ${COLLECTED} >= $1::text and ${COLLECTED} < $3::text) rounds`,
+    params: [iso(from - MAX_GAP_MS), iso(from), iso(to)],
+  });
+  if (!row?.first || !row.last) return null;
+  return { after: Date.parse(row.before ?? row.first), until: Date.parse(row.last) };
 }
 
 /** Die einzelnen Zeilen seit `since`, für die Live-Kennzahlen. Mit `scope` nur dieser Dienst. */

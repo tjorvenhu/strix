@@ -24,7 +24,7 @@ import { getSetupState, setDnsAccess, updateSetupState } from '@/lib/setup/store
  *
  * Geschrieben wird über denselben Weg wie unter Zertifikate, Ausstellung
  * (`writeDnsCredentials`): der Token geht nach `account.conf`. Über Erfolg
- * entscheidet der Rückabgleich: was Strix danach über seine Hooks sagt.
+ * entscheidet der Rückabgleich: welche Anbieter danach vollständig eingetragen sind.
  *
  * Kann der Anbieter auch Zonen verwalten (`zoneAccess`: der Token, bei
  * RFC 2136 und Infoblox die Zugangsdaten), hält der Assistent den Zugang

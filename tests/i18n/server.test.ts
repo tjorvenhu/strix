@@ -35,7 +35,7 @@ vi.mock('@/lib/auth/users', () => ({
 }));
 
 const { getLocale, getRequestLocale, getT } = await import('@/lib/i18n/server');
-const { ApiError, ConflictError, handleError } = await import('@/lib/api');
+const { ApiError, handleError } = await import('@/lib/api');
 const { msg } = await import('@/lib/i18n');
 const { authErrorMessage } = await import('@/lib/auth/errors');
 
@@ -110,16 +110,8 @@ describe('handleError', () => {
     expect(await errorOf(await handleError(new ApiError('Noch nicht übersetzt.')))).toBe('Noch nicht übersetzt.');
   });
 
-  it('übersetzt ConflictError und die Fehler der Sitzung', async () => {
+  it('übersetzt die Fehler der Sitzung', async () => {
     request.cookie = 'en';
-    const conflict = await handleError(new ConflictError(msg('Dieses Konto gibt es nicht mehr.'), ['x']));
-    expect(conflict.status).toBe(409);
-    expect(await conflict.json()).toEqual({
-      success: false,
-      error: 'This account no longer exists.',
-      data: { references: ['x'] },
-    });
-
     const unauthorized = await handleError(new Error('Unauthorized'));
     expect(unauthorized.status).toBe(401);
     expect(await errorOf(unauthorized)).toBe('Not signed in');

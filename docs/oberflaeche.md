@@ -80,6 +80,8 @@ laufen auseinander. Geprüft von `tests/ui/shared-parts.test.ts`.
 | Kopieren | `useCopy` (`ui/tool/useCopy.ts`) |
 | Reiter einer Seite | `components/AreaTabs.tsx` |
 | Zustand eines Laufs, Knopf für seine Schritte | `components/runs/RunBadge.tsx` |
+| Historie von Läufen, Schritte in der Zeile | `components/runs/RunHistory.tsx` |
+| Fenster und Fläche dahinter | `ui/tool/Overlay.tsx` |
 | Dauer eines Laufs, wer ihn ausgelöst hat | `runDuration`, `triggeredByLabel` (`components/system/format.ts`) |
 | Verlauf über die Zeit | `components/systems/MetricChart.tsx` |
 
@@ -91,7 +93,7 @@ laufen auseinander. Geprüft von `tests/ui/shared-parts.test.ts`.
 ## Kopfzeile und Seitenleiste
 
 - **Die Kopfzeile** (`ui/shell/ShellSidebar.tsx`) trägt Logo, Suche, den
-  Zustand von HAProxy, den Umschalter der Farben und das Konto.
+  Zustand von HAProxy, die Umschalter für Farben und Sprache und das Konto.
   „unbekannt" ist grau, nicht grün.
 - **Die Leiste wird schmal** (nur Symbole) über den Knopf links oben oder am
   Fuß, unter 1024 px ist sie eine Schublade. Gemerkt je Browser.
@@ -220,6 +222,14 @@ Einträgen.
   zwischen zwei Karten ist überall derselbe (`--gap`), nebeneinander wie
   untereinander. Neben einer langen Spalte füllt die letzte Karte der kurzen
   auf. Das macht `ui/css/tool-vocabulary.css`, keine Seite setzt eigene Werte.
+- **Kanten liegen untereinander.** Stehen zwei Reihen übereinander, trifft jede Kante der
+  unteren eine Kante der oberen. Eine Seite nimmt dafür ein Raster: sechs Kacheln
+  (`.kpi-six-grid`), darunter Karten zu zwei Dritteln und einem (`.strix-cols`) oder zwei
+  Hälften (`.viz-grid`). Oder vier Kacheln, darunter vier oder zwei Karten
+  (`.entity-grid.is-compact`). Nie drei unter vier oder acht unter sechs. Ein Verhältnis
+  (`2fr 1fr`) verteilt den Abstand anders als gleiche Spalten und liegt ein paar Pixel daneben:
+  immer gleiche Spalten nehmen und über zwei davon spannen.
+- **Titel nebeneinander stehen auf einer Höhe**, auch wenn nur eine Karte einen Knopf im Kopf hat.
 - **Bündig heißt nicht leer:** bliebe eine Karte dabei zur Hälfte leer, gehört
   mehr Nützliches hinein (die nächsten Abläufe neben dem Verkehr) oder sie
   gehört nicht neben die lange. Ein leerer Zustand steht in ihrer Mitte.
@@ -229,8 +239,7 @@ Einträgen.
 - **Lang neben kurz heißt Hauptspalte und Seitenspalte:** was mit den Daten
   wächst (Liste, Tabelle), steht in der breiten Spalte. Kurze Karten (Zustand,
   Erklärung) stehen in einer schmalen Spalte übereinander, nicht jede in
-  einer eigenen halben Seite: `.strix-main-side` (schmale Spalte rechts) oder
-  `.strix-side-main` (links), die Karten der schmalen
+  einer eigenen halben Seite: `.strix-main-side`, die Karten der schmalen
   Spalte in `.strix-side`, alles in einem `.strix-fit` (`app/strix.css`).
   Mehrere Karten in der Hauptspalte stehen in einem `.strix-stack`.
   Umgebrochen wird nach dem Platz des Bereichs (Container-Abfrage), nicht nach
@@ -245,8 +254,7 @@ Einträgen.
   über die ganze Seite. Was nur ein Name und eine Zahl ist, braucht keine Karte: eine
   Gruppe unter „Ziele“ ist ein Filter (`?gruppe=`), keine Karte und keine eigene Seite.
 - **Raster brechen nach der Breite um**, bis zu einer Spalte. Kennzahlen
-  stehen in vollen Reihen: acht als vier, zwei, eine (`.strix-kpis-8`), fünf
-  als drei und zwei (`.strix-kpis-5`). Nie eine einzelne Kachel allein neben
+  stehen in vollen Reihen: sechs als drei, zwei (`.kpi-six-grid`). Nie eine einzelne Kachel allein neben
   leerem Platz. Zählen sie etwas, trägt die Achse des Diagramms daneben nur
   ganze Zahlen (`integers`). Eine Seitenspalte rutscht unter die Hauptspalte, sobald
   die Hauptspalte sonst zu schmal würde (um 1100 px).
@@ -292,6 +300,8 @@ Einträgen.
   Der Pfeil daneben ist immer `ChevronRight`, er dreht sich über `aria-expanded`.
 - **Jedes Fenster steht in `Overlay`** (`ui/tool/Overlay.tsx`), nie in einem eigenen
   `.modal-overlay`: im Baum der Seite wäre es an jede laufende Bewegung gebunden und spränge.
+  Rolle, Name (aus `.modal-title`, sonst `label`), Fokus und Escape kommen von dort. `onDismiss` gilt
+  für den Klick daneben und für Escape und hält selbst auf, was gerade speichert (`!saving && onClose()`).
 - **Eine Aktion geht dort, wo man sie anklickt.** Ein Knopf schickt niemanden erst auf eine andere
   Seite, damit dort ein Fenster aufgeht. Was mit einem Ziel geht, steht in `useTargetActions`.
 - **Was verschwindet, blendet aus** (`ExitLayer`): Fenster, Suche, Vorschlagslisten, Hinweise.
@@ -372,6 +382,11 @@ Einträgen.
   läuft. Ein Zustand bewegt sich höchstens beim Erscheinen. Bewegt werden `transform` und `opacity`.
 - **Daten kommen vor dem Klick.** `apiFetch` merkt sich, was eine Seite beim Öffnen liest, und holt
   es, sobald jemand auf ihren Link zeigt (`ui/tool/warmRequests.ts`). Eine neue Seite braucht dafür nichts.
+- **Seiten auch.** Jede ist dynamisch (das Layout liest Cookies), und davon holt Next von selbst nichts
+  vorab. `ToolShell` lädt die Seiten der Leiste nach dem Öffnen und jede beim Zeigen auf ihren Link.
+  Eine Seite holt ihre Daten deshalb im Browser und nicht auf dem Server: was der Server mitgäbe, wäre alt.
+- **Ein Lauf wird einmal abgefragt**, von seiner Karte. Seiten hören zu (`subscribeRunFinished`,
+  `subscribeRunUpdates`). Was `usePolling` aufruft, gibt sein Versprechen zurück, dann stapelt sich nichts.
 - **Schweres lädt nach.** Diagramme (`TimeSeriesChart`) und das englische Wörterbuch kommen erst,
   wenn sie gebraucht werden. Was sonst groß ist und nicht jede Seite braucht, ebenso.
 - **Lesen, was zusammengehört, gleichzeitig.** Zwei unabhängige `await` nacheinander sind doppelte Wartezeit.

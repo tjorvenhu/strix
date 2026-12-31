@@ -22,16 +22,9 @@
 
 import { sendMail } from '../mail';
 import { currentInstallation, escapeHtml, mailNote, mailSmall, mailText, renderStrixMail } from '../mail/layout';
-import { createTranslator, msgid, type Locale } from '../i18n';
+import { createTranslator, type Locale } from '../i18n';
 import { getSettings } from '../settings';
 import { mailInLocale, type MailContent } from './core/mail';
-
-/** Was auf dem Knopf steht, je Anlass. */
-const ACTION_LABELS: Record<MailContent['kind'], string> = {
-  'reset-password': msgid('Passwort festlegen'),
-  'verify-email': msgid('E-Mail-Adresse bestätigen'),
-  'change-email': msgid('Änderung bestätigen'),
-};
 
 /**
  * Die Sprache einer Mail an `email`: die Wahl am Konto, sonst die Einstellung.
@@ -40,7 +33,7 @@ const ACTION_LABELS: Record<MailContent['kind'], string> = {
  * `./users` über einen dynamischen Import: es erreicht `./config`, und
  * `./config` importiert diese Datei.
  */
-export async function accountMailLocale(email: string): Promise<Locale> {
+async function accountMailLocale(email: string): Promise<Locale> {
   let fallback: Locale = 'de';
   try {
     fallback = (await getSettings()).mailLocale;
@@ -64,7 +57,7 @@ export function authMail(mail: MailContent, locale: Locale = mail.locale): { sub
       body:
         mailText(escapeHtml(t('Hallo {name},', { name: content.userName }))) +
         content.paragraphs.map((paragraph) => mailText(escapeHtml(paragraph))).join(''),
-      action: { label: t(ACTION_LABELS[content.kind]), url: content.url },
+      action: { label: t('Passwort festlegen'), url: content.url },
       /*
        * Die Adresse steht lesbar da, nicht nur hinter dem Knopf, und als Text
        * statt als zweiter Link: ein Link, dessen Ziel man nicht sieht, ist die

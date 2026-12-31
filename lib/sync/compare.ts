@@ -31,7 +31,7 @@ export function refusalOf(report: NodeReport, ownNodeId: string): string | null 
 }
 
 /** Was auffällt, ohne den Abgleich zu verhindern. Ob HAProxy dort die Datei lädt, entscheidet seine eigene Prüfung. */
-export function warningsFor(report: NodeReport, meta: BundleMeta): SyncWarning[] {
+export function warningsFor(report: NodeReport, meta: Pick<BundleMeta, 'sender' | 'skipped'>): SyncWarning[] {
   const warnings: SyncWarning[] = [];
   const { sender } = meta;
   if (report.strixVersion !== sender.strixVersion) {

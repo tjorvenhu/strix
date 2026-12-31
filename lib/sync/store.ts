@@ -12,7 +12,7 @@
  */
 
 import { randomBytes } from 'node:crypto';
-import { createDocument, deleteDocument, deleteWhere, getDocument, getSingleton, listAll, listDocuments, updateDocument, Query } from '../db';
+import { createDocument, deleteDocument, deleteWhere, findDocument, getSingleton, listAll, listDocuments, updateDocument, Query } from '../db';
 import { decrypt, encrypt } from '../crypto';
 import { msgid } from '../i18n/translate';
 import { COLLECTIONS, type DbDoc, type HaproxyStep, type RunStatus } from '../types';
@@ -82,8 +82,8 @@ export function sealKey(key: string): string {
   return encrypt(key);
 }
 
-/** Der Klartext eines gespeicherten Schlüssels, oder `null`, wenn er sich nicht lesen lässt (anderer `encryptionKey`). */
-export function openKey(stored: string | null): string | null {
+/** Der Klartext eines gespeicherten Geheimnisses, oder `null`, wenn es sich nicht lesen lässt (anderer `encryptionKey`). */
+export function openKey(stored: string | null | undefined): string | null {
   if (!stored) return null;
   try {
     return decrypt(stored);
@@ -123,8 +123,8 @@ export function listPeers(): Promise<SyncPeer[]> {
   return listAll<SyncPeer>(COLLECTIONS.SYNC_PEERS);
 }
 
-export function getPeer(id: string): Promise<SyncPeer> {
-  return getDocument<SyncPeer>(COLLECTIONS.SYNC_PEERS, id);
+export function getPeer(id: string): Promise<SyncPeer | null> {
+  return findDocument<SyncPeer>(COLLECTIONS.SYNC_PEERS, id);
 }
 
 export function createPeer(data: PeerData): Promise<SyncPeer> {
@@ -166,8 +166,8 @@ export async function updateSyncRun(id: string, patch: Partial<RunData>): Promis
   await updateDocument<SyncRun>(COLLECTIONS.SYNC_RUNS, id, patch);
 }
 
-export function getSyncRunRow(id: string): Promise<SyncRun> {
-  return getDocument<SyncRun>(COLLECTIONS.SYNC_RUNS, id);
+export function getSyncRunRow(id: string): Promise<SyncRun | null> {
+  return findDocument<SyncRun>(COLLECTIONS.SYNC_RUNS, id);
 }
 
 export function listSyncRuns(limit = 20): Promise<SyncRun[]> {
@@ -189,15 +189,37 @@ export async function closeOpenSyncRuns(): Promise<number> {
   return open.length;
 }
 
+/** Ein Schritt eines Laufs. */
+export type AddStep = (label: string, ok: boolean, detail?: string) => Promise<void>;
+
 /** Die Schritte eines Laufs, während er läuft: jede Zeile geht sofort in die Datenbank. */
 export class RunLog {
-  readonly steps: HaproxyStep[] = [];
+  private readonly parts: HaproxyStep[][] = [];
+  private writing: Promise<void> = Promise.resolve();
+  private readonly main = this.section();
 
   constructor(readonly runId: string) {}
 
-  async add(label: string, ok: boolean, detail?: string): Promise<void> {
-    this.steps.push({ label, ok, ...(detail ? { detail: detail.slice(0, 1500) } : {}) });
-    await updateSyncRun(this.runId, { steps: JSON.stringify(this.steps) }).catch(() => undefined);
+  /** Ein eigener Abschnitt: Folgeknoten laufen nebeneinander, ihre Schritte sollen beisammen stehen. */
+  section(): AddStep {
+    const part: HaproxyStep[] = [];
+    this.parts.push(part);
+    return (label, ok, detail) => {
+      part.push({ label, ok, ...(detail ? { detail: detail.slice(0, 1500) } : {}) });
+      // Nacheinander: eine ältere Fassung der Liste überschriebe sonst die neuere.
+      this.writing = this.writing.then(() =>
+        updateSyncRun(this.runId, { steps: JSON.stringify(this.steps) }).catch(() => undefined)
+      );
+      return this.writing;
+    };
+  }
+
+  add(label: string, ok: boolean, detail?: string): Promise<void> {
+    return this.main(label, ok, detail);
+  }
+
+  get steps(): HaproxyStep[] {
+    return this.parts.flat();
   }
 
   get failed(): HaproxyStep | null {

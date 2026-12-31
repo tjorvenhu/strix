@@ -65,20 +65,16 @@ export default function SurfaceAccessCard() {
   // Ist der Vorgang gescheitert, bleibt sie, damit man sie berichtigen kann.
   useEffect(
     () =>
-      subscribeRunFinished((run) => {
+      subscribeRunFinished((run, status) => {
         if (run.kind !== 'haproxy') return;
         void (async () => {
-          const own = run.id === runId;
-          const result = own
-            ? await apiFetch(`/api/haproxy/runs/${run.id}`).then((res) => res.json()).catch(() => null)
-            : null;
           await load();
-          if (!own) return;
+          if (run.id !== runId) return;
           setRunId(null);
-          if (result?.data?.status === 'success') setDraft(null);
+          if (status === 'success') setDraft(null);
         })();
       }),
-    [apiFetch, load, runId]
+    [load, runId]
   );
 
   if (error) return <div className="alert alert-danger sys-block"><ErrorNote text={error} /></div>;

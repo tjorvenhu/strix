@@ -8,7 +8,7 @@
  * eines Kontos geht mit dem Abgleich mit (`lib/sync/data.ts`).
  */
 
-import { createDocument, deleteDocument, getDocument, listAll, NotFoundError } from '../db';
+import { createDocument, deleteDocument, findDocument, listAll } from '../db';
 import { COLLECTIONS, type UserRole, type UserRoleRow } from '../types';
 
 export function isUserRole(value: unknown): value is UserRole {
@@ -17,13 +17,7 @@ export function isUserRole(value: unknown): value is UserRole {
 
 /** Ein Fehler der Datenbank fliegt weiter: aus „nicht lesbar" darf kein Konto werden, das alles darf. */
 export async function roleOf(userId: string): Promise<UserRole> {
-  try {
-    await getDocument<UserRoleRow>(COLLECTIONS.USER_ROLES, userId);
-    return 'website';
-  } catch (err) {
-    if (err instanceof NotFoundError) return 'admin';
-    throw err;
-  }
+  return (await findDocument<UserRoleRow>(COLLECTIONS.USER_ROLES, userId)) ? 'website' : 'admin';
 }
 
 export async function websiteUsers(): Promise<Set<string>> {

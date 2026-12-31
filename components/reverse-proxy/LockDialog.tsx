@@ -69,7 +69,7 @@ export default function LockDialog({ proxy, service, onPick, onClose }: Props) {
   }
 
   return (
-    <Overlay onClick={(e) => e.target === e.currentTarget && onClose()}>
+    <Overlay onDismiss={onClose}>
       <div className="modal">
         <div className="modal-header">
           <h2 className="modal-title">

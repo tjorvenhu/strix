@@ -5,7 +5,7 @@
  * ── Alles außer einer kurzen Liste ──
  *
  * Übertragen wird, was HAProxy zum Ausliefern braucht (`/etc/haproxy`) und was
- * acme.sh zum Erneuern braucht (`/root/.acme.sh`). Beschrieben ist das als
+ * Strix zum Erneuern braucht (`/root/.acme.sh`). Beschrieben ist das als
  * Ausschlussliste und nicht als Liste der Ordner: ein Ordner, den eine spätere
  * Fassung von Strix dort anlegt, geht damit von selbst mit, statt vergessen zu
  * werden. Was auf der Liste steht, steht dort mit Grund (`EXCLUDED`).
@@ -36,7 +36,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
-import { gunzipSync, gzipSync } from 'node:zlib';
+import { promisify } from 'node:util';
+import { gunzipSync, gzip } from 'node:zlib';
 import { SyncDataError, dataFingerprint, parseSyncData, type SyncData } from './data';
 import { SYNC_PROTOCOL } from './types';
 
@@ -57,7 +58,7 @@ export const STAGE_OLD = '.strix-sync-old';
  * Was nicht übertragen wird. Geprüft wird der Pfad unter dem Ordner, mit `/`
  * getrennt. Ein ausgeschlossener Ordner schließt alles darunter aus.
  */
-export const EXCLUDED: Record<RootName, readonly { pattern: RegExp; reason: string }[]> = {
+const EXCLUDED: Record<RootName, readonly { pattern: RegExp; reason: string }[]> = {
   haproxy: [
     { pattern: /^haproxy\.cfg\.backup-[^/]*$/, reason: 'Sicherungskopien, die jeder Schreibvorgang anlegt' },
     { pattern: /(^|\/)[^/]*\.strix-new$/, reason: 'vorläufige Dateien eines laufenden Vorgangs' },
@@ -99,7 +100,7 @@ export interface BundleEntry {
   sha256: string;
 }
 
-export interface BundleSender {
+interface BundleSender {
   nodeId: string;
   name: string;
   strixVersion: string;
@@ -138,7 +139,7 @@ function sha256(content: Buffer): string {
 }
 
 /** Mehr trägt ein Paket nicht. Ein Proxy mit tausend Zertifikaten liegt bei wenigen Megabyte. */
-export const MAX_BUNDLE_BYTES = 256 * 1024 * 1024;
+const MAX_BUNDLE_BYTES = 256 * 1024 * 1024;
 const MAX_ENTRIES = 50_000;
 
 export class BundleError extends Error {
@@ -255,26 +256,40 @@ interface BundleHead {
   entries: BundleEntry[];
 }
 
-export function pack(
-  meta: Omit<BundleMeta, 'protocol' | 'fingerprint' | 'dataFingerprint' | 'roots' | 'skipped'>,
-  collected: Collected,
-  data: SyncData | null = null
-): { bundle: Buffer; meta: BundleMeta } {
-  const full: BundleMeta = {
-    ...meta,
-    protocol: SYNC_PROTOCOL,
-    fingerprint: fingerprintOf(collected.entries),
-    dataFingerprint: data ? dataFingerprint(data) : null,
-    roots: collected.roots,
-    skipped: collected.skipped,
+/** Der Stand eines Knotens mit seinen Fingerabdrücken. Zum Vergleichen reicht das, gepackt wird erst zum Senden. */
+export interface NodeState {
+  meta: Omit<BundleMeta, 'seq'>;
+  collected: Collected;
+  data: SyncData | null;
+}
+
+export function describeState(sender: BundleSender, collected: Collected, data: SyncData | null = null): NodeState {
+  return {
+    meta: {
+      protocol: SYNC_PROTOCOL,
+      sender,
+      fingerprint: fingerprintOf(collected.entries),
+      dataFingerprint: data ? dataFingerprint(data) : null,
+      roots: collected.roots,
+      skipped: collected.skipped,
+    },
+    collected,
+    data,
   };
+}
+
+/** Asynchron: bei vielen Megabyte stünde der Server sonst so lange still. */
+const compress = promisify<Buffer, Buffer>(gzip);
+
+export async function pack(seq: number, { meta, collected, data }: NodeState): Promise<{ bundle: Buffer; meta: BundleMeta }> {
+  const full: BundleMeta = { ...meta, seq };
   const head = Buffer.from(JSON.stringify({ v: SYNC_PROTOCOL, meta: full, data, entries: collected.entries } satisfies BundleHead), 'utf8');
   const length = Buffer.alloc(4);
   length.writeUInt32BE(head.length);
   const files = collected.entries
     .filter((entry) => entry.type === 'file')
     .map((entry) => collected.contents.get(entryKey(entry)) ?? Buffer.alloc(0));
-  return { bundle: gzipSync(Buffer.concat([length, head, ...files])), meta: full };
+  return { bundle: await compress(Buffer.concat([length, head, ...files])), meta: full };
 }
 
 export interface Unpacked {

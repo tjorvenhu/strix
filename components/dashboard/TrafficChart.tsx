@@ -6,6 +6,8 @@ import { useApp } from '@/components/AppShell';
 import { useMountedLoad } from '@/components/useMountedLoad';
 import { usePolling } from '@/components/usePolling';
 import Skeleton from '@/components/Skeleton';
+import TrafficSheet, { openingAt, type TrafficOpening } from '@/components/reverse-proxy/TrafficSheet';
+import { useTargetNames } from '@/components/reverse-proxy/useTargetNames';
 import MetricChart, { ChartCard } from '@/components/systems/MetricChart';
 import Segmented from '@/ui/tool/Segmented';
 import { STATS_FORMATS, STATUS_SERIES } from '@/app/(app)/reverse-proxy/statistiken/format';
@@ -34,6 +36,11 @@ export default function TrafficChart() {
   const { t, locale } = useT();
   const [hours, setHours] = useState<number>(1);
   const [rows, setRows] = useState<SeriesRow[] | null>(null);
+  /** Wie breit ein Punkt der Zeitreihe ist. */
+  const [bucketMinutes, setBucketMinutes] = useState(1);
+  const [opening, setOpening] = useState<TrafficOpening | null>(null);
+  const inspect = useCallback((at: number, key: string) => setOpening(openingAt(at, bucketMinutes, key)), [bucketMinutes]);
+  const nameOf = useTargetNames();
 
   // Nach einem Wechsel des Zeitraums zählt nur die Antwort auf die letzte Anfrage.
   const requestId = useRef(0);
@@ -45,6 +52,7 @@ export default function TrafficChart() {
       if (id !== requestId.current) return;
       if (!res.ok || !body.success) throw new Error(body.error);
       setRows(body.data.series as SeriesRow[]);
+      setBucketMinutes(body.data.bucketMinutes as number);
     } catch {
       // Die letzten Werte bleiben stehen. Ohne welche sagt das leere Diagramm, dass nichts da ist.
       if (id === requestId.current) setRows((current) => current ?? []);
@@ -85,8 +93,11 @@ export default function TrafficChart() {
           integers
           area
           height={HEIGHT}
+          grow
+          onInspect={inspect}
         />
       )}
+      {opening && <TrafficSheet nameOf={nameOf} scope="" opening={opening} onClose={() => setOpening(null)} />}
     </ChartCard>
   );
 }

@@ -484,9 +484,7 @@ function ApiPage() {
       {area === 'mcp' && <McpAccess publicUrl={publicUrl} loading={settingsState === 'loading'} failed={settingsState === 'failed'} />}
 
       {modalOpen && (
-        <Overlay
-          onClick={(e) => e.target === e.currentTarget && !saving && setModalOpen(false)}
-        >
+        <Overlay onDismiss={() => !saving && setModalOpen(false)}>
           <div className="modal">
             <div className="modal-header">
               <h2 className="modal-title">{t('API-Key anlegen')}</h2>
@@ -543,9 +541,7 @@ function ApiPage() {
       )}
 
       {editing && (
-        <Overlay
-          onClick={(e) => e.target === e.currentTarget && !saving && setEditing(null)}
-        >
+        <Overlay onDismiss={() => !saving && setEditing(null)}>
           <div className="modal">
             <div className="modal-header">
               <h2 className="modal-title">

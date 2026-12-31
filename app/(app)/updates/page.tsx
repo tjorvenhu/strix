@@ -1,6 +1,6 @@
 'use client';
 
-import { Fragment, useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import ErrorNote from '@/components/ErrorNote';
 import {
   AlertTriangle,
@@ -18,14 +18,12 @@ import { useConfirm } from '@/components/ConfirmDialog';
 import { usePolling } from '@/components/usePolling';
 import { useNow } from '@/components/useNow';
 import EntityCard, { EntityField, EntityGrid } from '@/components/EntityCard';
-import RunStepList from '@/components/runs/RunStepList';
-import RunBadge, { RunToggle } from '@/components/runs/RunBadge';
+import RunHistory from '@/components/runs/RunHistory';
 import { startRun, subscribeRunFinished } from '@/components/runs/runs';
 import { SkeletonCards, SkeletonForm } from '@/components/Skeleton';
 import {
   COMPONENT_LABELS,
   formatAgo,
-  runDuration,
   triggeredByLabel,
   formatDateTime,
   versionStep,
@@ -68,7 +66,6 @@ const CONSEQUENCES: Record<UpdateComponent, string> = {
   ),
 };
 
-
 const POLL_IDLE_MS = 30_000;
 const POLL_RUNNING_MS = 2000;
 
@@ -86,15 +83,6 @@ function Digest({ digest }: { digest: string | null }) {
   );
 }
 
-/**
- * Die Schritte eines Laufs. Solange er läuft, stehen dahinter die Schritte, die
- * noch kommen: der erste davon ist der, an dem gerade gearbeitet wird.
- */
-function RunSteps({ run }: { run: RunView }) {
-  const pending = run.status === 'running' ? remainingSteps(run.component, run.steps) : [];
-  return <RunStepList steps={run.steps} pending={pending} />;
-}
-
 function runVersions(run: RunView, t: Translator['t']): string {
   if (run.fromVersion && run.toVersion && run.fromVersion !== run.toVersion) {
     return `${run.fromVersion} → ${run.toVersion}`;
@@ -107,7 +95,7 @@ export default function UpdatesPage() {
   const { notify } = useToast();
   const confirm = useConfirm();
   const { t, plural, locale } = useT();
-  const now = useNow(1000);
+  const now = useNow(30_000);
 
   const [data, setData] = useState<UpdatesData | null>(null);
   const [error, setError] = useState('');
@@ -115,7 +103,6 @@ export default function UpdatesPage() {
   const [offline, setOffline] = useState(false);
   const [checking, setChecking] = useState(false);
   const [starting, setStarting] = useState<UpdateComponent | null>(null);
-  const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
   const [savingSettings, setSavingSettings] = useState(false);
   const [timeDraft, setTimeDraft] = useState<string | null>(null);
 
@@ -175,12 +162,8 @@ export default function UpdatesPage() {
   // Wechsel auf „Aktuell" soll erscheinen, sobald die Prüfung durch ist.
   usePolling(load, locked || offline || settling || data?.checking ? POLL_RUNNING_MS : POLL_IDLE_MS);
 
-  /*
-   * Der Lauf selbst steht im Fenster der Läufe (`components/runs/`), nicht auf
-   * dieser Seite: es geht beim Start auf, die Pille unten rechts öffnet es
-   * wieder. Dort stehen auch die Meldung am Ende und das Neuladen nach dem
-   * Tausch von Strix.
-   */
+  // Der Lauf selbst steht auf der Karte unten rechts (`components/runs/`), samt seinem Ende und dem
+  // Neuladen nach dem Tausch von Strix.
 
   async function check() {
     setChecking(true);
@@ -287,15 +270,6 @@ export default function UpdatesPage() {
     } finally {
       setSavingSettings(false);
     }
-  }
-
-  function toggleRun(id: string) {
-    setExpanded((current) => {
-      const next = new Set(current);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
   }
 
   const header = (
@@ -593,71 +567,20 @@ export default function UpdatesPage() {
         </div>
       </div>
 
-      <div className="section-header">
-        <h2 className="section-title">
-          {t('Historie')}
-          <span className="section-count">{data.runs.length}</span>
-        </h2>
-        <span className="section-hint">{t('Die letzten Läufe, der neueste zuerst.')}</span>
-      </div>
-
-      {data.runs.length === 0 ? (
-        <div className="empty-state">
-          <Download size={40} />
-          <h3>{t('Noch kein Update eingespielt')}</h3>
-          <p>{t('Hier steht jeder Lauf mit seinen Schritten, auch die selbsttätigen.')}</p>
-        </div>
-      ) : (
-        <div className="table-wrap">
-          <table className="table table-cards">
-            <thead>
-              <tr>
-                <th>{t('Zeitpunkt')}</th>
-                <th>{t('Bestandteil')}</th>
-                <th>{t('Fassung')}</th>
-                <th>{t('Status')}</th>
-                <th>{t('Dauer')}</th>
-                <th>{t('Ausgelöst von')}</th>
-                <th aria-label={t('Schritte')} />
-              </tr>
-            </thead>
-            <tbody>
-              {data.runs.map((run) => {
-                const open = expanded.has(run.$id);
-                return (
-                  <Fragment key={run.$id}>
-                    <tr>
-                      <td data-label={t('Zeitpunkt')}>{formatDateTime(run.startedAt, locale)}</td>
-                      <td data-label="primary">
-                        <strong>{COMPONENT_LABELS[run.component] ?? run.component}</strong>
-                      </td>
-                      <td data-label={t('Fassung')}>{runVersions(run, t)}</td>
-                      <td data-label={t('Status')}>
-                        <RunBadge status={run.status} />
-                        {run.error && <div className="detail-error">{t(run.error)}</div>}
-                      </td>
-                      <td data-label={t('Dauer')}>
-                        <span className="sys-num">{runDuration(run, now)}</span>
-                      </td>
-                      <td data-label={t('Ausgelöst von')}>{triggeredByLabel(run.triggeredBy, t)}</td>
-                      <td data-label="actions">
-                        <RunToggle open={open} onToggle={() => toggleRun(run.$id)} />
-                      </td>
-                    </tr>
-                    {open && (
-                      <tr className="strix-run-detail">
-                        <td colSpan={7} data-label="primary">
-                          <RunSteps run={run} />
-                        </td>
-                      </tr>
-                    )}
-                  </Fragment>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      )}
+      <RunHistory
+        runs={data.runs}
+        columns={[
+          { key: 'component', label: t('Bestandteil'), cell: (run) => COMPONENT_LABELS[run.component] ?? run.component },
+          { key: 'version', label: t('Fassung'), cell: (run) => runVersions(run, t) },
+        ]}
+        triggeredBy={(run) => triggeredByLabel(run.triggeredBy, t)}
+        pending={(run) => (run.status === 'running' ? remainingSteps(run.component, run.steps) : [])}
+        empty={{
+          icon: <Download size={40} />,
+          title: t('Noch kein Update eingespielt'),
+          text: t('Hier steht jeder Lauf mit seinen Schritten, auch die selbsttätigen.'),
+        }}
+      />
     </>
   );
 }

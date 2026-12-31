@@ -22,7 +22,7 @@ import { oneLine } from './channel-message';
 import type { ChannelRequest } from './channel-format';
 
 /** Für die ganze Anfrage, nicht je Paket: ein Server, der tropfenweise antwortet, hält sonst ewig auf. */
-export const CHANNEL_TIMEOUT_MS = 10_000;
+const CHANNEL_TIMEOUT_MS = 10_000;
 const MAX_ANSWER = 4096;
 const MAX_REASON = 160;
 

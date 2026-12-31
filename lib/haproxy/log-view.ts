@@ -81,7 +81,7 @@ export function tailCommand(path: string, lines: number): string {
  * ══════════════════════════════════════════════════════════════════════ */
 
 /** Warum die Schutzregeln anschlugen: Sperrliste, Angriffsmuster, Sperre auf Zeit. */
-export type ShieldMark = 'liste' | 'muster' | 'sperre';
+type ShieldMark = 'liste' | 'muster' | 'sperre';
 
 export type LogLevel = 'notice' | 'warning' | 'alert';
 
@@ -115,7 +115,7 @@ export interface RequestEntry extends EntryBase {
   mark: ShieldMark | null;
 }
 
-export interface TcpEntry extends EntryBase {
+interface TcpEntry extends EntryBase {
   kind: 'tcp';
   clientIp: string;
   frontend: string;
@@ -126,20 +126,20 @@ export interface TcpEntry extends EntryBase {
   termination: string;
 }
 
-export interface ConnectionEntry extends EntryBase {
+interface ConnectionEntry extends EntryBase {
   kind: 'connection';
   clientIp: string;
   frontend: string;
   message: string;
 }
 
-export interface SystemEntry extends EntryBase {
+interface SystemEntry extends EntryBase {
   kind: 'system';
   level: LogLevel;
   message: string;
 }
 
-export interface RawEntry extends EntryBase {
+interface RawEntry extends EntryBase {
   kind: 'raw';
 }
 
@@ -358,7 +358,7 @@ export function isLogFilter(value: unknown): value is LogFilter {
   return typeof value === 'string' && (LOG_FILTERS as readonly string[]).includes(value);
 }
 
-export function matchesFilter(entry: LogEntry, filter: LogFilter): boolean {
+function matchesFilter(entry: LogEntry, filter: LogFilter): boolean {
   switch (filter) {
     case 'all':
       return true;
@@ -377,7 +377,7 @@ export function matchesFilter(entry: LogEntry, filter: LogFilter): boolean {
 }
 
 /** Groß- und Kleinschreibung zählt nicht, gesucht wird in der ganzen Zeile. */
-export function matchesQuery(entry: LogEntry, query: string): boolean {
+function matchesQuery(entry: LogEntry, query: string): boolean {
   const needle = query.trim().toLowerCase();
   if (!needle) return true;
   return entry.text.toLowerCase().includes(needle);

@@ -246,6 +246,7 @@ describe('readGlobalSettingsPatch', () => {
     expect(apply({ removeBlockedIps: ['198.51.100.7'] })).toEqual({ blockedIps: [], blockedCountries: ['RU'], rateLimit: null });
     expect(apply({ addBlockedCountries: ['cn'] })?.blockedCountries).toEqual(['CN', 'RU']);
     expect(apply({ removeBlockedCountries: ['RU'] })?.blockedCountries).toEqual([]);
+    expect(apply({ removeBlockedCountries: ['ru'] })?.blockedCountries).toEqual([]);
   });
 
   it('ändert beim Zugriffsschutz nur das Feld, das dasteht', () => {

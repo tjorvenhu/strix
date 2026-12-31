@@ -108,8 +108,9 @@ export function SkeletonTable({ columns = 5, rows = 8, search = false }: { colum
 
 /** Kennzahlen (`.kpi`). `live`: mit der Verlaufslinie darunter, wie `LiveTraffic`. */
 export function SkeletonKpis({ count = 4, live = false }: { count?: number; live?: boolean }) {
+  const six = live || count === 6;
   const grid = (
-    <div className={live ? 'live-kpi-grid' : `kpi-grid sys-block${count === 8 ? ' strix-kpis-8' : ''}`} aria-busy="true">
+    <div className={six ? 'kpi-six-grid' : 'kpi-grid sys-block'} aria-busy="true">
       {times(count, (index) => (
         <div key={index} className={`kpi skeleton-kpi${live ? ' is-live' : ''}`}>
           <Skeleton width={wide(index)} height={11} />
@@ -118,8 +119,9 @@ export function SkeletonKpis({ count = 4, live = false }: { count?: number; live
       ))}
     </div>
   );
-  // Das Raster der Live-Werte richtet sich nach der Breite von `.live-kpis`.
-  return live ? <div className="live-kpis">{grid}</div> : grid;
+  // Sechs Kacheln richten sich nach der Breite ihrer Hülle.
+  if (live) return <div className="live-kpis">{grid}</div>;
+  return six ? <div className="kpis-six sys-block">{grid}</div> : grid;
 }
 
 const BARS = [38, 52, 44, 63, 58, 74, 66, 82, 71, 90, 78, 60, 68, 49, 57, 40];

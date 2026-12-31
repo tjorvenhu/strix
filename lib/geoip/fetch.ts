@@ -40,6 +40,7 @@ import { logAudit, systemActor } from '../audit';
 import { msgid } from '../i18n/translate';
 import { GeoTableError } from './format';
 import { importGeoipFile } from './import';
+import { kindsStatus } from './network-kinds-store';
 import {
   geoipDownloadUrl,
   GEOIP_MAX_UPLOAD_BYTES,
@@ -90,6 +91,8 @@ export interface GeoipRefreshResult {
 export interface GeoipOverview extends GeoipStatus, GeoipRefreshRecord {
   /** Die Tabelle der Netzbetreiber, `null` ohne eine. Sie kommt mit demselben Abruf. */
   operators: { version: string; count: number } | null;
+  /** Die Listen für Tor, VPN und Rechenzentren, jeden Tag geholt. */
+  kinds: Awaited<ReturnType<typeof kindsStatus>>;
   sourceUrl: string;
   sourceName: string;
   staleAfterDays: number;
@@ -419,7 +422,12 @@ export async function setGeoipAutoRefresh(enabled: boolean): Promise<void> {
 /** Der Zustand für Einstellungsseite und Hinweis: Tabelle, Schalter, letzter
  *  Versuch. Vom letzten Versuch gilt der jüngere aus Prozess und Datenbank. */
 export async function geoipOverview(): Promise<GeoipOverview> {
-  const [status, stored, operators] = await Promise.all([geoipStatus(), readGeoipRefresh(), operatorsStatus()]);
+  const [status, stored, operators, kinds] = await Promise.all([
+    geoipStatus(),
+    readGeoipRefresh(),
+    operatorsStatus(),
+    kindsStatus(),
+  ]);
   const state = memory();
   const fromMemory =
     state.lastAttemptAt !== null &&
@@ -428,6 +436,7 @@ export async function geoipOverview(): Promise<GeoipOverview> {
   return {
     ...status,
     operators,
+    kinds,
     autoRefresh: stored.autoRefresh,
     lastAttemptAt: fromMemory ? state.lastAttemptAt : stored.lastAttemptAt,
     lastAttemptError: fromMemory ? state.lastAttemptError : stored.lastAttemptError,

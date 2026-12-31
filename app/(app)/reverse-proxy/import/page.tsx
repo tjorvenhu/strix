@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useRef, useState, useCallback } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import ErrorNote from '@/components/ErrorNote';
 import Link from 'next/link';
 import PageHeading from '@/components/PageHeading';
@@ -11,7 +11,6 @@ import { useApp } from '@/components/AppShell';
 import { useToast } from '@/components/Toast';
 import { errorText } from '@/components/errorText';
 import { useConfirm } from '@/components/ConfirmDialog';
-import { usePolling } from '@/components/usePolling';
 import Select from '@/components/Select';
 import { nextSelection } from '@/components/reverse-proxy/importSelection';
 import { InfoHint } from '@/ui/primitives/InfoHint';
@@ -29,8 +28,7 @@ import {
   type ImportPreview,
   type ImportState,
 } from '@/lib/haproxy/import';
-import type { RunStatus } from '@/lib/types';
-import { startRun } from '@/components/runs/runs';
+import { startRun, subscribeRunFinished } from '@/components/runs/runs';
 import { msgid } from '@/lib/i18n';
 import { useT } from '@/lib/i18n/react';
 
@@ -73,13 +71,6 @@ const STATE_CLASS: Record<ImportState, string> = {
  *  mit keiner vorhandenen zusammenfallen. */
 const NEW_SCOPE = '+neu';
 
-/** So viele Abfragen des Laufs dürfen in Folge scheitern, bevor die Seite ihn aufgibt. */
-const MAX_UNREAD_POLLS = 5;
-
-interface RunView {
-  status: RunStatus;
-}
-
 export default function ReverseProxyImportPage() {
   const { apiFetch } = useApp();
   const { notify } = useToast();
@@ -105,7 +96,6 @@ export default function ReverseProxyImportPage() {
 
   const [starting, setStarting] = useState(false);
   const [runId, setRunId] = useState<string | null>(null);
-  const [run, setRun] = useState<RunView | null>(null);
   /** Die Vorschau, aus der der letzte Lauf gestartet wurde. Nach ihm ist sie
    *  überholt: was angelegt wurde, wäre jetzt ein Konflikt. */
   const [importedFrom, setImportedFrom] = useState<ImportPreview | null>(null);
@@ -178,7 +168,7 @@ export default function ReverseProxyImportPage() {
     preview.entries.some(
       (e) => e.domains.length > 0 && (preview.exposure === 'internal' || e.domains.some((d) => d.startsWith('*.')))
     );
-  const running = runId !== null && (run === null || run.status === 'running');
+  const running = runId !== null;
 
   function toggle(key: string, on: boolean) {
     setSelected((current) => {
@@ -189,33 +179,21 @@ export default function ReverseProxyImportPage() {
     });
   }
 
-  /** Abfragen in Folge ohne Antwort. Nach `MAX_UNREAD_POLLS` gibt die Seite den
-   *  Lauf auf, sonst bliebe das ganze Formular gesperrt, weil eine Antwort ausbleibt. */
-  const unreadPolls = useRef(0);
-
-  const pollRun = useCallback(async () => {
-    if (!runId) return;
-    const data = await apiFetch(`/api/haproxy/runs/${runId}`)
-      .then((r) => r.json())
-      .catch(() => null);
-    if (!data?.success) {
-      unreadPolls.current += 1;
-      if (unreadPolls.current < MAX_UNREAD_POLLS) return;
-      unreadPolls.current = 0;
-      setRunId(null);
-      setRun(null);
-      notify({
-        variant: 'error',
-        title: t('Import'),
-        message: t('Der Stand des Vorgangs ließ sich nicht abfragen. Die Schritte stehen in den Logs.'),
-      });
-      return;
-    }
-    unreadPolls.current = 0;
-    setRun({ status: data.data.status });
-  }, [apiFetch, runId, notify, t]);
-
-  usePolling(() => (run?.status === 'running' || (runId && !run) ? pollRun() : undefined), 3000);
+  useEffect(
+    () =>
+      subscribeRunFinished((run, status) => {
+        if (run.id !== runId) return;
+        setRunId(null);
+        if (status === null) {
+          notify({
+            variant: 'error',
+            title: t('Import'),
+            message: t('Der Stand des Vorgangs ließ sich nicht abfragen. Die Schritte stehen in den Logs.'),
+          });
+        }
+      }),
+    [runId, notify, t]
+  );
 
   async function startImport() {
     if (!preview || chosen.length === 0 || scopeError) return;
@@ -269,8 +247,6 @@ export default function ReverseProxyImportPage() {
       });
       const data = await res.json();
       if (!res.ok || !data.success) throw new Error(data.error || t('Der Import ließ sich nicht starten.'));
-      setRun(null);
-      unreadPolls.current = 0;
       setRunId(data.data.runId);
       setImportedFrom(preview);
       startRun({ kind: 'haproxy', id: data.data.runId as string, label: t('Import') });

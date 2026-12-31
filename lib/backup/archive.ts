@@ -79,12 +79,19 @@ export function normalizeEntryName(raw: string): string {
 
 const LINE = /^([-dlhcbps])\S*\s+\S+\s+(\d+|\d+,\s*\d+)\s+(\d{4}-\d{2}-\d{2})\s+(\d{2}:\d{2}(?::\d{2})?)\s(.*)$/;
 
-/** Die Ausgabe von `LC_ALL=C tar -tzv`. Zeilen in anderer Form werden übergangen. */
+/**
+ * Die Ausgabe von `LC_ALL=C tar -tzv --numeric-owner`. Eine Zeile in anderer Form
+ * bleibt als `other` stehen, und `checkEntries` lehnt sie ab: übergangen fehlte
+ * genau der Eintrag in der Prüfung, der nicht aussieht wie die übrigen.
+ */
 export function parseListing(output: string): ArchiveEntry[] {
   const entries: ArchiveEntry[] = [];
   for (const line of output.split('\n')) {
     const match = LINE.exec(line.replace(/\r$/, ''));
-    if (!match) continue;
+    if (!match) {
+      if (line.trim() !== '') entries.push({ path: '', raw: line, type: 'other', sizeBytes: 0, mtime: '', linkTarget: null });
+      continue;
+    }
     const [, kind, size, date, time, rest] = match;
     let raw = rest;
     let linkTarget: string | null = null;
@@ -248,7 +255,7 @@ export async function inspectArchive(
   options: { name: string; currentVersion: string | null; envKey: string | null }
 ): Promise<ArchiveCheck> {
   // `-f` steht in `tarArgs` vor dem Pfad, alle Schalter davor.
-  const listing = await run(withEnv({ LC_ALL: 'C' }, tarArgs(file, '-tzv', '-f')));
+  const listing = await run(withEnv({ LC_ALL: 'C' }, tarArgs(file, '--numeric-owner', '-tzv', '-f')));
   if (listing.code !== 0) {
     throw new ArchiveError(
       msg('Das Archiv lässt sich nicht vollständig lesen. Es ist beschädigt, unvollständig oder kein .tar.gz-Archiv.'),

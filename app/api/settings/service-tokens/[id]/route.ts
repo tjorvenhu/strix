@@ -1,5 +1,5 @@
 import { requireSession, requireCsrf } from '@/lib/session';
-import { getDocument, updateDocument } from '@/lib/db';
+import { findDocument, updateDocument } from '@/lib/db';
 import { COLLECTIONS } from '@/lib/types';
 import { logAudit, getClientIP } from '@/lib/audit';
 import { ok, handleError, jsonBody, ApiError } from '@/lib/api';
@@ -26,7 +26,8 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
     await assertDataWritable('tokens');
     const { id } = await params;
 
-    const token = await getDocument<ServiceToken>(COLLECTIONS.SERVICE_TOKENS, id);
+    const token = await findDocument<ServiceToken>(COLLECTIONS.SERVICE_TOKENS, id);
+    if (!token) throw new ApiError(msg('Diesen API-Key gibt es nicht.'), 404);
     if (token.revokedAt) throw new ApiError(msg('Token ist bereits zurückgezogen.'));
 
     await updateDocument<ServiceToken>(COLLECTIONS.SERVICE_TOKENS, id, {
@@ -72,7 +73,8 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     await assertDataWritable('tokens');
     const { id } = await params;
 
-    const token = await getDocument<ServiceToken>(COLLECTIONS.SERVICE_TOKENS, id);
+    const token = await findDocument<ServiceToken>(COLLECTIONS.SERVICE_TOKENS, id);
+    if (!token) throw new ApiError(msg('Diesen API-Key gibt es nicht.'), 404);
     if (token.revokedAt) throw new ApiError(msg('Ein zurückgezogenes Token lässt sich nicht ändern.'));
 
     const body = await jsonBody<{ allowedIps?: string[]; access?: string }>(request);

@@ -31,6 +31,9 @@ const state = vi.hoisted(() => ({
   runs: [] as Record<string, unknown>[],
   audits: [] as { action: string; details: string }[],
   mails: [] as Record<string, unknown>[],
+  /** Wie oft gepackt wurde. */
+  packs: 0,
+  packing: null as Promise<unknown> | null,
   config: 'global\n',
   /** Der Datenteil dieses Knotens, wie `collectData` ihn liefert. */
   data: null as SyncData | null,
@@ -59,6 +62,9 @@ vi.mock('@/lib/sync/store', () => ({
       this.steps.push({ label, ok, ...(detail ? { detail } : {}) });
       Object.assign(state.runs.find((run) => run.$id === this.runId) ?? {}, { steps: JSON.stringify(this.steps) });
     }
+    section() {
+      return (label: string, ok: boolean, detail?: string) => this.add(label, ok, detail);
+    }
     get failed() {
       return this.steps.find((step) => !step.ok) ?? null;
     }
@@ -69,6 +75,12 @@ vi.mock('@/lib/sync/bundle', async (importActual) => {
   const actual = await importActual<typeof import('@/lib/sync/bundle')>();
   return {
     ...actual,
+    pack: (...args: Parameters<typeof actual.pack>) => {
+      state.packs += 1;
+      const packing = actual.pack(...args);
+      state.packing = packing;
+      return packing;
+    },
     // Der Stand dieses Knotens: eine `haproxy.cfg`, deren Inhalt der Test ändert.
     collect: (): Collected => {
       const content = Buffer.from(state.config);
@@ -109,8 +121,11 @@ const replica = {
   dataIntact: true as boolean | null,
   strixVersion: '0.6.1',
   apply: null as ApplyState | null,
-  /** Was er mit einem Paket tut. */
-  outcome: 'success' as 'success' | 'error',
+  /**
+   * Was er mit einem Paket tut. `restarted`: neu gestartet, bevor er fertig war.
+   * `applied-restarted`: übernommen und dann neu gestartet. `dead`: er antwortet nicht mehr.
+   */
+  outcome: 'success' as 'success' | 'error' | 'restarted' | 'applied-restarted' | 'dead',
   received: [] as { seq: number; fingerprint: string; config: string }[],
   statusCalls: 0,
 };
@@ -133,6 +148,8 @@ function report(): NodeReport {
 }
 
 async function fakeNode(url: string | URL | Request, init?: RequestInit): Promise<Response> {
+  // Ein zweiter Folgeknoten, der nie antwortet.
+  if (String(url).startsWith('http://10.0.0.3')) return new Promise((_, reject) => setTimeout(() => reject(new DOMException('zu spät', 'TimeoutError')), 20_000));
   if (!replica.reachable) throw Object.assign(new TypeError('fetch failed'), { cause: { code: 'ECONNREFUSED' } });
   expect(String(url)).toBe(`${PEER_URL}/api/sync/node`);
   const header = parseHeader(new Headers(init?.headers).get(SYNC_HEADER));
@@ -157,7 +174,7 @@ async function fakeNode(url: string | URL | Request, init?: RequestInit): Promis
       fingerprint: unpacked.meta.fingerprint,
       config: unpacked.contents.get('haproxy:haproxy.cfg')!.toString(),
     });
-    const ok = replica.outcome === 'success';
+    const ok = replica.outcome === 'success' || replica.outcome === 'applied-restarted';
     replica.apply = {
       seq: unpacked.meta.seq,
       state: ok ? 'success' : 'error',
@@ -179,6 +196,9 @@ async function fakeNode(url: string | URL | Request, init?: RequestInit): Promis
       replica.intact = true;
       replica.dataIntact = true;
     }
+    // Was gerade läuft, steht dort nur im Speicher.
+    if (replica.outcome === 'restarted' || replica.outcome === 'applied-restarted') replica.apply = null;
+    if (replica.outcome === 'dead') replica.reachable = false;
     answer = { ok: true, accepted: true, seq: unpacked.meta.seq };
   }
   return new Response(new Uint8Array(sealResponse(replica.key, header.nonce, Buffer.from(JSON.stringify(answer)))), { status: 200 });
@@ -192,13 +212,19 @@ function stepsOf(run: Record<string, unknown>): { label: string; ok: boolean; de
   return JSON.parse(String(run.steps ?? '[]'));
 }
 
+/** Das Packen läuft neben dem Prozess und kennt die nachgestellte Uhr nicht: darauf wird wirklich gewartet. */
+async function tick(ms: number): Promise<void> {
+  await vi.advanceTimersByTimeAsync(ms);
+  await state.packing;
+}
+
 /** Die Runde mit ihren Wartezeiten zu Ende laufen lassen. */
 async function finish(work: Promise<unknown>): Promise<void> {
   let done = false;
   void work.finally(() => {
     done = true;
   });
-  for (let i = 0; i < 200 && (!done || syncRunning()); i++) await vi.advanceTimersByTimeAsync(500);
+  for (let i = 0; i < 2000 && (!done || syncRunning()); i++) await tick(500);
   await work;
 }
 
@@ -210,10 +236,13 @@ beforeEach(() => {
   state.runs = [];
   state.audits = [];
   state.mails = [];
+  state.packs = 0;
   state.config = 'global\n';
   state.data = sampleSyncData();
   // Wann zuletzt nachgezogen wurde, merkt sich `send.ts` über die Tests hinweg.
-  (globalThis as unknown as { __strixSyncSend?: { repaired: Map<string, number> } }).__strixSyncSend?.repaired.clear();
+  const memory = (globalThis as unknown as { __strixSyncSend?: { repaired: Map<string, number>; refused: Map<string, unknown> } }).__strixSyncSend;
+  memory?.repaired.clear();
+  memory?.refused.clear();
   Object.assign(replica, {
     reachable: true,
     key: KEY,
@@ -261,6 +290,20 @@ describe('nach einer Änderung und bei der regelmäßigen Prüfung', () => {
     expect(state.runs).toHaveLength(1);
     expect(state.audits).toHaveLength(1);
     expect(peer().inSync).toBe(true);
+    // Zum Vergleichen reichen die Fingerabdrücke.
+    expect(state.packs).toBe(1);
+  });
+
+  it('bedient die übrigen, während einer hängt, und schreibt beide in einen Lauf', async () => {
+    state.peers.unshift({ $id: 'p0', name: 'proxy03', url: 'http://10.0.0.3:7080', key: KEY, lastError: null, inSync: null, reachable: null, lastSyncAt: null, warnings: [] });
+    const round = checkPeers('schedule');
+    for (let i = 0; i < 20; i++) await tick(250);
+    expect(replica.received).toHaveLength(1);
+    expect(state.peers[1]).toMatchObject({ name: 'proxy02', inSync: true });
+    await finish(round);
+    expect(state.peers[0]).toMatchObject({ name: 'proxy03', reachable: false });
+    expect(state.runs).toHaveLength(1);
+    expect(state.runs[0]).toMatchObject({ status: 'error', peers: 'proxy03, proxy02' });
   });
 
   it('überträgt erneut, sobald sich hier etwas geändert hat', async () => {
@@ -391,6 +434,72 @@ describe('wenn es scheitert', () => {
     ]);
     expect(state.audits.map((entry) => entry.action)).toEqual(['sync_failed']);
     expect(state.mails).toHaveLength(1);
+  });
+
+  it('einen abgelehnten Stand bekommt er erst nach einer Stunde wieder, einen anderen sofort', async () => {
+    replica.outcome = 'error';
+    await finish(checkPeers('change'));
+    const reason = peer().lastError;
+    for (let i = 0; i < 5; i++) {
+      vi.setSystemTime(Date.now() + 5 * 60_000);
+      await finish(checkPeers('schedule'));
+    }
+    // Sonst tauschte er alle fünf Minuten seine Dateien und wieder zurück.
+    expect(replica.received).toHaveLength(1);
+    expect(state.runs).toHaveLength(1);
+    expect(state.audits).toHaveLength(1);
+    expect(peer()).toMatchObject({ reachable: true, inSync: false, lastError: reason });
+
+    state.config = 'global\n    maxconn 4000\n';
+    await finish(checkPeers('change'));
+    expect(replica.received).toHaveLength(2);
+
+    vi.setSystemTime(Date.now() + 61 * 60_000);
+    await finish(checkPeers('schedule'));
+    expect(replica.received).toHaveLength(3);
+
+    // Mit einer anderen Fassung dort lohnt ein neuer Versuch, und der Knopf wartet nie.
+    replica.strixVersion = '0.6.2';
+    await finish(checkPeers('schedule'));
+    expect(replica.received).toHaveLength(4);
+    await startManualSync({ userId: 'u1', userEmail: 'admin@example.org' });
+    await finish(Promise.resolve());
+    expect(replica.received).toHaveLength(5);
+
+    replica.outcome = 'success';
+    state.config = 'global\n';
+    await finish(checkPeers('change'));
+    expect(peer()).toMatchObject({ inSync: true, lastError: null });
+  });
+
+  it('startet er während des Anwendens neu, wartet niemand auf ein Ergebnis, das nie kommt', async () => {
+    replica.outcome = 'restarted';
+    const before = Date.now();
+    await finish(checkPeers('change'));
+    expect(Date.now() - before).toBeLessThan(10_000);
+    expect(syncRunning()).toBe(false);
+    expect(peer()).toMatchObject({ reachable: true, inSync: false, lastError: 'proxy02 wurde neu gestartet, während er den Stand anwendete.' });
+
+    replica.outcome = 'success';
+    await finish(checkPeers('schedule'));
+    expect(peer()).toMatchObject({ inSync: true, lastError: null });
+  });
+
+  it('war er vor dem Neustart fertig, gilt der Stand als übernommen', async () => {
+    replica.outcome = 'applied-restarted';
+    await finish(checkPeers('change'));
+    expect(peer()).toMatchObject({ inSync: true, lastError: null });
+    expect(state.runs[0]).toMatchObject({ status: 'success' });
+  });
+
+  it('verstummt er nach dem Übertragen, gibt der Hauptknoten nach zwei Minuten auf', async () => {
+    replica.outcome = 'dead';
+    const before = Date.now();
+    await finish(checkPeers('change'));
+    expect(syncRunning()).toBe(false);
+    expect(Date.now() - before).toBeLessThan(3 * 60_000);
+    expect(peer()).toMatchObject({ reachable: false, inSync: null });
+    expect(peer().lastError).toContain('antwortet nicht mehr, seit er das Paket angenommen hat');
   });
 
   it('verschiedene Fassungen sind ein Hinweis, kein Hindernis', async () => {

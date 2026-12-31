@@ -1,27 +1,23 @@
 /**
- * Was die Reverse-Proxy-API kann, als Funktionen: der eine Weg, den die Routen
- * unter `/api/internal/haproxy/**` und der MCP-Server (`lib/mcp/`) gehen.
+ * Was sich am Reverse-Proxy tun lässt, als Funktionen: der eine Weg, den die
+ * Oberfläche (`/api/haproxy/**`), die interne API (`/api/internal/haproxy/**`)
+ * und der MCP-Server (`lib/mcp/`) gehen.
  *
- * ── Warum hier und nicht in den Routen ──
- *
- * Bis zum MCP-Server stand die Logik in den Routendateien. Ein zweiter
- * Aufrufer hätte sie kopieren müssen, und die Kopie wäre die Stelle gewesen,
- * an der eine Schutzregel fehlt (Ziel der Oberfläche, Vorabprüfung, Abgleich
- * der DNS-Domains), die man an der Route später ergänzt. Jetzt prüft eine
- * Route das Token, liest Rumpf und Adresse und ruft hier eine Funktion; das
- * MCP-Werkzeug tut dasselbe mit seinen Argumenten.
+ * Hier und nicht in den Routen: eine Kopie je Aufrufer wäre die Stelle, an der
+ * eine Schutzregel fehlt (Ziel der Oberfläche, Schalter für Experimentelles),
+ * die man an einer der Routen später ergänzt. Eine Route prüft Sitzung oder
+ * Token, liest Rumpf und Adresse und ruft hier eine Funktion.
  *
  * ── Was die Aufrufer mitgeben ──
  *
  *   - `actor`: wer schreibt. Gebaut wird er beim Aufrufer mit
- *     `haproxyActor(serviceActor(service), request)`, damit in jeder Datei, die
- *     schreibt, sichtbar steht, dass der Name des Tokens in Lauf und Audit geht.
+ *     `haproxyActor(serviceActor(service), request)` oder aus der Sitzung, damit in
+ *     jeder Datei, die schreibt, sichtbar steht, wer in Lauf und Audit genannt wird.
  *   - `t`: die Sprache der Texte, die als Text in einer Antwort stehen
  *     (`unreachable`, `reason`, `error` eines Laufs). Die Route nimmt die der
  *     Anfrage (`getT()`), der MCP-Server seine eigene (`lib/mcp/locale.ts`).
  *
- * Geworfen wird `ApiError` mit dem Status, den die Route schon immer hatte.
- * `handleError` macht daraus die Antwort, der MCP-Server ein Werkzeug-Ergebnis
+ * Geworfen wird `ApiError`. `handleError` macht daraus die Antwort, der MCP-Server ein Werkzeug-Ergebnis
  * mit `isError`.
  */
 
@@ -45,6 +41,7 @@ import {
   readGlobalSettings,
   serviceNotEditable,
   streamNotEditable,
+  type ProxyProbe,
 } from './provision';
 import { mergeServicePatch, mergeStreamPatch } from './patch';
 import { parseSteps, startHaproxyRun, stepsAsLog, type HaproxyActor } from './runner';
@@ -67,9 +64,9 @@ import { readServiceRequest } from './password-lock';
 import { findUserByEmail } from '../auth/users';
 import { readStreamInput, validateNewStream, validateStreamInput, type CreateStreamInput, type HaproxyStream } from './streams';
 import { surfaceTarget } from './protected';
-import { certCovers } from './certs';
+import { certificateUsers } from './certs';
+import { localServer } from '../helpers';
 import {
-  proxyServers,
   proxyView,
   readDnsOrders,
   resolveProxy,
@@ -85,7 +82,7 @@ import {
 /** Übersetzen in der Sprache des Aufrufers. */
 export type Translate = (text: Translatable, params?: Params) => string;
 
-export interface Unreachable {
+interface Unreachable {
   serverId: string;
   serverName: string;
   error: string;
@@ -101,17 +98,23 @@ async function asConflict<T>(work: () => Promise<T>): Promise<T> {
   }
 }
 
-/** Die Maschinen eines Lesezugriffs: eine genannte geht durch `resolveProxy`,
- *  damit eine unbekannte ID ein 404 ist und keine leere Liste. */
-async function readServers(serverId: string | null | undefined): Promise<Server[]> {
-  return serverId ? [await resolveProxy(serverId)] : proxyServers();
+/** Die Runde an HAProxy, oder der Grund, warum es keine gab: beim Auflisten eine Auskunft und kein Fehler. */
+async function probeOrReason(server: Server, t: Translate): Promise<ProxyProbe | string> {
+  try {
+    const probe = await probeProxy(server);
+    return probe.configReadable ? probe : t('Die HAProxy-Konfiguration ist nicht lesbar.');
+  } catch (err) {
+    return err instanceof Error ? err.message : t('HAProxy ist nicht erreichbar.');
+  }
 }
+
+const unreachable = (server: Server, error: string): Unreachable => ({ serverId: server.$id, serverName: server.name, error });
 
 /* ── Proxy und Gruppen ── */
 
 export async function listProxies(t: Translate): Promise<ProxyView[]> {
-  const rows = await Promise.all((await proxyServers()).map(proxyView));
-  return rows.map((row) => ({ ...row, error: row.error === null ? null : t(row.error) }));
+  const row = await proxyView(localServer());
+  return [{ ...row, error: row.error === null ? null : t(row.error) }];
 }
 
 export async function listScopes(t: Translate) {
@@ -147,23 +150,14 @@ export async function changeScope(
     throw new ApiError(msg('Es wurde keine Gruppe angegeben.'));
   }
 
-  const servers = await proxyServers();
+  const server = localServer();
   const protection = { publicUrl: (await getSettings()).publicUrl };
+  await asConflict(() =>
+    action === 'scope-add' ? precheckScope(server, name, 'add') : precheckScope(server, name, 'remove', protection)
+  );
 
-  for (const server of servers) {
-    await asConflict(() =>
-      action === 'scope-add'
-        ? precheckScope(server, name, 'add')
-        : precheckScope(server, name, 'remove', protection)
-    );
-  }
-
-  const runs = [];
-  for (const server of servers) {
-    const started = await startHaproxyRun({ server, action, serviceId: name, protection, actor });
-    runs.push({ runId: started.$id, serverId: server.$id, serverName: server.name });
-  }
-  return { name, runs };
+  const started = await startHaproxyRun({ server, action, serviceId: name, protection, actor });
+  return { name, runs: [{ runId: started.$id, serverId: server.$id, serverName: server.name }] };
 }
 
 /* ── Ziele (Dienste) ── */
@@ -180,49 +174,23 @@ export async function listServices(
   filter: { serverId?: string | null; scope?: string | null; domain?: string | null },
   t: Translate
 ): Promise<ServiceList> {
-  const servers = await readServers(filter.serverId);
+  const server = await resolveProxy(filter.serverId);
   const domain = filter.domain?.trim().toLowerCase() || null;
   const scope = filter.scope?.trim().toUpperCase() || null;
 
-  const response: ServiceList = { services: [], unreachable: [] };
   // Für `surface` am Eintrag: über welches Ziel die Adresse von Strix läuft.
   const protection = { publicUrl: (await getSettings()).publicUrl };
+  const probe = await probeOrReason(server, t);
+  if (typeof probe === 'string') return { services: [], unreachable: [unreachable(server, probe)] };
 
-  await Promise.all(
-    servers.map(async (server) => {
-      try {
-        const probe = await probeProxy(server);
-        if (!probe.configReadable) {
-          response.unreachable.push({
-            serverId: server.$id,
-            serverName: server.name,
-            error: t('Die HAProxy-Konfiguration ist nicht lesbar.'),
-          });
-          return;
-        }
-        response.services.push(...servicesOf(server, probe, protection));
-      } catch (err) {
-        response.unreachable.push({
-          serverId: server.$id,
-          serverName: server.name,
-          error: err instanceof Error ? err.message : t('HAProxy ist nicht erreichbar.'),
-        });
-      }
-    })
-  );
-
-  response.services = response.services.filter((service) => {
+  const services = servicesOf(server, probe, protection).filter((service) => {
     if (scope && (service.scope ?? '').toUpperCase() !== scope) return false;
     // Exakter Vergleich und keine Teilzeichenkette: `kunde.example` bedient nicht
     // `fremdekunde.example`, obwohl der Name darin vorkommt.
     if (domain && !service.domains.some((d) => d.toLowerCase() === domain)) return false;
     return true;
   });
-
-  response.services.sort(
-    (a, b) => a.serverName.localeCompare(b.serverName, 'de') || a.id.localeCompare(b.id, 'de')
-  );
-  return response;
+  return { services: services.sort((a, b) => a.id.localeCompare(b.id, 'de')), unreachable: [] };
 }
 
 async function readableProbeOf(server: Server) {
@@ -317,19 +285,37 @@ export async function createServiceRun(
 const LOCK_WITHOUT_DOMAINS = () =>
   new ApiError(msg('Nennen Sie in lockedDomains, welche Domains gesperrt werden. Bisher ist dieses Ziel offen.'));
 
+/** Der Aufruf kommt aus einem Formular der Oberfläche. */
+export interface FromForm {
+  /** Von wo der Mensch davor zugreift: er soll sich nicht selbst aussperren (`refuseSurfaceLockout`). */
+  clientIp: string | null;
+}
+
 /**
  * Ein Ziel ändern. Der Rumpf ist ein Teil-Patch: was darin fehlt, bleibt
  * (`patch.ts`). Ausgerechnet wird er zweimal, hier für die Antwort und im Lauf
  * unter dem Lock: dazwischen kann sich das Ziel geändert haben.
+ *
+ * Ein Formular (`form`) zeigt alles und schickt den ganzen Eintrag. Dort heißt
+ * ein fehlendes Feld, dass es leer ist.
  */
 export async function updateServiceRun(
   id: string,
   body: Record<string, unknown>,
-  actor: HaproxyActor
+  actor: HaproxyActor,
+  form?: FromForm
 ): Promise<ServiceRunStarted> {
   const server = await resolveProxy(body.serverId);
 
   const patch = await withUserIds(body);
+  const whole = (): CreateServiceInput => {
+    const sent = readServiceRequest(patch);
+    // Ohne `id` behält der Eintrag seine: aus der Domain ergibt sie sich nur beim Anlegen.
+    const next = sent.id === '' ? { ...sent, id } : sent;
+    const invalid = validateCreateInput(next);
+    if (invalid) throw new ApiError(invalid);
+    return next;
+  };
   const resolve = (current: HaproxyService): CreateServiceInput => {
     const merged = mergeServicePatch(current, patch);
     const locks = merged.lockPassword || [merged.allowedIps, merged.lockUsers, merged.openPaths, merged.bypassIps, merged.deniedPaths].some((list) => Array.isArray(list) && list.length > 0);
@@ -339,18 +325,21 @@ export async function updateServiceRun(
     if (invalid) throw new ApiError(invalid);
     return next;
   };
-  const known = (await readableProbeOf(server)).services.find((service) => service.id === id);
-  if (!known) {
-    throw new ApiError(msg('Auf "{server}" gibt es kein Ziel mit der ID "{id}".', { server: server.name, id }), 404);
-  }
-  if (!known.editable) throw new ApiError(serviceNotEditable(id, known.extras), 409);
-  const input = resolve(known);
+  const patched = async (): Promise<CreateServiceInput> => {
+    const known = (await readableProbeOf(server)).services.find((service) => service.id === id);
+    if (!known) {
+      throw new ApiError(msg('Auf "{server}" gibt es kein Ziel mit der ID "{id}".', { server: server.name, id }), 404);
+    }
+    if (!known.editable) throw new ApiError(serviceNotEditable(id, known.extras), 409);
+    return resolve(known);
+  };
+  const input = form ? whole() : await patched();
 
   const dnsHook = String(body.dnsHook ?? '').trim() || null;
   const settings = await getSettings();
   const challenge = challengeFor(settings, dnsHook);
   // Das Ziel, über das die Oberfläche läuft, behält deren Domain (`protected.ts`).
-  const protection = { publicUrl: settings.publicUrl };
+  const protection = { publicUrl: settings.publicUrl, ...(form ? { clientIp: form.clientIp } : {}) };
 
   await asConflict(() => precheckUpdate(server, id, input, challenge, protection));
 
@@ -359,7 +348,7 @@ export async function updateServiceRun(
     action: 'update',
     serviceId: id,
     input,
-    resolve,
+    ...(form ? {} : { resolve }),
     challenge,
     protection,
     dns: {
@@ -414,40 +403,13 @@ export async function listStreams(
   filter: { serverId?: string | null; scope?: string | null },
   t: Translate
 ): Promise<StreamList> {
-  const servers = await readServers(filter.serverId);
+  const server = await resolveProxy(filter.serverId);
   const scope = filter.scope?.trim().toUpperCase() || null;
-  const response: StreamList = { streams: [], unreachable: [] };
+  const probe = await probeOrReason(server, t);
+  if (typeof probe === 'string') return { streams: [], unreachable: [unreachable(server, probe)] };
 
-  await Promise.all(
-    servers.map(async (server) => {
-      try {
-        const probe = await probeProxy(server);
-        if (!probe.configReadable) {
-          response.unreachable.push({
-            serverId: server.$id,
-            serverName: server.name,
-            error: t('Die HAProxy-Konfiguration ist nicht lesbar.'),
-          });
-          return;
-        }
-        response.streams.push(...streamsOf(server, probe));
-      } catch (err) {
-        response.unreachable.push({
-          serverId: server.$id,
-          serverName: server.name,
-          error: err instanceof Error ? err.message : t('HAProxy ist nicht erreichbar.'),
-        });
-      }
-    })
-  );
-
-  if (scope) {
-    response.streams = response.streams.filter((s) => (s.scope ?? '').toUpperCase() === scope);
-  }
-  response.streams.sort(
-    (a, b) => a.serverName.localeCompare(b.serverName, 'de') || a.id.localeCompare(b.id, 'de')
-  );
-  return response;
+  const streams = streamsOf(server, probe).filter((stream) => !scope || (stream.scope ?? '').toUpperCase() === scope);
+  return { streams: streams.sort((a, b) => a.id.localeCompare(b.id, 'de')), unreachable: [] };
 }
 
 /**
@@ -520,13 +482,23 @@ export async function createStreamRun(
   return { runId: run.$id, serverId: server.$id, streamId: input.id };
 }
 
-/** Ein Teil-Patch wie bei den Zielen. */
+/** Ein Teil-Patch wie bei den Zielen, aus einem Formular (`form`) der ganze Eintrag. */
 export async function updateStreamRun(
   id: string,
   body: Record<string, unknown>,
-  actor: HaproxyActor
+  actor: HaproxyActor,
+  form = false
 ): Promise<StreamRunStarted> {
   const server = await resolveProxy(body.serverId);
+
+  const whole = (): CreateStreamInput => {
+    const sent = readStreamInput(body);
+    // Auch wenn der Port sich ändert: abgeleitet wird die Kennung nur beim Anlegen.
+    const next = sent.id === '' ? { ...sent, id } : sent;
+    const invalid = validateStreamInput(next);
+    if (invalid) throw new ApiError(invalid);
+    return next;
+  };
 
   const resolve = (current: HaproxyStream): CreateStreamInput => {
     const next = readStreamInput(mergeStreamPatch(current, body));
@@ -534,15 +506,18 @@ export async function updateStreamRun(
     if (invalid) throw new ApiError(invalid);
     return next;
   };
-  const known = (await readableProbeOf(server)).streams.find((stream) => stream.id === id);
-  if (!known) {
-    throw new ApiError(
-      msg('Auf "{server}" gibt es keine TCP-Weiterleitung mit der Kennung "{id}".', { server: server.name, id }),
-      404
-    );
-  }
-  if (!known.editable) throw new ApiError(streamNotEditable(known), 409);
-  const input = resolve(known);
+  const patched = async (): Promise<CreateStreamInput> => {
+    const known = (await readableProbeOf(server)).streams.find((stream) => stream.id === id);
+    if (!known) {
+      throw new ApiError(
+        msg('Auf "{server}" gibt es keine TCP-Weiterleitung mit der Kennung "{id}".', { server: server.name, id }),
+        404
+      );
+    }
+    if (!known.editable) throw new ApiError(streamNotEditable(known), 409);
+    return resolve(known);
+  };
+  const input = form ? whole() : await patched();
 
   const protection = { publicUrl: (await getSettings()).publicUrl };
   await asConflict(() => precheckStreamUpdate(server, id, input, protection));
@@ -552,7 +527,7 @@ export async function updateStreamRun(
     action: 'stream-update',
     serviceId: id,
     streamInput: input,
-    resolveStream: resolve,
+    ...(form ? {} : { resolveStream: resolve }),
     actor,
   });
   return { runId: run.$id, serverId: server.$id, streamId: input.id };
@@ -581,8 +556,8 @@ export async function deleteStreamRun(
 
 export const RUN_STATUSES: RunStatus[] = ['running', 'success', 'warning', 'error', 'cancelled'];
 
-/** Dieselbe Allow-Liste wie im Sitzungs-Weg. Was hier fehlt, wird still
- *  ignoriert und liefert ungefiltert alles. */
+/** Die Allow-Liste des `?action=`-Filters. Was hier fehlt, wird still ignoriert
+ *  und liefert ungefiltert alles: jede neue Art von Vorgang gehört hinein. */
 export const RUN_ACTIONS: HaproxyAction[] = [
   'create',
   'update',
@@ -751,7 +726,6 @@ export async function patchProxySettings(
   return {
     runId: run.$id,
     serverId: server.$id,
-
     protection: input.protection ?? settings.protection,
   };
 }
@@ -760,40 +734,35 @@ export async function patchProxySettings(
 
 /** Was Strix führt, samt der Dienste, die es benutzen. Nur lesend. */
 export async function listCertificates(serverId: string | null | undefined, t: Translate) {
-  const servers = await readServers(serverId);
-
-  return Promise.all(
-    servers.map(async (server) => {
-      const base = { serverId: server.$id, serverName: server.name };
-      try {
-        const probe = await probeProxy(server);
-        // Ohne den Zertifikatsordner gibt es keine Liste, und die leere hieße sonst „keine
-        // Zertifikate" statt „nicht gefragt".
-        const certificates = probe.acmeReady ? await readCertificates() : [];
-        return {
-          ...base,
-          acmeReady: probe.acmeReady,
-          dnsHooks: probe.dnsHooks,
-          certificates: certificates.map((cert) => ({
-            ...cert,
-            // Leer heißt: von Hand ausgestellt oder von einem gelöschten Dienst übrig.
-            usedBy: probe.services
-              .filter((service) =>
-                service.domains.some((domain) => cert.domains.some((p) => certCovers(p, domain)))
-              )
-              .map((service) => service.id),
-          })),
-          error: null,
-        };
-      } catch (err) {
-        return {
-          ...base,
-          acmeReady: false,
-          dnsHooks: [],
-          certificates: [],
-          error: err instanceof Error ? err.message : t('HAProxy ist nicht erreichbar.'),
-        };
-      }
-    })
-  );
+  const server = await resolveProxy(serverId);
+  const base = { serverId: server.$id, serverName: server.name };
+  try {
+    const probe = await probeProxy(server);
+    // Ohne den Zertifikatsordner gibt es keine Liste, und die leere hieße sonst „keine
+    // Zertifikate" statt „nicht gefragt".
+    const certificates = probe.acmeReady ? readCertificates() : [];
+    return [
+      {
+        ...base,
+        acmeReady: probe.acmeReady,
+        dnsHooks: probe.dnsHooks,
+        certificates: certificates.map((cert) => ({
+          ...cert,
+          // Leer heißt: von Hand ausgestellt oder von einem gelöschten Dienst übrig.
+          usedBy: certificateUsers(cert, probe.services).map((service) => service.id),
+        })),
+        error: null,
+      },
+    ];
+  } catch (err) {
+    return [
+      {
+        ...base,
+        acmeReady: false,
+        dnsHooks: [],
+        certificates: [],
+        error: err instanceof Error ? err.message : t('HAProxy ist nicht erreichbar.'),
+      },
+    ];
+  }
 }

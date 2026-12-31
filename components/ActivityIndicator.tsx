@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useApp } from '@/components/AppShell';
+import { useMountedLoad } from '@/components/useMountedLoad';
+import { usePolling } from '@/components/usePolling';
 import { useT } from '@/lib/i18n/react';
 import RunCard from '@/components/runs/RunCard';
 import RunOverlay from '@/components/runs/RunOverlay';
@@ -35,7 +37,7 @@ const MAX_CARDS = 3;
  * Fenster sind danach wieder da.
  */
 export default function ActivityIndicator() {
-  const { apiFetch } = useApp();
+  const { apiFetch, toLogin } = useApp();
   const { t } = useT();
   const [cards, setCards] = useState<RunRef[]>(() => {
     const reopen = peekReopenRun();
@@ -84,60 +86,53 @@ export default function ActivityIndicator() {
   }, []);
 
   const finished = useCallback(
-    (ref: RunRef, view: RunView) => {
-      if (ref.kind === 'update' && view.component === 'strix' && handedOver(view) && seenRunning.current.has(runKey(ref))) {
+    (ref: RunRef, view: RunView | null) => {
+      if (view && ref.kind === 'update' && view.component === 'strix' && handedOver(view) && seenRunning.current.has(runKey(ref))) {
         // Die Seite stammt noch aus dem alten Abbild.
         reload(ref);
         return;
       }
-      emitRunFinished(ref);
+      emitRunFinished(ref, view?.status ?? null);
     },
     [reload]
   );
 
-  useEffect(() => {
-    let cancelled = false;
-    const poll = async () => {
-      let res: Response;
-      let data: { success?: boolean; data?: { jobs: ActivityJob[] } } | null;
-      try {
-        res = await apiFetch('/api/activity', { cache: 'no-store' });
-        data = await res.json();
-      } catch {
-        // Keine Antwort, oder eine Fehlerseite von HAProxy statt JSON.
-        sawDown.current = true;
-        return;
-      }
-      if (cancelled) return;
-      if (res.status === 401) {
-        // Nach dem Zurückspielen sind alle Sitzungen weg: neu laden führt zur Anmeldung.
-        if (sawDown.current || replacing()) reload();
-        return;
-      }
-      if (!data?.success || !data.data) {
-        sawDown.current = true;
-        return;
-      }
-      if (sawDown.current && replacing()) {
-        reload();
-        return;
-      }
-      sawDown.current = false;
+  const poll = useCallback(async () => {
+    let res: Response;
+    let data: { success?: boolean; data?: { jobs: ActivityJob[] } } | null;
+    try {
+      res = await apiFetch('/api/activity', { cache: 'no-store' });
+      data = await res.json();
+    } catch {
+      // Keine Antwort, oder eine Fehlerseite von HAProxy statt JSON.
+      sawDown.current = true;
+      return;
+    }
+    if (res.status === 401) {
+      // Die Sitzung ist weg. Nach dem Zurückspielen soll der Lauf das Neuladen überstehen.
+      if (sawDown.current || replacing()) reload();
+      else toLogin();
+      return;
+    }
+    if (!data?.success || !data.data) {
+      sawDown.current = true;
+      return;
+    }
+    if (sawDown.current && replacing()) {
+      reload();
+      return;
+    }
+    sawDown.current = false;
 
-      jobsRef.current = data.data.jobs;
-      for (const job of data.data.jobs) {
-        seenRunning.current.add(runKey(job));
-        if (!gone.current.has(runKey(job))) add({ kind: job.kind, id: job.id });
-      }
-    };
-
-    void poll();
-    const interval = setInterval(() => void poll(), POLL_MS);
-    return () => {
-      cancelled = true;
-      clearInterval(interval);
-    };
-  }, [apiFetch, add, reload, replacing]);
+    jobsRef.current = data.data.jobs;
+    for (const job of data.data.jobs) {
+      seenRunning.current.add(runKey(job));
+      if (!gone.current.has(runKey(job))) add({ kind: job.kind, id: job.id });
+    }
+  }, [apiFetch, add, reload, replacing, toLogin]);
+  useMountedLoad(poll);
+  // Im verdeckten Tab ruht das. Einen Lauf, den diese Seite schon zeigt, verfolgt seine Karte weiter.
+  usePolling(poll, POLL_MS);
 
   const extra = cards.length - MAX_CARDS;
   return (

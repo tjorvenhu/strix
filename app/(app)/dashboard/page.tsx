@@ -8,10 +8,8 @@ import {
   AlertTriangle,
   ArrowRight,
   Cable,
-  CalendarClock,
   ChevronRight,
   Download,
-  Layers,
   LayoutDashboard,
   Loader2,
   Network,
@@ -354,7 +352,7 @@ function UpdateBadge({ state }: { state: UpdateState | undefined }) {
     );
   }
   return (
-    <span className="badge-status badge-neutral" data-tooltip={state.error ?? undefined} data-tooltip-pos="left">
+    <span className="badge-status badge-neutral" data-tooltip={state.error ? t(state.error) : undefined} data-tooltip-pos="left">
       <span className="dot" />
       {t('Unbekannt')}
     </span>
@@ -632,6 +630,7 @@ export default function DashboardPage() {
   // Das Ziel der Oberfläche zählt nicht mit, unter „Ziele“ steht es auch nicht.
   const own = (count: number | null, surface: number) => (count === null ? null : count - surface);
   const services = own(proxy.services, proxy.surface.services);
+  const groups = own(proxy.scopes, proxy.surface.scopes);
   const empty = services === 0 && proxy.streams === 0;
   const unhealthyCount = proxy.down === null || proxy.partial === null ? null : proxy.down + proxy.partial;
   // Kein Update gefunden, aber ein Bestandteil ist ungeprüft: das ist unbekannt, nicht 0.
@@ -734,60 +733,54 @@ export default function DashboardPage() {
           ),
           defense: empty ? null : <DefenseSection />,
           proxy: (
-            <div className="kpi-grid strix-kpis-8">
-              <Kpi
-                href="/reverse-proxy"
-                icon={<Network size={16} />}
-                label={t('Ziele')}
-                value={services}
-              />
-              <Kpi
-                href="/reverse-proxy"
-                icon={<Layers size={16} />}
-                label={t('Gruppen')}
-                value={own(proxy.scopes, proxy.surface.scopes)}
-              />
-              <Kpi
-                href="/reverse-proxy"
-                icon={<Cable size={16} />}
-                label={t('TCP-Weiterleitungen')}
-                value={proxy.streams}
-              />
-              <Kpi
-                href="/reverse-proxy"
-                icon={<Unplug size={16} />}
-                label={t('Ziel nicht erreichbar')}
-                value={unhealthyCount}
-                sub={proxy.checked ? t('von {count} geprüften', { count: formatNumber(locale, proxy.checked) }) : undefined}
-                tone={proxy.down ? 'danger' : proxy.partial ? 'warning' : proxy.checked ? 'ok' : undefined}
-              />
-              <Kpi
-                href="/reverse-proxy/zertifikate"
-                icon={<ShieldCheck size={16} />}
-                label={t('Zertifikate')}
-                value={certificates.total}
-              />
-              <Kpi
-                href="/reverse-proxy/zertifikate"
-                icon={<CalendarClock size={16} />}
-                label={t('Laufen in {days} Tagen ab', { days: certificates.warnDays })}
-                value={certificates.expiring}
-                tone={expired ? 'danger' : certificates.expiring ? 'warning' : undefined}
-              />
-              <Kpi
-                href="/reverse-proxy/logs"
-                icon={<AlertTriangle size={16} />}
-                label={t('Vorgänge fehlgeschlagen')}
-                value={runs.failed}
-                tone={runs.failed ? 'danger' : undefined}
-              />
-              <Kpi
-                href="/updates"
-                icon={<Download size={16} />}
-                label={t('Updates verfügbar')}
-                value={pendingUpdates}
-                tone={pendingUpdates ? 'warning' : undefined}
-              />
+            <div className="kpis-six">
+              <div className="kpi-six-grid">
+                <Kpi
+                  href="/reverse-proxy"
+                  icon={<Network size={16} />}
+                  label={t('Ziele')}
+                  value={services}
+                  sub={groups === null ? undefined : plural(groups, { one: 'in {count} Gruppe', other: 'in {count} Gruppen' })}
+                />
+                <Kpi href="/reverse-proxy" icon={<Cable size={16} />} label={t('TCP-Weiterleitungen')} value={proxy.streams} />
+                <Kpi
+                  href={unhealthyCount ? '/reverse-proxy?zustand=gestoert' : '/reverse-proxy'}
+                  icon={<Unplug size={16} />}
+                  label={t('Ziel nicht erreichbar')}
+                  value={unhealthyCount}
+                  sub={proxy.checked ? t('von {count} geprüften', { count: formatNumber(locale, proxy.checked) }) : undefined}
+                  tone={proxy.down ? 'danger' : proxy.partial ? 'warning' : proxy.checked ? 'ok' : undefined}
+                />
+                <Kpi
+                  href="/reverse-proxy/zertifikate"
+                  icon={<ShieldCheck size={16} />}
+                  label={t('Zertifikate')}
+                  value={certificates.total}
+                  sub={
+                    certificates.expiring
+                      ? t('{count} in {days} Tagen fällig', {
+                          count: formatNumber(locale, certificates.expiring),
+                          days: certificates.warnDays,
+                        })
+                      : undefined
+                  }
+                  tone={expired ? 'danger' : certificates.expiring ? 'warning' : undefined}
+                />
+                <Kpi
+                  href={runs.failed ? '/reverse-proxy/logs?status=error' : '/reverse-proxy/logs'}
+                  icon={<AlertTriangle size={16} />}
+                  label={t('Vorgänge fehlgeschlagen')}
+                  value={runs.failed}
+                  tone={runs.failed ? 'danger' : undefined}
+                />
+                <Kpi
+                  href="/updates"
+                  icon={<Download size={16} />}
+                  label={t('Updates verfügbar')}
+                  value={pendingUpdates}
+                  tone={pendingUpdates ? 'warning' : undefined}
+                />
+              </div>
             </div>
           ),
           parts: (

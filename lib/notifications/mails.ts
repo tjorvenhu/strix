@@ -70,7 +70,7 @@ const RUN_ACTION_LABELS: Record<HaproxyAction, string> = {
   'trial-end': msgid('Auf die eigentlichen Ports umstellen'),
 };
 
-export const NOTIFICATION_FOOTER_NOTE = msgid('Welche Ereignisse eine Mail auslösen, steht in Strix unter „Benachrichtigungen“.');
+const NOTIFICATION_FOOTER_NOTE = msgid('Welche Ereignisse eine Mail auslösen, steht in Strix unter „Benachrichtigungen“.');
 
 /** Was eine Mail zum Schreiben braucht: die Übersetzung und die Formate in ihrer Sprache. */
 interface Writer extends Translator {

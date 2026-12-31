@@ -268,6 +268,19 @@ describe('POST /api/mcp', () => {
     expect(result.text).toBe('Error 404: Reverse proxy task not found.');
   });
 
+  it('nennt von einem unbekannten Fehler nur die Kennung', async () => {
+    const quiet = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      actions.getRun.mockRejectedValue(new Error('connect ECONNREFUSED /var/run/postgresql/.s.PGSQL.5432'));
+      const result = await callTool('get_run', { runId: 'r1' });
+      expect(result.isError).toBe(true);
+      expect(result.text).toMatch(/^Error 500: .*F-[0-9A-F]{6}$/);
+      expect(result.text).not.toContain('ECONNREFUSED');
+    } finally {
+      quiet.mockRestore();
+    }
+  });
+
   it('antwortet deutsch, wenn der Client Deutsch verlangt', async () => {
     actions.getRun.mockRejectedValue(new ApiError(msg('Reverse-Proxy-Vorgang nicht gefunden.'), 404));
 

@@ -52,8 +52,9 @@ export type SyncRunView = ReturnType<typeof runView>;
 
 export async function syncOverview() {
   const [settings, peers, runs] = await Promise.all([getSyncSettings(), listPeers(), listSyncRuns(15)]);
-  const replica = settings.role === 'replica';
   const apply = currentApply();
+  // Mitten im Anwenden ist darüber nichts zu sagen, siehe `nodeReport`.
+  const settled = settings.role === 'replica' && apply?.state !== 'running';
   return {
     role: settings.role,
     node: { id: settings.nodeId, name: nodeName(), strixVersion: STRIX_VERSION },
@@ -65,9 +66,9 @@ export async function syncOverview() {
       primary: settings.primary ? { name: settings.primary.name } : null,
       applied: settings.applied ? { at: settings.applied.at } : null,
       /** `false`: hier wurden Dateien geändert, seit der Stand kam. `null`: nicht zu sagen. */
-      intact: replica ? filesIntact(settings) : null,
+      intact: settled ? filesIntact(settings) : null,
       /** Dasselbe für Konten, Einstellungen, DNS-Zonen und API-Keys in der Datenbank. */
-      dataIntact: replica ? await dataIntact(settings) : null,
+      dataIntact: settled ? await dataIntact(settings) : null,
       rejected: settings.rejected,
     },
     /** Nur ein Hauptknoten gleicht ab. Auf den anderen bleiben eingetragene Gegenstellen liegen und ruhen. */
@@ -143,7 +144,7 @@ export async function createPairingKey(actor: SyncActor): Promise<{ key: string;
  * `http` ist erlaubt und oft der richtige Weg (`http://10.0.0.2:7080`): der
  * Schutz der Übertragung hängt nicht an der Leitung (`envelope.ts`).
  */
-export function normalizePeerUrl(input: unknown): string {
+function normalizePeerUrl(input: unknown): string {
   const raw = String(input ?? '').trim();
   if (!/^https?:\/\//i.test(raw)) {
     throw new ApiError(msg('Die Adresse beginnt mit http:// oder https://, zum Beispiel http://10.0.0.2:7080.'));
@@ -226,12 +227,8 @@ export async function addSyncPeer(body: Record<string, unknown>, actor: SyncActo
 
 /** Einen Folgeknoten austragen. Er behält seinen letzten Stand, es kommt nur keiner mehr nach. */
 export async function removeSyncPeer(id: string, actor: SyncActor): Promise<SyncOverview> {
-  let peer: SyncPeer;
-  try {
-    peer = await getPeer(id);
-  } catch {
-    throw new ApiError(msg('Diesen Folgeknoten gibt es nicht.'), 404);
-  }
+  const peer = await getPeer(id);
+  if (!peer) throw new ApiError(msg('Diesen Folgeknoten gibt es nicht.'), 404);
   await deletePeer(id);
   await logAudit({ ...actor, action: 'sync_peer_removed', resource: 'sync', details: `Folgeknoten ${peer.name} (${peer.url})` });
   return syncOverview();
@@ -244,12 +241,8 @@ export async function startSyncRun(actor: SyncActor): Promise<{ runId: string }>
 
 /** Ein Lauf des Abgleichs, in der Form von `getRun`. */
 export async function getSyncRun(id: string, t: (text: string) => string) {
-  let run: SyncRun;
-  try {
-    run = await getSyncRunRow(id);
-  } catch {
-    throw new ApiError(msg('Diesen Lauf des Abgleichs gibt es nicht.'), 404);
-  }
+  const run = await getSyncRunRow(id);
+  if (!run) throw new ApiError(msg('Diesen Lauf des Abgleichs gibt es nicht.'), 404);
   const steps = parseSteps(run.steps);
   return {
     id: run.$id,

@@ -18,7 +18,7 @@ import { loadBrandingImage, loadBrandingSafe } from '../branding/store';
 import { defaultPageDesign, parsePageDesign, setActiveDesign, type PageDesign } from './page-design';
 import { pageBrandFrom, setActiveBrand, type PageBrand } from './page-brand';
 
-export const PAGE_DESIGN_ID = 'main';
+const PAGE_DESIGN_ID = 'main';
 
 /**
  * Was die Seiten aus der Darstellung übernehmen, und setzt es für den Prozess

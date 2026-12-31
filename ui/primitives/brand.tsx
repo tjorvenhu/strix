@@ -21,7 +21,7 @@ export interface Brand {
   logoDark: string | null
 }
 
-export const STRIX_BRAND: Brand = { name: null, pill: null, logo: null, logoDark: null }
+const STRIX_BRAND: Brand = { name: null, pill: null, logo: null, logoDark: null }
 
 const BrandContext = createContext<Brand>(STRIX_BRAND)
 

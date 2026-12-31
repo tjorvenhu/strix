@@ -224,9 +224,7 @@ export default function UsersPage() {
       )}
 
       {modalOpen && (
-        <Overlay
-          onClick={(e) => e.target === e.currentTarget && !saving && setModalOpen(false)}
-        >
+        <Overlay onDismiss={() => !saving && setModalOpen(false)}>
           <div className="modal">
             <div className="modal-header">
               <h2 className="modal-title">

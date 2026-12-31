@@ -15,7 +15,7 @@ export async function POST(request: Request) {
     await requireCsrf(request);
     const session = await requireSession();
     return ok(
-      await refreshGeoipNow({ userId: session.userId, userEmail: session.email, ip: getClientIP(request) ?? undefined })
+      await refreshGeoipNow({ userId: session.userId, userEmail: session.email, ip: getClientIP(request) })
     );
   } catch (err) {
     return handleError(err);

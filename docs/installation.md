@@ -133,7 +133,7 @@ services:
       start_period: 20s
 
   haproxy:
-    image: ${HAPROXY_IMAGE:-haproxy:3.4.9}
+    image: ${HAPROXY_IMAGE:-haproxy:3.4.11}
     container_name: strix-haproxy
     restart: unless-stopped
     network_mode: host
@@ -249,7 +249,7 @@ allem HTTPS (TCP 443) zu diesen Hosts:
   die API des DNS-Anbieters (`api.cloudflare.com` oder
   `api.hetzner.cloud`). Mit einem eigenen Nameserver (RFC 2136) stattdessen
   Port 53 (TCP und UDP) dorthin, mit Infoblox Port 443 zur Appliance
-- **Länder:** `download.db-ip.com`
+- **Herkunft von Adressen:** `download.db-ip.com` (Länder, Netzbetreiber), `raw.githubusercontent.com` (VPN, Rechenzentren), `check.torproject.org` (Tor)
 - **Öffentliche Sperrlisten**, nur wenn Sie sie unter „Schutzregeln“ einschalten:
   `www.spamhaus.org`, `lists.blocklist.de`, `check.torproject.org`
 
@@ -301,11 +301,11 @@ mit Erklärungen steht in [`.env.example`](../.env.example). Nach einer Änderun
 | Variable | Vorgabe | Bedeutung |
 |---|---|---|
 | `STRIX_PORT` | `7080` | Port der Oberfläche |
-| `STRIX_BIND` | `0.0.0.0` | Adresse, auf der die Oberfläche lauscht. Mit `127.0.0.1` ist sie nur noch über ihre Domain erreichbar |
+| `STRIX_BIND` | `0.0.0.0` | Adresse, auf der die Oberfläche lauscht. Mit `127.0.0.1` ist sie nur noch über ihre Domain erreichbar. Mit einer anderen Adresse des Servers ist sie nur dort erreichbar und nicht mehr über ihre Domain: das Ziel der Oberfläche zeigt auf `127.0.0.1` |
 | `STRIX_STORAGE` | `./data` | Ordner aller Daten auf dem Server |
 | `TZ` | `Europe/Berlin` | Zeitzone für Anzeigen und geplante Updates |
 | `STRIX_ACME_SERVER` | `letsencrypt` | Vorgabe der Zertifizierungsstelle: `letsencrypt`, `letsencrypt_test`, `zerossl` oder die Adresse eines ACME-Verzeichnisses. Ein eigener ACME-Server unter „Allgemein“ geht vor |
-| `HAPROXY_IMAGE` | `haproxy:3.4.9` | Abbild von HAProxy. Ein Abbild aus einem anderen Repository tauscht Strix nie aus |
+| `HAPROXY_IMAGE` | `haproxy:3.4.11` | Abbild von HAProxy. Ein Abbild aus einem anderen Repository tauscht Strix nie aus |
 | `STRIX_IMAGE` | `ghcr.io/tjorvenhu/strix:latest` | Abbild von Strix |
 
 Alles andere stellen Sie in der Oberfläche ein, unter „Einstellungen“ und

@@ -348,9 +348,7 @@ export default function DnsZonesPage() {
       )}
 
       {modalOpen && (
-        <Overlay
-          onClick={(e) => e.target === e.currentTarget && !saving && setModalOpen(false)}
-        >
+        <Overlay onDismiss={() => !saving && setModalOpen(false)}>
           <div className="modal">
             <div className="modal-header">
               <h2 className="modal-title">{t('Domain anbinden')}</h2>
@@ -490,9 +488,7 @@ export default function DnsZonesPage() {
       )}
 
       {rotating && rotatingInfo && (
-        <Overlay
-          onClick={(e) => e.target === e.currentTarget && !saving && setRotating(null)}
-        >
+        <Overlay onDismiss={() => !saving && setRotating(null)}>
           <div className="modal">
             <div className="modal-header">
               <h2 className="modal-title">

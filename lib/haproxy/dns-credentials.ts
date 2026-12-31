@@ -44,7 +44,7 @@ import {
 } from '../dns/access';
 
 /** Wie ein Feld im Formular aussieht. */
-export type DnsCredentialKind = 'secret' | 'text' | 'select' | 'pem';
+type DnsCredentialKind = 'secret' | 'text' | 'select' | 'pem';
 
 export interface DnsCredentialField {
   /**
@@ -72,7 +72,7 @@ export interface CredentialFile {
   content: string | null;
 }
 
-export interface CredentialPlan {
+interface CredentialPlan {
   /** Die Zeilen für `account.conf`, mit oder ohne `SAVED_`, wie der Hook sie liest. */
   lines: string[];
   files: CredentialFile[];
@@ -355,11 +355,6 @@ export const DNS_PROVIDERS: readonly DnsProvider[] = [
 
 export function findDnsProvider(hook: string): DnsProvider | null {
   return DNS_PROVIDERS.find((provider) => provider.hook === hook) ?? null;
-}
-
-/** Alle Variablennamen, die dieses Modul überhaupt schreibt. */
-export function knownCredentialNames(): string[] {
-  return DNS_PROVIDERS.flatMap((provider) => provider.fields.map((field) => field.name));
 }
 
 /**

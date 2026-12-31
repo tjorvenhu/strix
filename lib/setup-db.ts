@@ -36,7 +36,7 @@ function describeTarget(): string {
   return `den Socket unter ${target.host} (Datenbank ${target.database}, Benutzer ${target.username})`;
 }
 
-export async function waitForDatabase(timeoutMs = WAIT_MS): Promise<void> {
+async function waitForDatabase(timeoutMs = WAIT_MS): Promise<void> {
   const deadline = Date.now() + timeoutMs;
   let lastError: unknown = null;
   let announced = false;

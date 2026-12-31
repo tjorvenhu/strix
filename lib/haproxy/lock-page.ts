@@ -1,9 +1,10 @@
 /**
  * Die Seiten der Passwortsperre: was ein Besucher sieht, bevor er durch ist.
  *
- * Drei statische Fassungen derselben Karte (Abfrage, falsches Passwort, zu
- * viele Versuche), dazu die Wartungsseite eines pausierten Ziels. HAProxy liefert sie selbst aus, über `http-request return …
- * file`, siehe `passwordLockRules` in `config.ts`.
+ * Dieselbe Karte in drei Fassungen (Abfrage, falsches Passwort, zu viele
+ * Versuche), dazu die Wartungsseite eines pausierten Ziels. HAProxy liefert sie
+ * selbst aus, über `http-request return … file`, siehe `passwordLockRules` und
+ * `PAUSE_LINE` in `config.ts`.
  *
  * **Das Aussehen kommt aus `ui/static/page.ts`** und wird dort geändert,
  * nicht hier: eine Datei, kein JavaScript, nichts zum Nachladen, im Bild der
@@ -21,7 +22,7 @@
  *
  * Geschrieben werden die Seiten beim Speichern des Designs
  * (`page-design-apply.ts`) und vor jedem Schreibvorgang am Reverse-Proxy
- * (`ensureLockPages` in `provision.ts`): dort über die Prüfsumme, also nur bei
+ * (`ensureFiles` in `provision.ts`): dort über die Prüfsumme, also nur bei
  * einer Abweichung. So kommt auch eine neue Fassung der Vorlage an, nach einem
  * neuen Abbild von Strix mit dem nächsten Vorgang.
  */
@@ -39,19 +40,14 @@ import { DEFAULT_LOCALE, msgid, translate, type Locale } from '@/lib/i18n';
 import { buildCommand, withStdin } from '../shell';
 import { LOCK_FIELD, LOCK_PAGE_FILES, LOCK_PASSWORD_MAX } from './config';
 import type { StaticTheme } from '@/ui/static/page';
-import { activeDesign, builtInDesign, PAGE_MAX_BYTES, type PageDesign } from './page-design';
+import { activeDesign, builtInDesign, type PageDesign } from './page-design';
 import { activeBrand, type PageBrand } from './page-brand';
 import { pageTheme } from './page-theme';
-
-/** Was eine Seite höchstens wiegen darf. Woher die Zahl kommt, steht in
- *  `page-design.ts`: über dieser Grenze antwortet HAProxy mit 500, und
- *  `haproxy -c` merkt es nicht. */
-export const LOCK_PAGE_MAX_BYTES = PAGE_MAX_BYTES;
 
 export type LockPageKind = keyof typeof LOCK_PAGE_FILES;
 
 /** Die Texte, wie Strix sie ohne eigenes Design schreibt. Deutsch, die Schlüssel für `lockPageDefaults`. */
-export const LOCK_PAGE_DEFAULTS = {
+const LOCK_PAGE_DEFAULTS = {
   title: msgid('Geschützter Bereich'),
   subtitle: msgid('Diese Seite ist mit einem Passwort geschützt.'),
   submit: msgid('Öffnen'),

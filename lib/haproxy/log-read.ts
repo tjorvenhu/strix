@@ -1,7 +1,7 @@
 /**
  * Die letzten Zeilen des HAProxy-Logs lesen, gefiltert. Die Seite
  * „Reverse-Proxy → Logs", die interne API und der MCP-Server rufen dieselbe
- * Funktion; sie stand vorher in `app/api/haproxy/log/route.ts`.
+ * Funktion.
  *
  * Gelesen wird die Datei, die der Mitschnitt schreibt (`lib/haproxy-log.ts`),
  * und nur sie: der Pfad ist eine Konstante und kommt nie aus der Anfrage.

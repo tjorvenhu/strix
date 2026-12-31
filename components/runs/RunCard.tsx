@@ -31,7 +31,8 @@ export default function RunCard({
   /** Sein Fenster ist offen: die Karte wartet unsichtbar, verfolgt den Lauf aber weiter. */
   hidden: boolean;
   onOpen: () => void;
-  onFinished: (view: RunView) => void;
+  /** `null`: den Lauf gibt es nicht mehr. */
+  onFinished: (view: RunView | null) => void;
   onLeave: () => void;
 }) {
   const { t } = useT();

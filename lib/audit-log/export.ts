@@ -61,7 +61,7 @@ export function csvCell(value: string | null | undefined): string {
   return `"${text.replace(/"/g, '""')}"`;
 }
 
-export function csvRow(cells: (string | null | undefined)[], delimiter: string): string {
+function csvRow(cells: (string | null | undefined)[], delimiter: string): string {
   return `${cells.map(csvCell).join(delimiter)}\r\n`;
 }
 

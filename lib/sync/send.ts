@@ -13,7 +13,13 @@
  *  - auf Knopfdruck („Jetzt abgleichen").
  *
  * Alle außer dem Knopf fragen jeden Folgeknoten, welchen Stand er trägt, und
- * übertragen nur, wenn ein Fingerabdruck abweicht (Dateien, Daten) oder jemand dort Dateien oder Daten geändert hat. Der Knopf überträgt immer.
+ * übertragen nur, wenn ein Fingerabdruck abweicht (Dateien, Daten) oder jemand
+ * dort Dateien oder Daten geändert hat. Gepackt wird erst dann: das kostet bei
+ * vielen Megabyte mehr als alles andere zusammen. Der Knopf überträgt immer.
+ *
+ * Einen Stand, den ein Folgeknoten abgelehnt hat, bekommt er höchstens einmal je
+ * Stunde wieder. Jeder Versuch tauscht dort die Dateien und wieder zurück, und
+ * am selben Stand scheitert er meist noch einmal.
  *
  * ── Was in der Historie steht ──
  *
@@ -36,15 +42,15 @@ import { HAPROXY_CFG } from '../haproxy/config';
 import { withProxyLockLocal } from '../haproxy/provision';
 import { notify } from '../notifications';
 import { msg, msgid } from '../i18n/translate';
-import { APPLY_WAIT_MS } from './apply-core';
-import { ROOT_DIRS, collect, pack, type BundleMeta } from './bundle';
+import { APPLY_WAIT_MS, sizeLabel } from './apply-core';
+import { ROOT_DIRS, collect, describeState, pack, type BundleMeta, type NodeState } from './bundle';
 import { collectData } from './data-collect';
 import { ENVELOPE_OVERHEAD, SYNC_HEADER, openResponse, sealRequest, type EnvelopeKind } from './envelope';
 import { STRIX_VERSION, haproxyVersion, nodeName } from './node';
 import { MAX_APPLY_BYTES } from './receive';
-import { RunLog, createSyncRun, getSyncSettings, listPeers, openKey, updatePeer, updateSyncRun, type SyncPeer } from './store';
+import { RunLog, createSyncRun, getSyncSettings, listPeers, openKey, updatePeer, updateSyncRun, type AddStep, type SyncPeer } from './store';
 import { carriesState, refusalOf, tookState, warningsFor } from './compare';
-import type { NodeAnswer, NodeReport, SyncTrigger } from './types';
+import type { ApplyState, NodeAnswer, NodeReport, SyncTrigger } from './types';
 
 export interface SyncActor {
   userId: string;
@@ -139,7 +145,7 @@ export async function askNode(target: NodeTarget): Promise<NodeReport> {
 
 /* ── Packen ── */
 
-export interface Packed {
+interface Packed {
   bundle: Buffer;
   meta: BundleMeta;
 }
@@ -152,39 +158,39 @@ const globalState = globalThis as unknown as {
     lastSeq: number;
     /** Wann zuletzt nur deshalb übertragen wurde, weil der Folgeknoten abwich. */
     repaired: Map<string, number>;
+    /** Welchen Stand ein Folgeknoten zuletzt abgelehnt hat (`refusalMark`), und wann. */
+    refused: Map<string, { mark: string; at: number }>;
   };
 };
 
 function state() {
-  return (globalState.__strixSyncSend ??= { running: false, again: false, timer: null, lastSeq: 0, repaired: new Map() });
+  return (globalState.__strixSyncSend ??= { running: false, again: false, timer: null, lastSeq: 0, repaired: new Map(), refused: new Map() });
 }
 
-/** Der Stand dieses Knotens als Paket. Gelesen hinter der Sperre: kein Vorgang schreibt währenddessen. */
-export async function packState(): Promise<Packed> {
+/** Der Stand dieses Knotens. Gelesen hinter der Sperre: kein Vorgang schreibt währenddessen. */
+async function readState(): Promise<NodeState> {
   const collected = await withProxyLockLocal(LOCAL_SERVER_ID, async () => collect(ROOT_DIRS));
   const cfg = collected.contents.get('haproxy:haproxy.cfg');
   if (!cfg) {
     throw new ApiError(msg('{file} fehlt auf diesem Knoten. Es gibt nichts abzugleichen.', { file: HAPROXY_CFG }), 409);
   }
   const [sync, settings, version, data] = await Promise.all([getSyncSettings(), getSettings(), haproxyVersion(), collectData()]);
+  const sender = {
+    nodeId: sync.nodeId,
+    name: nodeName(),
+    strixVersion: STRIX_VERSION,
+    haproxyVersion: version,
+    exposure: settings.exposure,
+  };
+  return describeState(sender, collected, data);
+}
+
+async function packState(current: NodeState): Promise<Packed> {
   const memory = state();
   // Streng steigend, auch wenn zwei Läufe in derselben Millisekunde packen.
   const seq = Math.max(Date.now(), memory.lastSeq + 1);
   memory.lastSeq = seq;
-  const packed = pack(
-    {
-      seq,
-      sender: {
-        nodeId: sync.nodeId,
-        name: nodeName(),
-        strixVersion: STRIX_VERSION,
-        haproxyVersion: version,
-        exposure: settings.exposure,
-      },
-    },
-    collected,
-    data
-  );
+  const packed = await pack(seq, current);
   if (packed.bundle.length + ENVELOPE_OVERHEAD > MAX_APPLY_BYTES) {
     throw new ApiError(
       msg('Der Stand ist gepackt {size} MB groß. Der Abgleich überträgt höchstens {max} MB.', {
@@ -218,14 +224,20 @@ function refusalText(answer: Extract<NodeAnswer, { ok: false }>, peerName: strin
 
 /* ── Eine Runde ── */
 
-/** Höchstens so oft wird ein Folgeknoten nur deshalb überschrieben, weil er selbst abweicht. */
+/**
+ * Höchstens so oft wird ein Folgeknoten nur deshalb überschrieben, weil er selbst
+ * abweicht, und bekommt er einen Stand wieder, den er schon abgelehnt hat.
+ */
 const REPAIR_PAUSE_MS = 60 * 60_000;
+
+/** So lange darf ein Folgeknoten nach dem Übertragen schweigen. Sein Neuladen kappt die Verbindung nur kurz. */
+const SILENCE_MS = 2 * 60_000;
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-function sizeLabel(bytes: number): string {
-  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
-  return `${(bytes / 1024 / 1024).toFixed(1).replace('.', ',')} MB`;
+/** Woran sich ein abgelehnter Stand wiedererkennen lässt. Mit einer anderen Fassung dort lohnt ein neuer Versuch. */
+function refusalMark(report: NodeReport, meta: NodeState['meta']): string {
+  return [meta.fingerprint, meta.dataFingerprint, report.strixVersion, report.haproxyVersion].join(' ');
 }
 
 interface RoundContext {
@@ -233,6 +245,7 @@ interface RoundContext {
   /** `true`: übertragen, auch wenn der Stand schon gleich ist, und jeden Fehler in den Lauf schreiben. */
   force: boolean;
   ownNodeId: string;
+  getState: () => Promise<NodeState>;
   getPacked: () => Promise<Packed>;
   /** Der Lauf dieser Runde. Entsteht erst, wenn es etwas zu berichten gibt. */
   getLog: () => Promise<RunLog>;
@@ -244,10 +257,16 @@ type PeerOutcome =
 
 async function syncPeer(peer: SyncPeer, ctx: RoundContext): Promise<PeerOutcome> {
   const now = () => new Date().toISOString();
+  let section: AddStep | null = null;
+  const addStep: AddStep = async (label, ok, detail) => {
+    const log = await ctx.getLog();
+    section ??= log.section();
+    await section(label, ok, detail);
+  };
   const fail = async (error: string, reachable: boolean | null): Promise<PeerOutcome> => {
     // Derselbe Fehler wie beim letzten Mal ist nichts Neues: er steht schon da.
     const reported = ctx.force || peer.lastError !== error;
-    if (reported) await (await ctx.getLog()).add(msgid('Abgleich mit dem Folgeknoten'), false, `${peer.name}: ${error}`);
+    if (reported) await addStep(msgid('Abgleich mit dem Folgeknoten'), false, `${peer.name}: ${error}`);
     await updatePeer(peer.$id, { lastCheckAt: now(), reachable, inSync: reachable === false ? null : false, lastError: error }).catch(() => undefined);
     return { peer, result: 'failed', error, reported };
   };
@@ -266,21 +285,26 @@ async function syncPeer(peer: SyncPeer, ctx: RoundContext): Promise<PeerOutcome>
   const refusal = refusalOf(report, ctx.ownNodeId);
   if (refusal) return fail(refusal, true);
 
-  let packed: Packed;
+  let current: NodeState['meta'];
   try {
-    packed = await ctx.getPacked();
+    current = (await ctx.getState()).meta;
   } catch (err) {
     return fail(err instanceof Error ? err.message : String(err), true);
   }
-  const { meta, bundle } = packed;
-  const warnings = warningsFor(report, meta);
+  const warnings = warningsFor(report, current);
   const seen = { nodeId: report.nodeId, strixVersion: report.strixVersion, haproxyVersion: report.haproxyVersion, warnings };
 
-  if (!ctx.force && carriesState(report, meta)) {
+  if (!ctx.force && carriesState(report, current)) {
     await updatePeer(peer.$id, { ...seen, lastCheckAt: now(), reachable: true, inSync: true, lastError: null }).catch(() => undefined);
     return { peer, result: 'in-sync' };
   }
   if (!ctx.force) {
+    const refused = state().refused.get(peer.$id);
+    if (refused && refused.mark === refusalMark(report, current) && Date.now() - refused.at < REPAIR_PAUSE_MS) {
+      // Der Grund der Absage bleibt an der Gegenstelle stehen.
+      await updatePeer(peer.$id, { ...seen, lastCheckAt: now(), reachable: true, inSync: false }).catch(() => undefined);
+      return { peer, result: 'postponed' };
+    }
     const waiting = { ...seen, lastCheckAt: now(), reachable: true, inSync: false, lastError: null };
     // Der Folgeknoten ist noch am vorigen Stand: die nächste Prüfung sieht nach.
     if (report.apply?.state === 'running') {
@@ -290,7 +314,7 @@ async function syncPeer(peer: SyncPeer, ctx: RoundContext): Promise<PeerOutcome>
     // Hier hat sich nichts geändert, dort hat jemand Dateien oder Daten angefasst.
     // Nicht bei jeder Prüfung überschreiben: schreibt dort etwas dauerhaft
     // dazwischen, wäre das ein Abgleich alle fünf Minuten.
-    if (tookState(report, meta)) {
+    if (tookState(report, current)) {
       const last = state().repaired.get(peer.$id) ?? 0;
       if (Date.now() - last < REPAIR_PAUSE_MS) {
         await updatePeer(peer.$id, waiting).catch(() => undefined);
@@ -300,8 +324,18 @@ async function syncPeer(peer: SyncPeer, ctx: RoundContext): Promise<PeerOutcome>
     }
   }
 
-  const log = await ctx.getLog();
-  await log.add(msgid('Folgeknoten erreicht'), true, `${peer.name} (${peer.url})`);
+  let packed: Packed;
+  try {
+    packed = await ctx.getPacked();
+  } catch (err) {
+    return fail(err instanceof Error ? err.message : String(err), true);
+  }
+  const { meta, bundle } = packed;
+
+  // Stand dort zuletzt ein Fehler, wartet die Zeile auf die Antwort: ist er noch derselbe, entsteht kein Lauf.
+  const announce = () => addStep(msgid('Folgeknoten erreicht'), true, `${peer.name} (${peer.url})`);
+  const quiet = !ctx.force && peer.lastError !== null;
+  if (!quiet) await announce();
 
   let answer: NodeAnswer;
   try {
@@ -310,33 +344,49 @@ async function syncPeer(peer: SyncPeer, ctx: RoundContext): Promise<PeerOutcome>
     if (err instanceof NodeCallError) return fail(err.message, !err.unreachable);
     throw err;
   }
-  if (!answer.ok) return fail(refusalText(answer, peer.name, ctx.ownNodeId), true);
-  await log.add(msgid('Stand übertragen'), true, sizeLabel(bundle.length));
+  if (!answer.ok) {
+    if (answer.code === 'invalid') state().refused.set(peer.$id, { mark: refusalMark(report, current), at: Date.now() });
+    return fail(refusalText(answer, peer.name, ctx.ownNodeId), true);
+  }
+  if (quiet) await announce();
+  await addStep(msgid('Stand übertragen'), true, sizeLabel(bundle.length));
 
   // Der Folgeknoten wendet abgekoppelt an. Sein Neuladen kann die Verbindung
   // kurz kappen (wenn sie über sein HAProxy läuft): bis zur Frist weiterfragen.
   const deadline = Date.now() + APPLY_WAIT_MS;
-  let applied: NodeReport['apply'] = null;
+  let applied: Pick<ApplyState, 'state' | 'steps' | 'error'> | null = null;
   let lastProblem = '';
+  let heard = Date.now();
   while (Date.now() < deadline) {
     await sleep(1500);
+    let reply: NodeReport;
     try {
-      const current = await askNode(target);
-      if (current.apply && current.apply.seq === meta.seq && current.apply.state !== 'running') {
-        applied = current.apply;
-        break;
-      }
+      reply = await askNode(target);
+      heard = Date.now();
     } catch (err) {
       lastProblem = err instanceof Error ? err.message : String(err);
+      if (Date.now() - heard < SILENCE_MS) continue;
+      return fail(`${peer.name} antwortet nicht mehr, seit er das Paket angenommen hat. ${lastProblem}`, false);
     }
+    if (reply.apply?.seq === meta.seq) {
+      if (reply.apply.state === 'running') continue;
+      applied = reply.apply;
+      break;
+    }
+    // Von diesem Anwenden weiß er nichts mehr, also wurde Strix dort neu gestartet. War es
+    // vorher fertig, trägt er den Stand. Sonst nimmt er den Tausch beim Start zurück.
+    if (!tookState(reply, meta)) return fail(`${peer.name} wurde neu gestartet, während er den Stand anwendete.`, true);
+    applied = { state: 'success', steps: [], error: null };
+    break;
   }
   if (!applied) {
     return fail(`${peer.name} hat das Paket angenommen, meldet aber kein Ergebnis.${lastProblem ? ` ${lastProblem}` : ''}`, true);
   }
-  for (const step of applied.steps) await log.add(step.label, step.ok, step.detail);
+  for (const step of applied.steps) await addStep(step.label, step.ok, step.detail);
   if (applied.state !== 'success') {
     const failed = applied.steps.find((step) => !step.ok);
     const reason = applied.error ?? (failed ? [failed.label, failed.detail].filter(Boolean).join(': ') : 'ohne Grund');
+    state().refused.set(peer.$id, { mark: refusalMark(report, current), at: Date.now() });
     // Die Schritte stehen schon im Lauf: nur noch den Zustand festhalten.
     await updatePeer(peer.$id, { ...seen, lastCheckAt: now(), reachable: true, inSync: false, lastError: `${peer.name} hat den Stand nicht übernommen: ${reason}` }).catch(
       () => undefined
@@ -344,6 +394,7 @@ async function syncPeer(peer: SyncPeer, ctx: RoundContext): Promise<PeerOutcome>
     return { peer, result: 'failed', error: `${peer.name} hat den Stand nicht übernommen: ${reason}`, reported: true };
   }
 
+  state().refused.delete(peer.$id);
   await updatePeer(peer.$id, { ...seen, lastCheckAt: now(), reachable: true, inSync: true, lastSyncAt: now(), lastError: null }).catch(
     () => undefined
   );
@@ -373,46 +424,46 @@ async function round(options: RoundOptions): Promise<void> {
     return;
   }
 
+  let current: Promise<NodeState> | null = null;
   let packed: Promise<Packed> | null = null;
-  let log: RunLog | null = options.runId ? new RunLog(options.runId) : null;
+  // Als Versprechen: zwei Folgeknoten zugleich sollen einen Lauf ergeben und ein Paket.
+  let log: Promise<RunLog> | null = options.runId ? Promise.resolve(new RunLog(options.runId)) : null;
   const startedAt = new Date().toISOString();
   const ctx: RoundContext = {
     trigger: options.trigger,
     force: options.force,
     ownNodeId: sync.nodeId,
-    getPacked: () => (packed ??= packState()),
-    getLog: async () => {
-      if (!log) {
-        const run = await createSyncRun({
-          direction: 'send',
-          trigger: options.trigger,
-          status: 'running',
-          startedAt,
-          completedAt: null,
-          peers: peers.map((peer) => peer.name).join(', '),
-          steps: '[]',
-          error: null,
-          triggeredBy: options.actor.userEmail,
-        });
-        log = new RunLog(run.$id);
-      }
-      return log;
-    },
+    getState: () => (current ??= readState()),
+    getPacked: () => (packed ??= ctx.getState().then(packState)),
+    getLog: () =>
+      (log ??= createSyncRun({
+        direction: 'send',
+        trigger: options.trigger,
+        status: 'running',
+        startedAt,
+        completedAt: null,
+        peers: peers.map((peer) => peer.name).join(', '),
+        steps: '[]',
+        error: null,
+        triggeredBy: options.actor.userEmail,
+      }).then((run) => new RunLog(run.$id))),
   };
 
-  const outcomes: PeerOutcome[] = [];
-  for (const peer of peers) {
-    try {
-      outcomes.push(await syncPeer(peer, ctx));
-    } catch (err) {
-      const error = err instanceof Error ? err.message : String(err);
-      await (await ctx.getLog()).add(msgid('Abgleich mit dem Folgeknoten'), false, `${peer.name}: ${error}`);
-      outcomes.push({ peer, result: 'failed', error, reported: true });
-    }
-  }
+  // Nebeneinander: ein Folgeknoten, der hängt, hält die übrigen nicht auf.
+  const outcomes = await Promise.all(
+    peers.map(async (peer): Promise<PeerOutcome> => {
+      try {
+        return await syncPeer(peer, ctx);
+      } catch (err) {
+        const error = err instanceof Error ? err.message : String(err);
+        await (await ctx.getLog()).add(msgid('Abgleich mit dem Folgeknoten'), false, `${peer.name}: ${error}`);
+        return { peer, result: 'failed', error, reported: true };
+      }
+    })
+  );
 
   const failures = outcomes.filter((outcome): outcome is Extract<PeerOutcome, { result: 'failed' }> => outcome.result === 'failed');
-  const finished: RunLog | null = log;
+  const finished = log ? await (log as Promise<RunLog>) : null;
   if (finished) {
     const summary = failures.length > 0 ? failures.map((failure) => failure.error).join(' ') : null;
     await updateSyncRun(finished.runId, {

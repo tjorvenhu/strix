@@ -2,7 +2,7 @@ import { requireSession } from '@/lib/session';
 import { ok, handleError } from '@/lib/api';
 import { pendingUpdateCount } from '@/lib/updates/check';
 import { containerState, haproxyContainerName } from '@/lib/docker';
-import pkg from '@/package.json';
+import { STRIX_VERSION } from '@/lib/version';
 
 /** Läuft der Container? `null`, wenn Docker nicht antwortet: unbekannt ist nicht „steht". */
 async function running(name: string): Promise<boolean | null> {
@@ -27,7 +27,7 @@ export async function GET() {
     ]);
     return ok({
       updates,
-      version: pkg.version,
+      version: STRIX_VERSION,
       proxy: { running: proxy },
     });
   } catch (err) {

@@ -17,14 +17,14 @@ import {
   GEO_BLOCK_DIR,
   HAPROXY_CERT_DIR,
   LOCK_PAGE_DIR,
-  clean,
   type HaproxyService,
 } from './config';
+import { clean } from './blocks';
 import { certCovers } from './certs';
 import { SHIELD_DIR } from './shield';
 import { msg, type Message } from '../i18n/translate';
 
-export type ReferenceKind = 'certificate' | 'ca' | 'errorPage' | 'other';
+type ReferenceKind = 'certificate' | 'ca' | 'errorPage' | 'other';
 
 export interface FileReference {
   kind: ReferenceKind;

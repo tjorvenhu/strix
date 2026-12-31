@@ -2,29 +2,9 @@ import { requireSession } from '@/lib/session';
 import { listDocuments, Query } from '@/lib/db';
 import { COLLECTIONS } from '@/lib/types';
 import { ok, handleError } from '@/lib/api';
+import { RUN_ACTIONS, RUN_STATUSES } from '@/lib/haproxy/api-actions';
 import { parseSteps } from '@/lib/haproxy/runner';
 import type { HaproxyRun, RunStatus, HaproxyAction } from '@/lib/types';
-
-const STATUSES: RunStatus[] = ['running', 'success', 'warning', 'error', 'cancelled'];
-/** Die Allow-Liste des `?action=`-Filters. Was hier fehlt, wird still ignoriert
- *  und liefert ungefiltert alles — deshalb gehört jede neue Art von Vorgang
- *  hier hinein, sonst zeigt der Filter etwas anderes an, als sein Wort sagt. */
-const ACTIONS: HaproxyAction[] = [
-  'create',
-  'update',
-  'delete',
-  'settings',
-  'scope-add',
-  'scope-remove',
-  'stream-create',
-  'stream-update',
-  'stream-delete',
-  'certificate',
-  'import',
-  'version-restore',
-  'takeover',
-  'trial-end',
-];
 
 /**
  * Die Historie des Reverse-Proxys, gefiltert und seitenweise.
@@ -59,8 +39,8 @@ export async function GET(request: Request) {
     const runs = await listDocuments<HaproxyRun>(COLLECTIONS.HAPROXY_RUNS, [
       ...(serverId ? [Query.equal('serverId', serverId)] : []),
       ...(source === 'api' ? [Query.isNotNull('triggeredByTokenId')] : []),
-      ...(status && STATUSES.includes(status as RunStatus) ? [Query.equal('status', status)] : []),
-      ...(action && ACTIONS.includes(action as HaproxyAction)
+      ...(status && RUN_STATUSES.includes(status as RunStatus) ? [Query.equal('status', status)] : []),
+      ...(action && RUN_ACTIONS.includes(action as HaproxyAction)
         ? [Query.equal('action', action)]
         : []),
       Query.orderDesc('startedAt'),

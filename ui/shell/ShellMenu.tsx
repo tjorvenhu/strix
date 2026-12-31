@@ -14,16 +14,14 @@ interface Props {
   triggerClassName: string
   /** Zugänglicher Name des Auslösers, wenn sein Inhalt allein nicht reicht. */
   ariaLabel?: string
-  /** Wohin die Fläche aufklappt. Vorgabe: nach unten, rechtsbündig (Kopfzeile). */
-  placement?: "below" | "above"
-  /** Breite Fläche für Listen mit längeren Texten (Benachrichtigungen). */
-  wide?: boolean
+  /** Der Name im Tooltip, für einen Auslöser, der nur ein Symbol ist. */
+  tooltip?: string
   /** Die Einträge. `close` schließt das Menü, etwa nach einer Auswahl. */
   children: (close: () => void) => ReactNode
 }
 
 /**
- * Menü an seinem Auslöser: in der Kopfzeile nach unten, am unteren Rand nach oben.
+ * Menü an seinem Auslöser, darunter und rechtsbündig.
  *
  * Die Fläche steht im Baum hinter ihrem Knopf, damit das Menü in der Tab-Reihenfolge folgt,
  * und liegt als `popover` in der obersten Ebene: eine Tabelle mit eigenem Überlauf schnitte sie
@@ -33,7 +31,7 @@ interface Props {
  * dort, wo der Zeiger ist. Auf einem Link, in einem Feld, bei markiertem Text und mit Umschalttaste
  * kommt das Menü des Browsers.
  */
-export function ShellMenu({ trigger, triggerClassName, ariaLabel, placement = "below", wide = false, children }: Props) {
+export function ShellMenu({ trigger, triggerClassName, ariaLabel, tooltip, children }: Props) {
   const [open, setOpen] = useState(false)
   const { mounted, closing } = usePresence(open)
   const rootRef = useRef<HTMLDivElement>(null)
@@ -60,11 +58,10 @@ export function ShellMenu({ trigger, triggerClassName, ariaLabel, placement = "b
       }
       const at = button.getBoundingClientRect()
       const below = at.bottom + GAP
-      const up = placement === "above" || (below + height > window.innerHeight - EDGE && at.top - GAP - height >= EDGE)
-      const left = placement === "above" ? at.left : at.right - width
-      panel.style.left = `${Math.max(EDGE, Math.min(left, window.innerWidth - EDGE - width))}px`
+      const up = below + height > window.innerHeight - EDGE && at.top - GAP - height >= EDGE
+      panel.style.left = `${Math.max(EDGE, Math.min(at.right - width, window.innerWidth - EDGE - width))}px`
       panel.style.top = `${up ? at.top - GAP - height : below}px`
-      panel.style.transformOrigin = `${up ? "bottom" : "top"} ${placement === "above" ? "left" : "right"}`
+      panel.style.transformOrigin = `${up ? "bottom" : "top"} right`
     }
     place()
     window.addEventListener("scroll", place, true)
@@ -73,7 +70,7 @@ export function ShellMenu({ trigger, triggerClassName, ariaLabel, placement = "b
       window.removeEventListener("scroll", place, true)
       window.removeEventListener("resize", place)
     }
-  }, [mounted, placement, point])
+  }, [mounted, point])
 
   useEffect(() => {
     const row = rootRef.current?.closest(ROW)
@@ -145,6 +142,7 @@ export function ShellMenu({ trigger, triggerClassName, ariaLabel, placement = "b
         type="button"
         className={triggerClassName}
         aria-label={ariaLabel}
+        data-tooltip={open ? undefined : tooltip}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? panelId : undefined}
@@ -162,11 +160,7 @@ export function ShellMenu({ trigger, triggerClassName, ariaLabel, placement = "b
           id={panelId}
           popover="manual"
           role="menu"
-          className={[
-            "shell-menu__panel",
-            wide ? "shell-menu__panel--wide" : "",
-            closing ? "is-closing" : "",
-          ].join(" ")}
+          className={closing ? "shell-menu__panel is-closing" : "shell-menu__panel"}
           inert={closing}
           onKeyDown={onPanelKeyDown}
         >

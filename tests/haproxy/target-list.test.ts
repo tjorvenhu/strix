@@ -19,6 +19,7 @@ const service = (id: string, extra: object = {}) => ({
   balance: null,
   sticky: false,
   lockedDomains: [],
+  lockedBy: [],
   botCheck: false,
   paused: false,
   ...extra,
@@ -97,6 +98,22 @@ describe('Die Marke der Sperre', () => {
   it('zählt ohne „von“, was unter einer Wildcard gesperrt ist', () => {
     expect(label(['*.example.org'], ['intern.example.org'])).toBe('1 Domain gesperrt');
     expect(label(['*.example.org'], ['intern.example.org', 'admin.example.org'])).toBe('2 Domains gesperrt');
+  });
+});
+
+describe('Ein Ziel unter der gesperrten Wildcard eines anderen', () => {
+  const services = [
+    service('wild', { domains: ['*.example.org'], lockedDomains: ['*.example.org'], passwordLock: 'unchanged', userLock: null, allowedIps: [] }),
+    service('app', { lockedBy: ['wild'] }),
+  ];
+
+  it('heißt nicht offen, und die Marke nennt die Wildcard', () => {
+    const row = targetRows(proxy({ services }), null).find((entry) => entry.id === 'app')!;
+    expect(row).toMatchObject({ locked: true, protected: true });
+    const badges = protectionBadges(services[1] as unknown as HaproxyService, proxy({ services }), createTranslator('de'));
+    expect(badges.map((badge) => [badge.label, badge.tooltip])).toEqual([
+      ['Über Wildcard gesperrt', 'Die Sperre von *.example.org gilt auch hier.'],
+    ]);
   });
 });
 

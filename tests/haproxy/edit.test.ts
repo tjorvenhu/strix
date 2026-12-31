@@ -5,7 +5,6 @@ import {
   replaceService,
   toCreateInput,
   certificateChanged,
-  matchesSearch,
   readServiceInput,
   validateCreateInput,
   HaproxyConfigError,
@@ -297,27 +296,6 @@ describe('certificateChanged', () => {
     // Die erste Domain ist die Hauptdomain, nach ihr heißt die PEM-Datei. Ein
     // Tausch braucht ein Zertifikat unter dem neuen Namen.
     expect(certificateChanged(['a.example', 'www.a.example'], ['www.a.example', 'a.example'])).toBe(true);
-  });
-});
-
-describe('matchesSearch', () => {
-  const blog = find(CONFIG, 'website_blog');
-
-  it('findet über Domain, Dienst-ID, Backend-Name und Ziel', () => {
-    expect(matchesSearch(blog, 'example.net')).toBe(true);
-    expect(matchesSearch(blog, 'WWW.Example')).toBe(true);
-    expect(matchesSearch(blog, 'website_')).toBe(true);
-    expect(matchesSearch(blog, '10.10.0.21')).toBe(true);
-    expect(matchesSearch(blog, 'blog2')).toBe(true);
-  });
-
-  it('lässt bei leerer Suche alles durch', () => {
-    expect(matchesSearch(blog, '')).toBe(true);
-    expect(matchesSearch(blog, '   ')).toBe(true);
-  });
-
-  it('findet nichts Fremdes', () => {
-    expect(matchesSearch(blog, 'nextcloud')).toBe(false);
   });
 });
 

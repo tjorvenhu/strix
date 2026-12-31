@@ -1,6 +1,6 @@
 "use client"
 
-import { memo, useId, type ReactElement, type ReactNode } from "react"
+import { memo, useEffect, useId, useRef, useState, type ReactElement, type ReactNode } from "react"
 import {
   Area,
   AreaChart,
@@ -87,6 +87,8 @@ export interface TimeSeriesChartProps<T extends Row> {
   /** Breite der y-Achse in Pixeln. Vorgabe 68: reicht für „8,00 MB/s" und „100,0 %". */
   yWidth?: number
   height?: number
+  /** Füllt die Karte, in der es steht. `height` ist dann die Mindesthöhe. */
+  grow?: boolean
   references?: ChartReference[]
   /** Punkte auf der Kurve. Vorgabe: bei einer Reihe mit höchstens 45 Punkten. */
   dots?: boolean
@@ -101,8 +103,11 @@ export interface TimeSeriesChartProps<T extends Row> {
   tooltipExtra?: (row: T) => ChartTooltipRow[]
   /** Kleingedrucktes unten im Tooltip, etwa „Klicken für Details". */
   tooltipHint?: ReactNode
-  /** Klick auf einen Zeitpunkt. */
-  onPointClick?: (row: T) => void
+  /**
+   * Führt vom Wert einer Reihe zu dem, was dahintersteht. Ein Klick ins Diagramm hält den
+   * Tooltip fest, dann sind seine Zeilen Knöpfe: solange er dem Zeiger folgt, erreicht ihn keiner.
+   */
+  onInspect?: (row: T, key: string) => void
   /** Macht die Legende anklickbar, bekommt den Schlüssel der Reihe. */
   onSelect?: (key: string) => void
   /** Legende ab zwei und bis acht Reihen. Mit `false` nie. */
@@ -150,13 +155,14 @@ function TimeSeriesChartImpl<T extends Row>({
   integers = false,
   yWidth = 68,
   height = 200,
+  grow = false,
   references,
   dots,
   fill,
   tooltipTitle,
   tooltipExtra,
   tooltipHint,
-  onPointClick,
+  onInspect,
   onSelect,
   legend = true,
   minPoints = 1,
@@ -165,6 +171,27 @@ function TimeSeriesChartImpl<T extends Row>({
 }: TimeSeriesChartProps<T>): ReactElement {
   const { t, locale } = useT()
   const format = formatProp ?? ((value: number) => formatNumber(value, 0, locale))
+  const [held, setHeld] = useState<{ row: T; x: number; y: number; left: boolean } | null>(null)
+  const frame = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!held) return
+    const release = () => setHeld(null)
+    const onPointer = (event: PointerEvent) => {
+      if (!frame.current?.contains(event.target as Node)) release()
+    }
+    // Vor allen anderen: steht das Diagramm in einem Fenster, schließt die Taste erst den Kasten.
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return
+      event.stopImmediatePropagation()
+      release()
+    }
+    document.addEventListener("pointerdown", onPointer)
+    window.addEventListener("keydown", onKey, true)
+    return () => {
+      document.removeEventListener("pointerdown", onPointer)
+      window.removeEventListener("keydown", onKey, true)
+    }
+  }, [held])
   const gradientBase = `viz-fill-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`
 
   const measured = data.filter((row) => series.some((s) => typeof field(row, s.key) === "number")).length
@@ -192,55 +219,60 @@ function TimeSeriesChartImpl<T extends Row>({
     return String(value ?? "")
   }
 
+  /** Der Inhalt des Kastens zu einem Zeitpunkt. `held`: festgehalten, die Zeilen lassen sich anklicken. */
+  function box(row: T, held: boolean): ReactElement {
+    const rows: ChartTooltipRow[] = series.map((s, i) => {
+      const value = field(row, s.key)
+      return {
+        key: s.key,
+        name: s.name,
+        color: colors[i],
+        value: typeof value === "number" ? format(value) : MISSING,
+        onClick: held && onInspect && typeof value === "number" && value > 0 ? () => onInspect(row, s.key) : undefined,
+      }
+    })
+    // Viele Reihen nach Wert, damit oben steht, wer gerade vorn liegt. Reihen ohne
+    // Messung ganz unten.
+    if (series.length > 3) {
+      const valueOf = (key: string) => {
+        const value = field(row, key)
+        return typeof value === "number" ? value : null
+      }
+      rows.sort((a, b) => {
+        const av = valueOf(a.key)
+        const bv = valueOf(b.key)
+        if (av === null && bv === null) return 0
+        if (av === null) return 1
+        if (bv === null) return -1
+        return bv - av
+      })
+    }
+    const values = series.map((s) => field(row, s.key)).filter((v): v is number => typeof v === "number")
+    // Die Summe nur unter einem Stapel: dort ist sie die Höhe der Fläche.
+    const total = stacked && values.length > 1 ? { name: t("Summe"), value: format(values.reduce((a, b) => a + b, 0)) } : undefined
+    const xValue = field(row, x)
+    const title = tooltipTitle
+      ? tooltipTitle(row)
+      : xType === "time" && typeof xValue === "number"
+        ? formatTooltipTime(xValue, locale)
+        : formatX(xValue)
+    return (
+      <ChartTooltipBox
+        title={title}
+        rows={[...rows, ...(tooltipExtra?.(row) ?? [])]}
+        total={total}
+        hint={tooltipHint ?? (onInspect && !held ? t("Klicken hält fest, dann eine Zeile wählen") : undefined)}
+      />
+    )
+  }
+
   const tooltip = (
     <Tooltip
       cursor={variant === "bars" ? { fill: "var(--accent-subtle, rgba(0, 0, 0, 0.04))" } : { stroke: "var(--border-hover)", strokeWidth: 1 }}
       isAnimationActive={false}
       content={(props: { active?: boolean; payload?: readonly { payload?: unknown }[] }) => {
         const row = props.payload?.[0]?.payload as T | undefined
-        if (!props.active || !row) return null
-        const rows: ChartTooltipRow[] = series.map((s, i) => {
-          const value = field(row, s.key)
-          return {
-            key: s.key,
-            name: s.name,
-            color: colors[i],
-            value: typeof value === "number" ? format(value) : MISSING,
-          }
-        })
-        // Viele Reihen nach Wert, damit oben steht, wer gerade vorn liegt. Reihen ohne
-        // Messung ganz unten.
-        if (series.length > 3) {
-          const valueOf = (key: string) => {
-            const value = field(row, key)
-            return typeof value === "number" ? value : null
-          }
-          rows.sort((a, b) => {
-            const av = valueOf(a.key)
-            const bv = valueOf(b.key)
-            if (av === null && bv === null) return 0
-            if (av === null) return 1
-            if (bv === null) return -1
-            return bv - av
-          })
-        }
-        const values = series.map((s) => field(row, s.key)).filter((v): v is number => typeof v === "number")
-        // Die Summe nur unter einem Stapel: dort ist sie die Höhe der Fläche.
-        const total = stacked && values.length > 1 ? { name: t("Summe"), value: format(values.reduce((a, b) => a + b, 0)) } : undefined
-        const xValue = field(row, x)
-        const title = tooltipTitle
-          ? tooltipTitle(row)
-          : xType === "time" && typeof xValue === "number"
-            ? formatTooltipTime(xValue, locale)
-            : formatX(xValue)
-        return (
-          <ChartTooltipBox
-            title={title}
-            rows={[...rows, ...(tooltipExtra?.(row) ?? [])]}
-            total={total}
-            hint={tooltipHint}
-          />
-        )
+        return props.active && row && !held ? box(row, false) : null
       }}
     />
   )
@@ -287,20 +319,21 @@ function TimeSeriesChartImpl<T extends Row>({
           />
         )
       })}
+      {held && <ReferenceLine x={field(held.row, x) as number | string} stroke="var(--accent)" />}
       {tooltip}
     </>
   )
 
   const margin = { top: 8, right: 8, left: 0, bottom: 0 }
-  const handleClick = onPointClick
-    ? (state: unknown) => {
-        const s = state as { activeTooltipIndex?: number | string | null; activeIndex?: number | string | null }
-        const index = Number(s?.activeTooltipIndex ?? s?.activeIndex)
-        const row = Number.isFinite(index) ? data[index] : undefined
-        if (row) onPointClick(row)
+  const handleClick = onInspect
+    ? (state: { activeTooltipIndex?: number | string | null; activeCoordinate?: { x: number; y: number } }) => {
+        const row = data[Number(state.activeTooltipIndex ?? NaN)]
+        const at = state.activeCoordinate
+        // Ein zweiter Klick auf dieselbe Stelle lässt wieder los.
+        setHeld(row && at && field(row, x) !== field(held?.row, x) ? { row, x: at.x, y: at.y, left: at.x > (frame.current?.clientWidth ?? 0) / 2 } : null)
       }
     : undefined
-  const chartStyle = onPointClick ? { cursor: "pointer" } : undefined
+  const chartStyle = onInspect ? { cursor: "pointer" } : undefined
 
   const dot = (color: string) =>
     showDots ? { r: 3, fill: color, stroke: "var(--surface)", strokeWidth: 2 } : false
@@ -385,9 +418,21 @@ function TimeSeriesChartImpl<T extends Row>({
 
   return (
     <>
-      <ResponsiveContainer width="100%" height={height}>
-        {chart}
-      </ResponsiveContainer>
+      <div className="viz-frame" ref={frame} style={grow ? { minHeight: height } : undefined}>
+        <div className={grow ? "viz-frame__fill" : undefined}>
+          <ResponsiveContainer width="100%" height={grow ? "100%" : height}>
+            {chart}
+          </ResponsiveContainer>
+        </div>
+        {held && (
+          <div
+            className={held.left ? "viz-held is-left" : "viz-held"}
+            style={{ left: held.x, top: Math.min(held.y, height / 2) }}
+          >
+            {box(held.row, true)}
+          </div>
+        )}
+      </div>
       {legend && series.length > 1 && series.length <= LEGEND_MAX && (
         <ChartLegend
           items={series.map((s, i) => ({ key: s.key, name: s.name, color: colors[i] ?? seriesColor(i) }))}

@@ -37,7 +37,7 @@ export interface Statement {
 }
 
 /** Felder, über die gefiltert oder sortiert wird, je Collection. Alle sind Text. */
-export const INDEXES: Record<string, string[]> = {
+const INDEXES: Record<string, string[]> = {
   [COLLECTIONS.TWO_FACTOR]: ['userId'],
   [COLLECTIONS.AUDIT_LOGS]: ['timestamp'],
   [COLLECTIONS.HAPROXY_RUNS]: ['status', 'startedAt', 'serviceId'],
@@ -95,7 +95,7 @@ export function textExpression(field: string): string {
 }
 
 /** Ein Feld als Zahl, NULL für alles andere. */
-export function numberExpression(field: string): string {
+function numberExpression(field: string): string {
   const name = fieldName(field);
   return `(case when jsonb_typeof(data->'${name}') = 'number' then (data->>'${name}')::numeric end)`;
 }
@@ -200,7 +200,7 @@ function condition(w: Extract<Predicate, { kind: 'where' }>, params: Params): st
   return `${left} ${OPERATORS[w.op]} ${right}`;
 }
 
-export function whereSql(predicates: Predicate[], params: Params): string {
+function whereSql(predicates: Predicate[], params: Params): string {
   const { wheres } = partition(predicates);
   if (wheres.length === 0) return '';
   return ` where ${wheres.map((w) => condition(w, params)).join(' and ')}`;
@@ -209,15 +209,21 @@ export function whereSql(predicates: Predicate[], params: Params): string {
 /**
  * Die Sortierung nach einem Feld.
  *
- * Erst als Zahl, dann als Text: so ordnen sich Zahlen als Zahlen (9 vor 10)
- * und alles andere als Text. Für ein Textfeld ist der erste Ausdruck in jeder
- * Zeile NULL und ändert nichts. Fehlende Werte stehen aufsteigend vorn und
- * absteigend hinten, wie bisher.
+ * Ein Feld aus `INDEXES` ist Text und sortiert genau nach dem Ausdruck seines
+ * Index, ohne `nulls …`: nur so liest Postgres ihn vorwärts wie rückwärts, statt
+ * für jede Liste die ganze Tabelle zu sortieren. Fehlende Werte stünden dort
+ * andersherum als unten, ein solches Feld ist deshalb immer gesetzt.
+ *
+ * Jedes andere Feld erst als Zahl, dann als Text: so ordnen sich Zahlen als Zahlen
+ * (9 vor 10) und alles andere als Text. Fehlende Werte stehen aufsteigend vorn und
+ * absteigend hinten.
  */
-function orderTerms(order: Extract<Predicate, { kind: 'order' }>): string[] {
-  const dir = order.dir === 'asc' ? 'asc nulls first' : 'desc nulls last';
+function orderTerms(collectionId: string, order: Extract<Predicate, { kind: 'order' }>): string[] {
+  const direction = order.dir === 'asc' ? 'asc' : 'desc';
   const meta = META_COLUMNS[order.field];
-  if (meta) return [`${meta.column} ${order.dir === 'asc' ? 'asc' : 'desc'}`];
+  if (meta) return [`${meta.column} ${direction}`];
+  if (INDEXES[collectionId]?.includes(order.field)) return [`${textExpression(order.field)} ${direction}`];
+  const dir = order.dir === 'asc' ? 'asc nulls first' : 'desc nulls last';
   return [`${numberExpression(order.field)} ${dir}`, `${textExpression(order.field)} ${dir}`];
 }
 
@@ -225,7 +231,7 @@ export function selectSql(collectionId: string, predicates: Predicate[]): Statem
   const params = new Params();
   const { orders, limit, offset } = partition(predicates);
   const where = whereSql(predicates, params);
-  const order = orders.length ? ` order by ${orders.flatMap(orderTerms).join(', ')}` : '';
+  const order = orders.length ? ` order by ${orders.flatMap((entry) => orderTerms(collectionId, entry)).join(', ')}` : '';
   const text =
     `select ${ROW_COLUMNS} from ${tableName(collectionId)}${where}${order}` +
     ` limit ${params.add(String(wholeNumber(limit ?? DEFAULT_LIMIT, 'limit')), 'int')}` +

@@ -9,8 +9,8 @@ import { updateSettings } from '@/lib/settings';
 import { ensureAcme } from '@/lib/acme';
 import { validateAcmeEmail } from '@/lib/validation';
 import { logAudit, getClientIP } from '@/lib/audit';
-import { rateLimit } from '@/lib/rate-limit';
-import { ok, handleError, jsonBody, ApiError } from '@/lib/api';
+import { rateKey, rateLimit } from '@/lib/rate-limit';
+import { ok, handleError, publicJsonBody, ApiError } from '@/lib/api';
 import { msg } from '@/lib/i18n';
 
 /**
@@ -52,11 +52,11 @@ export async function POST(request: Request) {
   try {
     const ip = getClientIP(request);
     if (ip !== 'unknown') {
-      const rl = rateLimit(`setup:${ip}`, 5, 15 * 60 * 1000);
+      const rl = rateLimit(`setup:${rateKey(ip)}`, 5, 15 * 60 * 1000);
       if (!rl.success) throw new ApiError(msg('Zu viele Versuche. Bitte warten Sie 15 Minuten.'), 429);
     }
 
-    const body = await jsonBody<{ name?: unknown; email?: unknown; password?: unknown; acmeEmail?: unknown }>(request);
+    const body = await publicJsonBody<{ name?: unknown; email?: unknown; password?: unknown; acmeEmail?: unknown }>(request);
     const { name, email, password } = body;
     if (typeof name !== 'string' || typeof email !== 'string' || typeof password !== 'string') {
       throw new ApiError(msg('Name, E-Mail und Passwort sind erforderlich.'));

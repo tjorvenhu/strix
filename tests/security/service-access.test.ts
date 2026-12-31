@@ -20,6 +20,7 @@ vi.mock('@/lib/audit', async (original) => ({
   logAudit: vi.fn(async (entry: Record<string, unknown>) => void db.audits.push(entry)),
 }));
 const { requireServiceToken } = await import('@/lib/service-auth');
+const { resetCounters } = await import('@/lib/rate-limit');
 
 function files(dir: string, out: string[] = []): string[] {
   for (const entry of readdirSync(dir)) {
@@ -102,6 +103,28 @@ describe('requireServiceToken', () => {
     expect(db.audits).toHaveLength(1);
     expect(db.audits[0]).toMatchObject({ action: 'service_token_area_rejected' });
     await expect(ask('GET', '/api/internal/backup')).resolves.toBeTruthy();
+  });
+
+  it('sperrt nach zwanzig Fehlversuchen den ganzen IPv6-Anschluss, nicht nur die eine Adresse', async () => {
+    resetCounters();
+    db.token = { ...token('all'), revokedAt: '2026-01-01' };
+    const from = (address: string) =>
+      requireServiceToken(
+        new Request('https://strix.example.org/api/internal/backup', { headers: { authorization: 'Bearer strix_x', 'x-forwarded-for': address } })
+      );
+    for (let i = 0; i < 20; i++) await expect(from(`2001:db8:1:2::${i.toString(16)}`)).rejects.toMatchObject({ status: 401 });
+    await expect(from('2001:db8:1:2:ffff::1')).rejects.toMatchObject({ status: 429 });
+    await expect(from('2001:db8:1:3::1')).rejects.toMatchObject({ status: 401 });
+    resetCounters();
+  });
+
+  it('lässt mit einer Adressliste, die sich nicht lesen lässt, niemanden durch', async () => {
+    const quiet = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    db.token = { ...token('all'), allowedIps: '["10.0.0.' };
+    await expect(ask('GET', '/api/internal/backup')).rejects.toMatchObject({ status: 403 });
+    expect(quiet.mock.calls.flat().join(' ')).toContain('nicht lesbar');
+    quiet.mockRestore();
+    resetCounters();
   });
 
   it('gibt einem Recht, das sie nicht kennt, nichts', async () => {

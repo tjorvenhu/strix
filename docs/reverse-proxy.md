@@ -6,7 +6,7 @@ Jede Entscheidung des Bereichs, mit ihrem Grund. **Lies das, bevor du an
 Strix verwaltet genau **ein** HAProxy: das im selben Compose-Stack. Eine Seite
 (`/reverse-proxy`), drei Vorgänge: anlegen, ändern, löschen. Gegliedert nach den
 Marker-Blöcken der Konfiguration, mit einer Suche über Domain, Dienst-ID und
-Backend-Adresse (`matchesSearch`, rein und getestet).
+Backend-Adresse (`matchesQuery` in `components/reverse-proxy/targetList.ts`).
 
 ### Der Aufbau
 
@@ -625,7 +625,7 @@ Konfigurationstext nach.
   (siehe [`reverse-proxy-api.md`](reverse-proxy-api.md)), und die Einrichtung
   gibt `strix` fest mit.
   Eine TCP-Weiterleitung hält es genauso, nur aus dem Port: `tcp_5432`
-  (`streamIdFor`, `assignStreamId`).
+  (`assignStreamId`).
 - **Der Bereich einer Zeile ergibt sich aus dem nächsten Marker DARUNTER**, nicht
   aus einem Zustand beim Lesen. Das ist die Semantik des Einfügens und stimmt
   auch ohne `# BEGIN`-Marker und bei vertauschten Blöcken.
@@ -981,6 +981,14 @@ der verdeckte Eintrag trägt `shadowedBy` und die Karte sagt es. Ein Eintrag, de
 dasteht, ein Zertifikat hat und trotzdem nicht antwortet, ist sonst nirgends
 sichtbar.
 
+**Die Sperre einer Wildcard trifft auch die genauen Domains darunter.** Sperren stehen im
+Frontend und greifen vor jeder Weiche: ist `*.kunde.example` gesperrt, hält dieselbe Bedingung
+(`-m end`) auch Besucher von `app.kunde.example` auf, obwohl das ein eigenes Ziel ist. An der
+Datei ändert Strix daran nichts, denn oft ist es so gemeint. Es sagt es: das Ziel trägt
+`lockedBy` (die Kennungen der sperrenden Ziele), steht in der Liste unter „Gesperrt" mit der
+Marke „Über Wildcard gesperrt", und der Lauf, mit dem es dazu kommt, nennt es in einem Schritt
+(`noteWildcardLocks`). Wer das nicht will, sperrt statt der Wildcard einzelne Domains.
+
 **Zwei Deckungsregeln, die nicht dieselbe sind.** `-m end` in der ACL trifft jede
 Tiefe (`a.b.kunde.example` auch), ein Zertifikat `*.kunde.example` deckt genau **eine**
 Ebene ab. Deshalb `domainCovers` (ACL-Semantik, `config.ts`) neben `certCovers`
@@ -1279,7 +1287,9 @@ konnte das Ausstellen über Nacht kaputt machen. Seit 0.9 spricht Strix ACME (RF
 - **Erneuert wird nach zwei Dritteln der Laufzeit**, täglich um 03:17, mit denselben Domains,
   beim selben Server, auf demselben Weg. Ein Fehler hält die übrigen nicht auf. Bei 90 Tagen
   Laufzeit bleiben 30, an denen es jeden Tag wieder versucht wird. Nahm HAProxy ein erneuertes
-  Zertifikat nicht an, versucht der nächste Lauf nur das Einsetzen. Auf einem Folgeknoten
+  Zertifikat nicht an, versucht der nächste Lauf nur das Einsetzen, bei kurz gültigen der
+  stündliche. Lehnt HAProxy mehrere zusammen ab, setzt Strix jedes einzeln ein: ein kaputtes
+  hält die übrigen nicht auf. Auf einem Folgeknoten
   erneuert niemand, dort kommen die Zertifikate mit dem Abgleich.
 - **Zehn Minuten nach dem Start läuft derselbe Durchgang noch einmal**: ein Server, der nachts
   aus ist, erreicht 03:17 nie. Was höchstens vier Tage gilt (ein eigener ACME-Server stellt oft
@@ -1289,8 +1299,8 @@ konnte das Ausstellen über Nacht kaputt machen. Seit 0.9 spricht Strix ACME (RF
 - **Ein TXT-Eintrag, den ein abgebrochener Versuch stehen ließ, gilt weiter** und wird danach
   entfernt. Die Zertifizierungsstelle verlangt für denselben Antrag wieder denselben Wert.
 - **`node:https` und nicht `fetch`**, weil nur dort je Anfrage eine eigene
-  Zertifizierungsstelle gelten kann. Die Folge: ein Proxy aus der Umgebung gilt für den
-  ACME-Server nicht ([`betrieb.md`](betrieb.md), „Durch einen Proxy").
+  Zertifizierungsstelle gelten kann. `HTTPS_PROXY` und `NO_PROXY` gelten trotzdem
+  ([`betrieb.md`](betrieb.md), „Durch einen Proxy").
 
 **Geprüft** gegen Pebble und BIND mit `pnpm acme:verify` (Docker): HTTP-01, DNS-01 mit
 Wildcard, RSA, ein vergessenes Konto und External Account Binding. Ohne Docker prüfen
@@ -1727,8 +1737,7 @@ Konfiguration gelesen wird, die ohnehin schon im Speicher liegt
 der Installationen nichts und hielte das für „alles unten" (die
 Grundkonfiguration von Strix schreibt `/run/haproxy/admin.sock`; gelesen wird
 der Pfad trotzdem aus der Datei, sie darf von Hand geändert sein). Fehlt der
-Socket, fehlt
-`socat`, oder trägt kein Server ein `check`, bleibt die Marke **farblos** statt
+Socket, antwortet er nicht, oder trägt kein Server ein `check`, bleibt die Marke **farblos** statt
 grün — und ihr Tooltip sagt, woran es liegt — und ein Server mit `no check` zählt in `serviceHealth` gar nicht
 mit. Gerechnet wird über alle Backends des Eintrags, auch die der Pfad-Regeln:
 ein totes Terminal-Backend ist ein Teil des Dienstes, der nicht antwortet.
@@ -1819,7 +1828,8 @@ HTTPS-Frontend, geschrieben von `protectionLines` (`config.ts`):
   sie vor jeder Prüfung an (`ensureGeoBlockFiles`), sobald die Konfiguration auf
   sie zeigt, verglichen über die Prüfsumme. Geschrieben wird über
   `sh -c 'cat > "$1"'`, nicht `tee`: das gäbe Megabytes auf stdout zurück.
-  Aufgeräumt wird nicht.
+  Aufgeräumt wird nicht. Scheitern danach Prüfung oder Neuladen, merkt sich Strix das und
+  holt es beim nächsten Abgleich nach, auch bei den Sperrlisten.
 - **Eine neue GeoIP-Tabelle kommt sofort an:** nach Abruf, Upload und
   Zurücksetzen ruft `followGeoipChange` (`lib/geoip/follow.ts`) abgekoppelt
   `refreshGeoBlockFiles`. Hat sich eine Liste geändert, wird geprüft und neu
@@ -1831,8 +1841,9 @@ HTTPS-Frontend, geschrieben von `protectionLines` (`config.ts`):
   HAProxy. Die Route `/api/haproxy/settings` lehnt mit 409 ab, wenn die eigene
   Adresse unter eine gesperrte Adresse fällt oder ihr Land gesperrt ist
   (`lockoutReason`, `lib/haproxy/protection-guard.ts`). Die
-  Seite nennt die eigene Adresse und ihr Land. Über `/api/internal` und MCP gibt
-  es diese Prüfung nicht: dort ist der Aufrufer eine Maschine.
+  Seite nennt die eigene Adresse und ihr Land. Für `/api/internal` und MCP gilt
+  dasselbe mit der Adresse des Aufrufers: er käme danach auch nicht mehr herein,
+  um die Sperre zurückzunehmen.
 - **Der Abgleich mit der Grundkonfiguration** sieht den Block nicht
   (`managedIndexes` in `base-config-diff.ts`).
 - **Sperren geht auch aus der Statistik.** Das Fenster zu einer Adresse oder einem
@@ -2112,7 +2123,8 @@ Vorgang am Proxy bringt die Datei nebenbei auf den Stand der Konten. Damit ein n
 nicht auf den nächsten Vorgang warten muss, stößt `lib/haproxy/site-access-refresh.ts` einen
 an, kurz nach jeder Handlung an Konten und dazu alle fünf Minuten: `strix-admin
 reset-password` läuft am Server vorbei und meldet sich nicht. Die Fassung trägt die Ursache
-`users`. Auf einem Folgeknoten geschieht das nicht, dort kommt die Datei fertig vom
+`users`. Derselbe Takt bringt nach einem Update die Schutzregeln auf die heutige Fassung
+([`schutzregeln.md`](schutzregeln.md), „Nach einem Update"), mit der Ursache `upgrade`. Auf einem Folgeknoten geschieht das nicht, dort kommt die Datei fertig vom
 Hauptknoten.
 
 **Die Anmeldung selbst** (`lib/auth/site-login.ts`, `site-access.ts`) nimmt dieselben Konten,
@@ -2121,7 +2133,8 @@ Passwörter und zweiten Faktoren wie die Oberfläche, auch Konten der Art „Nur
 20 je Konto in 15 Minuten, mehr als an der Oberfläche, weil ein Büro sich eine Adresse teilt.
 Fehlschläge zählen in denselben Tageszähler je Konto wie dort (`login-guard.ts`): sonst bekäme
 ein Angreifer mit jeder Website neue Versuche. Zwischen Passwort und Code trägt der Browser
-einen versiegelten Zettel, der fünf Minuten gilt. Die Rücksprungadresse muss ein Pfad derselben
+einen versiegelten Zettel, der fünf Minuten gilt. Vom Rumpf liest Strix höchstens 16 KB
+(`readForm`): den Pfad erreicht jeder ohne Anmeldung. Die Rücksprungadresse muss ein Pfad derselben
 Website sein (`safeReturn`). Im Protokoll stehen `login` und `login_failed` mit dem Namen der
 Website.
 
@@ -2776,6 +2789,11 @@ Besucher, einzeln und zeitgestempelt, an einen Dritten.
   selben Aufbau mit anderem Kopf (`operators.ts`), in einer eigenen Zeile von
   `geoip_table`. Sie kommt mit demselben Abruf und demselben Schalter. Mitgeliefert wird
   sie nicht: sie ist dreimal so groß, und ohne sie fehlt nur der Name.
+- **Tor, VPN und Rechenzentrum sind eine Auskunft, keine Sperre**
+  (`network-kinds.ts`). Die Listen kommen täglich von torproject.org und X4BNet (MIT) und
+  gehen durch dieselbe Prüfung wie die Sperrlisten (`parseBlocklist`). Sie kennen die
+  verbreiteten Anbieter: eine Adresse ohne Marke kann trotzdem zu einem VPN gehören, deshalb
+  steht nirgends „kein VPN“. Fällt eine Quelle aus, gilt ihre Liste von gestern.
 - **Strix holt sich die Tabelle selbst** (`lib/geoip/fetch.ts`). Ein Upload von
   Hand, jeden Monat, ist genau die Sorte Aufgabe, die unterbleibt. Der Scheduler ruft `maybeRefreshGeoip()` kurz nach dem
   Start und einmal am Tag. Es tut nichts, wenn das Holen abgeschaltet ist, wenn
@@ -3095,6 +3113,7 @@ Grund (`adaptHostConfig`):
 | `user`, `group`, `chroot` | `haproxy`, `/var/lib/haproxy` | So heißen sie im Abbild |
 | `server … 127.0.0.1:<port>` hinter `/.well-known/acme-challenge/` | Port 8888 | Dort nimmt Strix die Prüfung an. Zeigt die Regel auf einen anderen Rechner oder antwortet HAProxy selbst, wird nichts geändert, und jedes Zertifikat mit HTTP-01 steht als „Erneuern geht noch nicht“ da |
 | `crt <ordner>` außerhalb | `crt /etc/haproxy/certs/` | Dorthin schreibt Strix neue Zertifikate |
+| Frontend mit TLS und HTTP, das `X-Forwarded-For` nicht setzt | dazu `option forwardfor` | Sonst nennt jeder Besucher Strix seine Adresse selbst (`getClientIP`), und die Grenzen der Anmeldung und die Adressen eines API-Keys gelten nicht. Mit `if-none` ebenso: das wird nur genannt |
 | andere Dateien außerhalb von `/etc/haproxy` | `/etc/haproxy/host-files/<alter pfad>` | Nur dieser Ordner ist geteilt. Fehlt die Datei im Archiv, steht sie in der Vorschau |
 
 Nur genannt werden weitere Sockets, Ziele an einem Unix-Socket, Umgebungsvariablen,

@@ -17,12 +17,14 @@ import MetricChart from '@/components/systems/MetricChart';
 import { useMountedLoad } from '@/components/useMountedLoad';
 import { usePolling } from '@/components/usePolling';
 import { countryName } from '@/lib/country-flags';
-import { NO_COUNTRY } from '@/lib/haproxy/access-log';
+import { NO_COUNTRY, readTimeFilter, timeFilter } from '@/lib/haproxy/access-log';
+import type { NetworkKind } from '@/lib/geoip/network-kinds';
 import { REJECTION_LABELS } from '@/lib/haproxy/rejections';
 import {
   filterOf,
   openDimensions,
   ownTargetName,
+  STATUS_CLASSES,
   statusColor,
   statusName,
   type Dimension,
@@ -92,8 +94,19 @@ function firstTab(pins: Pin[], scope: string): TrafficTab {
 export interface TrafficOpening {
   tab: Dimension;
   pin?: Pin;
+  /** Eine Eingrenzung davor, etwa der Zeitraum aus einem Diagramm. */
+  within?: Pin;
   /** Der Reiter, mit dem die Zeile aufgeht. Ohne Angabe der erste, der sie aufteilt. */
   pinTab?: TrafficTab;
+}
+
+/** Ein Punkt der Zeitreihe: was in diesem Fenster lief, bei einer Statusklasse gleich nur sie. */
+export function openingAt(at: number, widthMinutes: number, series: string): TrafficOpening {
+  const within: Pin = { dim: 'time', value: timeFilter('rounds', at, at + widthMinutes * 60_000) };
+  const status = STATUS_CLASSES[series];
+  return status
+    ? { tab: 'status', within, pin: { dim: 'status', value: status }, pinTab: 'requests' }
+    : { tab: 'backend', within };
 }
 
 /**
@@ -147,14 +160,19 @@ export default function TrafficSheet({
   const { apiFetch } = useApp();
   const { t, plural, locale } = useT();
   const [levels, setLevels] = useState<Level[]>(() => {
-    const first: Level = { pins: [], tab: opening.tab };
-    return opening.pin ? [first, { pins: [opening.pin], tab: opening.pinTab ?? firstTab([opening.pin], scope) }] : [first];
+    const { tab, within, pin, pinTab } = opening;
+    const steps: Level[] = [{ pins: [], tab }];
+    if (within) steps.push({ pins: [within], tab });
+    if (pin) {
+      const pins = within ? [within, pin] : [pin];
+      steps.push({ pins, tab: pinTab ?? firstTab(pins, scope) });
+    }
+    return steps;
   });
   const [data, setData] = useState<Record<string, TrafficDetail>>({});
   /** Mit seiner Ebene: wer schon weitergeklickt hat, liest nicht den Fehler der vorigen. */
   const [failed, setFailed] = useState<{ key: string; text: string } | null>(null);
   const [refreshing, setRefreshing] = useState(false);
-  const panel = useRef<HTMLElement>(null);
   const body = useRef<HTMLDivElement>(null);
 
   const level = levels[levels.length - 1];
@@ -206,18 +224,6 @@ export default function TrafficSheet({
     setLevels((before) => [...before.slice(0, -1), { ...before[before.length - 1], tab }]);
   }
 
-  useEffect(() => {
-    panel.current?.focus();
-  }, []);
-
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
-
   const last = level.pins[level.pins.length - 1];
   const filter = filterOf(level.pins, scope);
   const open = openDimensions(filter);
@@ -239,15 +245,8 @@ export default function TrafficSheet({
     : {};
 
   return (
-    <Overlay className="sheet-overlay" onClick={(event) => event.target === event.currentTarget && onClose()}>
-      <section
-        ref={panel}
-        className="sheet"
-        role="dialog"
-        aria-modal="true"
-        aria-label={t('Einzelheiten zu den Zugriffen')}
-        tabIndex={-1}
-      >
+    <Overlay className="sheet-overlay" onDismiss={onClose} label={t('Einzelheiten zu den Zugriffen')}>
+      <section className="sheet">
         <header className="sheet__head">
           {levels.length > 1 && (
             <button
@@ -267,6 +266,11 @@ export default function TrafficSheet({
               ) : (
                 nameOf(scope) || t('Alle Zugriffe')
               )}
+              {detail?.origin?.kinds.map((kind) => (
+                <span key={kind} className="badge-status badge-neutral" data-tooltip={t(KIND_LABELS[kind].text)}>
+                  {t(KIND_LABELS[kind].label)}
+                </span>
+              ))}
             </h2>
             {detail?.origin && <p className="sheet__origin">{originText(detail.origin, locale, t)}</p>}
             <p className="sheet__sub">
@@ -335,7 +339,11 @@ export default function TrafficSheet({
             <div className="empty-state">
               <Activity size={40} />
               <h3>{t('Keine Zugriffe')}</h3>
-              <p>{t('Im gelesenen Teil des Logs steht dazu keine Anfrage.')}</p>
+              <p>
+                {detail.logStart
+                  ? t('Das Log reicht nur bis {time} zurück.', { time: formatDateTime(locale, detail.logStart) })
+                  : t('Im gelesenen Teil des Logs steht dazu keine Anfrage.')}
+              </p>
             </div>
           ) : (
             // Der Schlüssel baut den Inhalt je Ebene neu auf: so zeichnet er sich, und die Suche beginnt leer.
@@ -345,7 +353,12 @@ export default function TrafficSheet({
                   <ErrorNote text={error} />
                 </div>
               )}
-              <Summary detail={detail} />
+              {detail.logStart && (
+                <div className="alert alert-info">
+                  {t('Das Log reicht nur bis {time} zurück.', { time: formatDateTime(locale, detail.logStart) })}
+                </div>
+              )}
+              <Summary detail={detail} onNarrow={narrow} />
               <div className={`tabs sheet__tabs ${motion}`} role="tablist">
                 {tabs.map(({ key: name, label }) => (
                   <button
@@ -378,10 +391,12 @@ export default function TrafficSheet({
                 )}
               </div>
               <p className="sheet__note">
-                {plural(detail.lines, {
-                  one: 'Aus der letzten Zeile des Logs.',
-                  other: 'Aus den letzten {count} Zeilen des Logs.',
-                })}
+                {filter.time
+                  ? t('Aus dem Log. Die Zeitreihe zählt HAProxy selbst, einzelne Anfragen können abweichen.')
+                  : plural(detail.lines, {
+                      one: 'Aus der letzten Zeile des Logs.',
+                      other: 'Aus den letzten {count} Zeilen des Logs.',
+                    })}
               </p>
             </div>
           )}
@@ -442,6 +457,13 @@ function BlockButton({ pin, blockedBy }: { pin: Pin; blockedBy: string | null })
   );
 }
 
+/** Aus öffentlichen Listen: ohne Marke heißt es nicht, dass jemand kein VPN benutzt. */
+const KIND_LABELS: Record<NetworkKind, { label: string; text: string }> = {
+  tor: { label: 'Tor', text: msgid('Ausgang des Tor-Netzes') },
+  vpn: { label: 'VPN', text: msgid('Netz eines bekannten VPN-Anbieters') },
+  hosting: { label: msgid('Rechenzentrum'), text: msgid('Ein Server oder Cloud-Dienst, kein privater Anschluss') },
+};
+
 /** Land und Betreiber des Netzes. Zu einer Adresse im eigenen Netz kennt der Datensatz beides nicht. */
 function originText(origin: NonNullable<TrafficDetail['origin']>, locale: Locale, t: Translator['t']): string {
   const { country, operator } = origin;
@@ -467,6 +489,7 @@ function PinLabel({
   full?: boolean;
 }): ReactNode {
   const { t } = useT();
+  if (pin.dim === 'time') return timeText(pin.value, locale, t);
   if (pin.dim === 'country') {
     if (pin.value === NO_COUNTRY) return t('Ohne Land');
     return (
@@ -480,7 +503,13 @@ function PinLabel({
     return (
       <>
         <span className="sheet__status" style={{ background: statusColor(pin.value) }} aria-hidden="true" />
-        {pin.value === '-1' ? t('Keine Antwort') : full && name ? `${pin.value} ${t(name)}` : pin.value}
+        {pin.value === '-1'
+          ? t('Keine Antwort')
+          : pin.value === 'other'
+            ? t('Andere')
+            : full && name
+              ? `${pin.value} ${t(name)}`
+              : pin.value}
       </>
     );
   }
@@ -495,8 +524,19 @@ function PinLabel({
   return pin.dim === 'path' ? <span className="mono">{pin.value}</span> : nameOf(pin.value);
 }
 
+/** Ein Zeitraum aus einem Diagramm: „31.12.2026, 04:20 bis 04:30“. */
+function timeText(value: string, locale: Locale, t: Translator['t']): string {
+  const { from, to } = readTimeFilter(value);
+  const [start, end] = [new Date(from), new Date(to)];
+  const sameDay = start.toDateString() === end.toDateString();
+  return t('{from} bis {to}', {
+    from: formatDateTime(locale, start),
+    to: sameDay ? formatTime(locale, end) : formatDateTime(locale, end),
+  });
+}
+
 /** Oben auf jeder Ebene: vier Zahlen, die Statusklassen als ein Band, der Verlauf. */
-function Summary({ detail }: { detail: TrafficDetail }) {
+function Summary({ detail, onNarrow }: { detail: TrafficDetail; onNarrow: (pin: Pin) => void }) {
   const { t, locale } = useT();
   const failed = detail.classes.http4xx + detail.classes.http5xx;
   const series = useMemo(() => requestSeries(t('Anfragen')), [t]);
@@ -506,6 +546,8 @@ function Summary({ detail }: { detail: TrafficDetail }) {
     [detail.hours]
   );
   const shown = CLASSES.filter((entry) => detail.classes[entry.key] > 0);
+  const step = detail.byMinute ? 60_000 : 3_600_000;
+  const inspect = (at: number) => onNarrow({ dim: 'time', value: timeFilter('log', at, at + step) });
 
   return (
     <>
@@ -537,13 +579,23 @@ function Summary({ detail }: { detail: TrafficDetail }) {
             color: entry.color,
             value: formatCount(locale, detail.classes[entry.key]),
           }))}
+          onSelect={shown.length > 1 ? (key) => onNarrow({ dim: 'status', value: STATUS_CLASSES[key] }) : undefined}
         />
       </div>
 
       {points.length > 1 && (
         <section className="viz-card">
-          <h3 className="viz-card__title">{t('Zugriffe je Stunde')}</h3>
-          <MetricChart data={points} series={series} format={format} integers rangeMs={24 * 3_600_000} height={150} area />
+          <h3 className="viz-card__title">{detail.byMinute ? t('Zugriffe je Minute') : t('Zugriffe je Stunde')}</h3>
+          <MetricChart
+            data={points}
+            series={series}
+            format={format}
+            integers
+            rangeMs={24 * 3_600_000}
+            height={150}
+            area
+            onInspect={inspect}
+          />
         </section>
       )}
     </>
@@ -683,41 +735,58 @@ function Requests({
   showIp: boolean;
   onIp: (ip: string, from: Element) => void;
 }) {
-  const { t, locale } = useT();
+  const { t, plural, locale } = useT();
+  const [limit, setLimit] = useState(PAGE);
+  const left = detail.entries.length - limit;
   return (
-    <ul className="request-list">
-      {detail.entries.map((entry, index) => (
-        <li key={`${entry.time}-${index}`} style={{ '--i': Math.min(index, 12) } as CSSProperties}>
-          <span className={`badge-status ${statusBadge(entry.status)}`}>{entry.status ?? MISSING}</span>
-          <span className="request-list__main">
-            <span className="mono request-list__path" title={entry.path ?? undefined}>
-              {[entry.method, `${entry.host ?? ''}${entry.path ?? ''}`].filter(Boolean).join(' ') || MISSING}
+    <>
+      <ul className="request-list">
+        {detail.entries.slice(0, limit).map((entry, index) => (
+          <li key={`${entry.time}-${index}`} style={{ '--i': Math.min(index, 12) } as CSSProperties}>
+            <span className={`badge-status ${statusBadge(entry.status)}`}>{entry.status ?? MISSING}</span>
+            <span className="request-list__main">
+              <span className="mono request-list__path" title={entry.path ?? undefined}>
+                {[entry.method, `${entry.host ?? ''}${entry.path ?? ''}`].filter(Boolean).join(' ') || MISSING}
+              </span>
+              <span className="request-list__meta">
+                {entry.time && <span>{formatTime(locale, entry.time, true)}</span>}
+                {entry.rejection && (
+                  <span className="request-list__why">
+                    <ShieldAlert size={12} aria-hidden="true" />
+                    {t(REJECTION_LABELS[entry.rejection.kind])}
+                    {entry.rejection.match && <span className="mono">{entry.rejection.match}</span>}
+                  </span>
+                )}
+                {entry.backend && !ownTargetName(entry.backend) && <span>{nameOf(entry.backend)}</span>}
+                {entry.durationMs !== null && <span>{formatMs(locale, entry.durationMs)}</span>}
+                {showIp && (
+                  <button
+                    type="button"
+                    className="text-link mono"
+                    onClick={(event) => onIp(entry.clientIp, event.currentTarget)}
+                    aria-label={t('Einzelheiten zu {name}', { name: entry.clientIp })}
+                  >
+                    {entry.clientIp}
+                  </button>
+                )}
+              </span>
             </span>
-            <span className="request-list__meta">
-              {entry.time && <span>{formatTime(locale, entry.time, true)}</span>}
-              {entry.rejection && (
-                <span className="request-list__why">
-                  <ShieldAlert size={12} aria-hidden="true" />
-                  {t(REJECTION_LABELS[entry.rejection.kind])}
-                  {entry.rejection.match && <span className="mono">{entry.rejection.match}</span>}
-                </span>
-              )}
-              {entry.backend && !ownTargetName(entry.backend) && <span>{nameOf(entry.backend)}</span>}
-              {entry.durationMs !== null && <span>{formatMs(locale, entry.durationMs)}</span>}
-              {showIp && (
-                <button
-                  type="button"
-                  className="text-link mono"
-                  onClick={(event) => onIp(entry.clientIp, event.currentTarget)}
-                  aria-label={t('Einzelheiten zu {name}', { name: entry.clientIp })}
-                >
-                  {entry.clientIp}
-                </button>
-              )}
-            </span>
-          </span>
-        </li>
-      ))}
-    </ul>
+          </li>
+        ))}
+      </ul>
+      {left > 0 && (
+        <button type="button" className="btn btn-secondary btn-sm sheet__more" onClick={() => setLimit(limit + PAGE * 5)}>
+          {plural(left, { one: '{count} weitere anzeigen', other: '{count} weitere anzeigen' })}
+        </button>
+      )}
+      {left <= 0 && detail.entries.length < detail.requests && (
+        <p className="sheet__note">
+          {t('Die neuesten {shown} von {total} Anfragen.', {
+            shown: formatCount(locale, detail.entries.length),
+            total: formatCount(locale, detail.requests),
+          })}
+        </p>
+      )}
+    </>
   );
 }

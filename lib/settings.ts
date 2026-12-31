@@ -67,7 +67,7 @@ const DEFAULTS: SettingsData = {
   mailLocale: 'de',
   // Die Vorgabe ist das Verhalten vor dieser Einstellung: HTTP-01, DNS-01 nur für Wildcards.
   exposure: 'public',
-  // Die Vorgabe ist das Verhalten vor diesen Einstellungen: Strix, bei Let's Encrypt.
+  // Die Vorgabe ist das Verhalten vor diesen Einstellungen: ausgestellt über Let's Encrypt.
   certificateSource: 'acme',
   acmeDirectory: null,
   acmeHttpReachable: false,
@@ -273,9 +273,8 @@ const SMTP_TEXT_FIELDS = ['smtpHost', 'smtpUser', 'mailFrom'] as const;
 
 /**
  * Die Felder des SMTP-Kontos aus einem Anfragekörper, nur auf ihre Form
- * geprüft. Was die Werte bedeuten dürfen, prüft `settingsPatch`. Dieselbe
- * Regel unter „Benachrichtigungen" (`/api/settings`) und im Assistenten
- * (`/api/setup/mail`). Ein fehlendes Feld bleibt unverändert.
+ * geprüft. Was die Werte bedeuten dürfen, prüft `settingsPatch`. Ein fehlendes
+ * Feld bleibt unverändert.
  */
 export function readSmtpInput(body: Record<string, unknown>): SettingsInput {
   const input: SettingsInput = {};

@@ -239,7 +239,7 @@ function ExceptionDialog({ group, onClose }: { group: RejectionGroup; onClose: (
   }
 
   return (
-    <Overlay onClick={(event) => event.target === event.currentTarget && !saving && onClose()}>
+    <Overlay onDismiss={() => !saving && onClose()}>
       <form className="modal" onSubmit={save}>
         <div className="modal-header">
           <h2 className="modal-title">{t('Ausnahme anlegen')}</h2>

@@ -59,7 +59,7 @@ services:
       start_period: 20s
 
   haproxy:
-    image: haproxy:3.4.9
+    image: haproxy:3.4.11
     container_name: strix-verify-haproxy
     restart: unless-stopped
     network_mode: service:strix

@@ -36,21 +36,13 @@ const store = vi.hoisted(() => ({
 }));
 
 vi.mock('@/lib/db', () => {
-  class NotFoundError extends Error {}
   return {
-    NotFoundError,
-    getDocument: async (_collection: string, id: string) => {
+    findDocument: async (_collection: string, id: string) => {
       const row = store.state.get(id);
-      if (!row) throw new NotFoundError(id);
-      return { ...row, $id: id, $createdAt: '', $updatedAt: '' };
+      return row ? { ...row, $id: id, $createdAt: '', $updatedAt: '' } : null;
     },
-    updateDocument: async (_collection: string, id: string, patch: Record<string, unknown>) => {
-      const row = store.state.get(id);
-      if (!row) throw new NotFoundError(id);
-      store.state.set(id, { ...row, ...patch });
-    },
-    createDocument: async (_collection: string, data: Record<string, unknown>, id: string) => {
-      store.state.set(id, { ...data });
+    upsertDocument: async (_collection: string, id: string, patch: Record<string, unknown>, initial: Record<string, unknown>) => {
+      store.state.set(id, { ...(store.state.get(id) ?? initial), ...patch });
     },
   };
 });

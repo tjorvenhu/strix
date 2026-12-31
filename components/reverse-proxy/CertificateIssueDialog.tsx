@@ -16,7 +16,7 @@ import { Overlay } from '@/ui/tool/Overlay';
  * einem Hook oder keinem steht keine Auswahl da, die Route nimmt dann den
  * einen selbst (wie beim Anlegen eines Ziels).
  *
- * Der Lauf geht abgekoppelt weiter; die Pille unten rechts zeigt ihn.
+ * Der Lauf geht abgekoppelt weiter; die Karte unten rechts zeigt ihn.
  *
  * Wirft `onIssue`, bleibt der Dialog mit seiner Auswahl offen. Die Meldung geht
  * an `onError` (die Seite zeigt sie als Toast), ohne `onError` steht sie im Dialog.
@@ -57,7 +57,7 @@ export default function CertificateIssueDialog({ mainDomain, domains, dnsHooks, 
   }
 
   return (
-    <Overlay onClick={(e) => e.target === e.currentTarget && !saving && onClose()}>
+    <Overlay onDismiss={() => !saving && onClose()}>
       <form className="modal" onSubmit={submit}>
         <div className="modal-header">
           <h2 className="modal-title">

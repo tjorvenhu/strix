@@ -98,7 +98,8 @@ SMTP-Passwort), ist mit dem
 anderer. Der Hauptknoten entschlüsselt vor dem Packen, der Folgeknoten
 verschlüsselt mit seinem eigenen Schlüssel neu. Auf der Leitung schützt der
 Umschlag, wie die privaten Schlüssel der Zertifikate im selben Paket.
-`secrets.json` wird nie übertragen. Ein Geheimnis, das sich auf dem
+`secrets.json` wird nie übertragen. Name und Beschreibung eines API-Keys gehen auf 200 und
+2000 Zeichen gekürzt mit: mehr nimmt kein Folgeknoten an. Ein Geheimnis, das sich auf dem
 Hauptknoten nicht lesen lässt, ist danach auch auf dem Folgeknoten unlesbar,
 statt dort stillschweigend zu fehlen (ein zweiter Faktor fiele sonst weg).
 
@@ -200,7 +201,8 @@ dieselbe Prüfung wie eine Eingabe in der Oberfläche (`settingsPatch`).
    übrigen trotzdem, und der Lauf gilt als gescheitert. Die Daten werden auch
    eingesetzt, wenn HAProxy die Dateien abgelehnt hat: ein entferntes Konto
    soll nicht daran hängen, ob eine `haproxy.cfg` dort lädt. Geschrieben wird
-   nur, was abweicht.
+   nur, was abweicht. Bei den Konten kommen die zweiten Faktoren zuerst: ein Konto mit
+   Passwort steht dort nie ohne den zweiten Faktor, den es auf dem Hauptknoten hat.
 
 Die Schritte 2 bis 4 hinter der Sperre der Läufe (`withProxyLockLocal`). Wird Strix mitten im
 Tausch beendet, liegt `.strix-sync-old` noch da: beim nächsten Start
@@ -281,7 +283,15 @@ Alle außer dem Knopf fragen jeden Folgeknoten nach seinem Stand und übertragen
 nur, wenn ein Fingerabdruck abweicht oder wenn dort jemand Dateien oder Daten
 geändert hat. Der letzte Grund höchstens einmal je
 Stunde: schreibt dort etwas dauerhaft dazwischen, wäre das sonst ein Abgleich
-alle fünf Minuten. Der Knopf überträgt immer.
+alle fünf Minuten. Dieselbe Pause gilt für einen Stand, den der Folgeknoten schon
+abgelehnt hat (`refused` in `send.ts`): jeder Versuch tauscht dort die Dateien und wieder
+zurück. Ändert sich der Stand oder dort eine Fassung, geht er sofort wieder hinüber. Der
+Knopf überträgt immer.
+
+**Zum Vergleichen reichen die Fingerabdrücke**, gepackt wird erst zum Senden. Mehrere
+Folgeknoten laufen nebeneinander und teilen sich ein Paket, ihre Schritte stehen im Lauf
+je Knoten beisammen. Wird ein Folgeknoten mitten im Anwenden neu gestartet, weiß er davon
+nichts mehr: der Hauptknoten bricht das Warten dann ab, ebenso nach zwei Minuten ohne Antwort.
 
 **Zwei Fingerabdrücke** (`compare.ts`, `carriesState`):
 

@@ -6,6 +6,7 @@ import { ArrowLeft, Mail } from 'lucide-react';
 import { AuthCard } from '@/ui/auth/AuthCard';
 import AuthFormSkeleton from '@/ui/auth/AuthFormSkeleton';
 import { useToast } from '@/components/Toast';
+import { errorText } from '@/components/errorText';
 import { useT } from '@/lib/i18n/react';
 
 /** `null`, solange die Seite noch nicht weiß, ob diese Installation Mails verschicken kann. */
@@ -46,7 +47,7 @@ export default function ForgotPasswordPage() {
       notify({
         variant: 'error',
         title: t('Fehlgeschlagen'),
-        message: err instanceof Error ? err.message : t('Die Anfrage ist fehlgeschlagen.'),
+        message: errorText(err, t('Die Anfrage ist fehlgeschlagen.')),
       });
     } finally {
       setLoading(false);

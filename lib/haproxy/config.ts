@@ -22,12 +22,15 @@
  * lesbar daneben stehen.
  */
 
+import { blockRange, chunks, clean, SECTION_KEYWORDS, VALUES_PER_LINE } from './blocks';
 import { isValidSourceAddress } from './source-address';
 import { interpolate, msg, msgid, type Message, type Params } from '../i18n/translate';
 import {
   applyShieldBlock,
+  BANS_BACKEND,
   BOT_LINE,
   CALM_LINE,
+  CAUGHT_BACKEND,
   DEFAULT_SHIELD,
   formerAddresses,
   guessShield,
@@ -35,6 +38,7 @@ import {
   SHIELD_MARKER,
   usesBotLine,
   validateShield,
+  WATCH_BACKEND,
   readShieldInput,
   type ShieldSettings,
   type ShieldState,
@@ -100,7 +104,7 @@ export function scopeSlug(name: string): string {
   return name.toLowerCase();
 }
 
-export function scopeMarkerLine(name: string, edge: 'BEGIN' | 'END', kind: ScopeKind): string {
+function scopeMarkerLine(name: string, edge: 'BEGIN' | 'END', kind: ScopeKind): string {
   return `# ${edge} AUTO ${name.toUpperCase()} ${kind === 'services' ? 'SERVICES' : 'BACKENDS'}`;
 }
 
@@ -219,13 +223,9 @@ export function findScope(scopes: HaproxyScopeInfo[], name: string): HaproxyScop
  * geschrieben und einzeln zurückgelesen, und er steht in JEDEM Backend-Block
  * des Eintrags, auch in denen der Pfad-Regeln.
  *
- * Früher waren das Presets: feste Listen, die es nur ganz oder gar nicht gab
- * („Nextcloud" = zwei Header, „Coolify" = das Timeout). Wer nur einen der
- * beiden Header wollte oder einen dritten, hatte einen Eintrag, den dieses
- * Werkzeug nicht mehr anfassen konnte. Die Zeilen der Presets sind dieselben
- * geblieben: ein Eintrag aus dieser Zeit liest sich als zwei Header bzw. als
- * der Schalter, und ein Speichern schreibt ihn Zeichen für Zeichen wieder so
- * hin.
+ * Einzeln und nicht als feste Liste („Nextcloud"): wer daraus nur einen Header
+ * will oder einen dritten dazu, hätte sonst einen Eintrag, den Strix nicht mehr
+ * anfassen kann.
  */
 
 export interface HeaderRule {
@@ -442,7 +442,7 @@ export const HEADER_REFERENCES: Record<HeaderDirection, { label: string; url: st
  * schicken. `readServiceInput` übersetzt sie in die Zusätze, die sie immer
  * waren. In Antworten kommen sie nicht mehr vor.
  */
-export const LEGACY_PRESETS = ['default', 'nextcloud', 'coolify'] as const;
+const LEGACY_PRESETS = ['default', 'nextcloud', 'coolify'] as const;
 
 /** Die Meldung zu einem `preset`, das es nie gab. `null`: keins geschickt oder
  *  ein bekanntes. Nicht auf „keins" gebogen: das wäre eine Entscheidung, die
@@ -541,7 +541,7 @@ const COOKIE_NAME = /^[A-Za-z0-9_-]{1,64}$/;
 export const STICKY_BACKEND_LINE = stickyLine(null);
 
 /** `cookie`: ein Name, der schon in der Datei stand (`HaproxyService.stickyCookie`). */
-export function stickyLine(cookie: string | null | undefined): string {
+function stickyLine(cookie: string | null | undefined): string {
   return `cookie ${cookie ?? STICKY_COOKIE} insert indirect nocache httponly secure`;
 }
 
@@ -573,7 +573,7 @@ export function routeBackendFor(id: string, name: string): string {
   return `${id}_${name}`;
 }
 
-export function routeAclFor(id: string, name: string): string {
+function routeAclFor(id: string, name: string): string {
   return `path_${id}_${name}`;
 }
 
@@ -702,7 +702,7 @@ export function isValidDomain(domain: string): boolean {
  * ein Zertifikat `*.kunde.example` deckt diese Ebene NICHT ab. Der Verkehr landet
  * also richtig, das Zertifikat passt nicht — sichtbar als Warnung im Browser,
  * nicht als stiller Fehler. Wer die Ebene braucht, legt sie als eigenen Eintrag
- * an; die Einfügereihenfolge (siehe `serviceSortKey`) sorgt dafür, dass er die
+ * an; die Einfügereihenfolge (siehe `compareServiceOrder`) sorgt dafür, dass er die
  * Wildcard schlägt.
  */
 
@@ -718,7 +718,7 @@ export function wildcardSuffix(domain: string): string {
 }
 
 /** Das Gegenstück: `.kunde.example` → `*.kunde.example`. Für das Zurücklesen. */
-export function wildcardFromSuffix(suffix: string): string {
+function wildcardFromSuffix(suffix: string): string {
   return `*${suffix}`;
 }
 
@@ -763,9 +763,7 @@ export function ownsDomain(domains: string[], candidate: string): boolean {
  * Ob mit dieser Sperrliste ALLE Domains des Eintrags gesperrt sind — dann tut
  * es die Host-ACL und es braucht keine zweite.
  *
- * Ein Vergleich der Mengen und nicht der Längen. Beides war dasselbe, solange
- * eine gesperrte Domain in der Liste stehen musste; mit Wildcards nicht mehr:
- * `domains: ['*.kunde.example']` und `lockedDomains: ['intern.kunde.example']` sind beide
+ * Ein Vergleich der Mengen und nicht der Längen: `domains: ['*.kunde.example']` und `lockedDomains: ['intern.kunde.example']` sind beide
  * einelementig und meinen das Gegenteil voneinander. Über die Länge gegangen
  * hätte das den ganzen Dienst gesperrt statt einer einzigen Adresse.
  */
@@ -829,11 +827,8 @@ export function isValidRedirectUrl(url: string): boolean {
  *
  *     HAProxy version 3.0.11-1+deb13u3 2026/05/20 - https://haproxy.org/
  *
- * Die unverändert in eine Zustandspille zu setzen war der Fehler: die Pille
- * wurde breiter als die halbe Karte, und weil sie in derselben Flexzeile sitzt
- * wie Name und Adresse, blieb für den Servernamen eine Spalte von einem Zeichen
- * Breite übrig — der Name stand senkrecht. Angezeigt wird deshalb die
- * Upstream-Version, der ganze Rest gehört in den Tooltip. */
+ * Angezeigt wird die Upstream-Version, der Rest gehört in den Tooltip: die ganze
+ * Zeile ist breiter als der Platz neben dem Namen. */
 
 /** Die Versionsangabe aus `haproxy -v`, samt Paketrevision der Distribution. */
 export function parseHaproxyVersion(output: string): string | null {
@@ -887,7 +882,7 @@ export interface HaproxyBackendServer {
  * CA" gibt es so nicht. Siehe docs/reverse-proxy.md, „Ziele, die HTTPS
  * sprechen".
  */
-export const BACKEND_TLS = ['off', 'insecure', 'verify'] as const;
+const BACKEND_TLS = ['off', 'insecure', 'verify'] as const;
 
 /** Davor steht `ca:`, dahinter der Name der hinterlegten Zertifizierungsstelle. */
 export const BACKEND_CA_PREFIX = 'ca:';
@@ -895,8 +890,7 @@ export const BACKEND_CA_PREFIX = 'ca:';
 export type BackendTls = (typeof BACKEND_TLS)[number] | `${typeof BACKEND_CA_PREFIX}${string}`;
 
 /** Die Arten, wie das Formular sie zur Wahl stellt: die drei festen und die eigene Zertifizierungsstelle. */
-export const BACKEND_TLS_KINDS = [...BACKEND_TLS, 'ca'] as const;
-export type BackendTlsKind = (typeof BACKEND_TLS_KINDS)[number];
+export type BackendTlsKind = (typeof BACKEND_TLS)[number] | 'ca';
 
 /**
  * Wo die hinterlegten Zertifizierungsstellen liegen. Der Ordner steht in jeder
@@ -1295,9 +1289,17 @@ export interface HaproxyService {
    * die einzige Spur. `haproxy -c` findet daran nichts.
    */
   shadowedBy: string | null;
+  /**
+   * Die Kennungen anderer Ziele, deren gesperrte Wildcard auch Domains dieses Ziels trifft.
+   *
+   * Eine Sperre steht im Frontend, und ihre Bedingung (`-m end`) vergleicht nur das Ende des Namens:
+   * ist `*.kunde.example` gesperrt, fragt HAProxy auch an `app.kunde.example`, obwohl die Weiche
+   * danach zu diesem Ziel führt. Ohne die Auskunft stünde es als offen da und antwortete mit 403.
+   */
+  lockedBy: string[];
 }
 
-export interface BackendServerInput {
+interface BackendServerInput {
   /** Leer heißt: der erste freie Name `serverN`, siehe `serverNames`. */
   name: string;
   target: string;
@@ -1318,7 +1320,7 @@ export interface BackendServerInput {
  * Eintrag ist nur noch lesbar (`readRoute`). Sie stillschweigend wegzuschreiben
  * wäre dieselbe Sorte Verlust, gegen die `extras` überhaupt gebaut ist.
  */
-export interface RouteServerInput {
+interface RouteServerInput {
   name: string;
   target: string;
 }
@@ -1658,10 +1660,6 @@ function validateService(input: CreateServiceInput, idGiven: boolean): Message |
   return null;
 }
 
-/** Nimmt beide Sorten Ziel: das des Backends (mit Gewichtung) und das einer
- *  Pfad-Regel (ohne). Geprüft wird sie nur, wo es sie gibt. `route` ist der
- *  Name der Pfad-Regel, `null` beim Backend. Je Sorte ein eigener Satz und
- *  keine eingesetzte Beschriftung: ein Schlüssel wird nicht zusammengesetzt. */
 /**
  * Die Namen der server-Zeilen, wie sie geschrieben werden. Ein leerer Name wird
  * zum ersten freien `serverN`, gezählt ab der eigenen Position.
@@ -1684,6 +1682,9 @@ export function serverNames(servers: readonly { name: string }[]): string[] {
   });
 }
 
+/** Nimmt beide Sorten Ziel: das des Backends (mit Gewichtung) und das einer
+ *  Pfad-Regel (ohne). `route` ist der Name der Pfad-Regel, `null` beim Backend.
+ *  Je Sorte ein eigener Satz: ein Schlüssel wird nicht zusammengesetzt. */
 function validateServers(
   servers: readonly { name: string; target: string; weight?: number | null }[],
   route: string | null
@@ -1725,10 +1726,6 @@ function validateServers(
 
 /* ── Lesen ── */
 
-export function clean(line: string): string {
-  return line.replace(/\r$/, '').trim();
-}
-
 /**
  * Der Bereich einer Zeile ergibt sich aus dem NÄCHSTEN Marker darunter, nicht
  * aus einem Zustand, der beim Lesen mitgeführt wird.
@@ -1745,10 +1742,6 @@ export function scopeResolver(lines: string[], kind: ScopeKind) {
   return (index: number): HaproxyScope | null =>
     positions.find((p) => p.index > index)?.name ?? null;
 }
-
-/** Wo ein Konfigurationsabschnitt endet — jedes dieser Wörter beginnt einen neuen. */
-export const SECTION_KEYWORDS =
-  /^(global|defaults|frontend|backend|listen|resolvers|peers|userlist|mailers|cache|ring|http-errors|program)\b/;
 
 /* ── Was sich zurücklesen lässt ──
  *
@@ -1919,7 +1912,7 @@ export function readServerParams(rest: string): {
  * oder `null`. Nur wo er wirkt: ohne Prüfung wird er nicht geschrieben und
  * deshalb auch nicht beanstandet.
  */
-export function validateVerifyHost(tls: BackendTls, host: string | null | undefined): Message | null {
+function validateVerifyHost(tls: BackendTls, host: string | null | undefined): Message | null {
   const name = backendVerifyHostFor(tls, host);
   if (name === null || isValidVerifyHost(name)) return null;
   return msg(
@@ -1971,7 +1964,6 @@ interface ParsedBackend {
   /** Das Verteilverfahren, wenn genau eine Zeile dasteht und es zur
    *  Allow-Liste gehört. Sonst `null`, und die Zeile ist ein `extras`. */
   balance: HaproxyBalance | null;
-  /** Ob die Cookie-Zeile der Sitzungsbindung dasteht. */
   /** Der Name aus der Zeile der Sitzungsbindung. `null`: es steht keine da. */
   stickyCookie: string | null;
   /** Die server-Zeilen, die eine passende Cookie-Marke tragen. Erst am Ende
@@ -2560,6 +2552,7 @@ export function parseHaproxyConfig(text: string): HaproxyService[] {
         serversMatchCheck &&
         aclCanonical(aclForms.get(aclName)),
       shadowedBy: null,
+      lockedBy: [],
     });
   }
 
@@ -2575,7 +2568,22 @@ export function parseHaproxyConfig(text: string): HaproxyService[] {
     if (shadow) services[i].shadowedBy = shadow.id;
   }
 
+  const locking = services.filter((service) => service.lockedDomains.some(isWildcardDomain));
+  for (const service of services) {
+    service.lockedBy = locking.filter((other) => other !== service && reachesLock(other, service)).map((other) => other.id);
+  }
+
   return services;
+}
+
+/** Ob die Sperre von `other` jemanden aufhält, der zu `service` will. */
+function reachesLock(other: HaproxyService, service: HaproxyService): boolean {
+  return service.domains.some((domain) => {
+    if (!ownsDomain(other.lockedDomains.filter(isWildcardDomain), domain)) return false;
+    // Beide mit Benutzern: wer am genauen Ziel angemeldet ist, gilt auch für die Wildcard darunter
+    // als durchgelassen, die Variable ist dieselbe (`userLockRules`).
+    return !(other.userLock && service.userLock && ownsDomain(service.lockedDomains, domain));
+  });
 }
 
 /** Eine Pfad-Regel beim Lesen: alles, was sie nicht reproduzierbar macht,
@@ -2677,7 +2685,7 @@ export function findDomainConflict(
  * das für geänderte Domains. Für HAProxy ist die Reihenfolge zweier
  * gleichnamiger ACL-Zeilen egal, sie werden verodert.
  */
-export function hostAclLines(aclName: string, domains: string[]): string[] {
+function hostAclLines(aclName: string, domains: string[]): string[] {
   const exact = domains.filter((d) => !isWildcardDomain(d));
   const wildcards = domains.filter(isWildcardDomain);
   const lines: string[] = [];
@@ -2861,7 +2869,7 @@ export function renderBackendBlock(input: CreateServiceInput): string[] {
  * Betrieb. `check` allein ist eine TCP-Verbindungsprüfung und beantwortet die
  * Frage, die hier zu beantworten ist: nimmt der Port Verbindungen an.
  */
-export function renderRouteBackend(input: CreateServiceInput, route: RouteInput): string[] {
+function renderRouteBackend(input: CreateServiceInput, route: RouteInput): string[] {
   const lines = [
     '',
     `backend ${routeBackendFor(input.id, route.name)}`,
@@ -3018,12 +3026,12 @@ export const HTTPS_MARKER = '# Globale HTTPS-Settings';
 export const FORMER_ADMIN_ACL = 'admin_ips';
 const FORMER_ADMIN_MARKER = '# Admin-IPs';
 
-export function allowAclFor(id: string): string {
+function allowAclFor(id: string): string {
   return `allow_${id}`;
 }
 
 function allowAclLines(id: string, addresses: string[]): string[] {
-  return chunks(addresses, ACL_VALUES_PER_LINE).map((part) => `acl ${allowAclFor(id)} src ${part.join(' ')}`);
+  return chunks(addresses).map((part) => `acl ${allowAclFor(id)} src ${part.join(' ')}`);
 }
 
 const NO_ALLOWED_IPS = msg('Tragen Sie mindestens eine Adresse ein, die hineindarf. Ohne Adresse käme niemand durch.');
@@ -3099,7 +3107,7 @@ function readAddressLock(
  * Sind ALLE Domains gesperrt, wird sie nicht geschrieben: dann tut es die
  * Host-ACL, und es bleibt bei einer ACL je Eintrag.
  */
-export function lockAclFor(id: string): string {
+function lockAclFor(id: string): string {
   return `lock_${id}`;
 }
 
@@ -3164,21 +3172,17 @@ export const KEEP_PASSWORD = 'unchanged';
 /**
  * „Die Art der Sperre bleibt, wie sie ist."
  *
- * Für einen Aufrufer, der das Feld gar nicht schickt. Über `/api/internal`
- * ändert ein anderer Dienst einen Eintrag als GET, ändern, PATCH, und er baut
- * den Rumpf aus den Feldern, die er kennt. Ein fehlendes `passwordLock` als
- * „keine Passwortsperre" zu lesen hieße: wer eine Backend-Adresse ändert,
- * nimmt nebenbei die Passwortsperre weg, und alle mit Passwort stehen vor
- * einem 403. Deshalb: was nicht dasteht, bleibt stehen,
- * dieselbe Regel wie bei `readGlobalSettingsPatch`.
+ * Für einen Aufrufer, der das Feld gar nicht schickt (`mergeServicePatch`). Ein
+ * fehlendes `passwordLock` als „keine Passwortsperre" zu lesen hieße: wer eine
+ * Backend-Adresse ändert, nimmt nebenbei die Passwortsperre weg.
  *
  * Anders als `KEEP_PASSWORD` ist es keine Forderung: steht kein Passwort da,
  * ist es die Sperre auf Adressen wie bisher.
  */
 export const INHERIT_LOCK = 'inherit';
-export type PasswordLockInput = PasswordLock | typeof KEEP_PASSWORD | typeof INHERIT_LOCK;
+type PasswordLockInput = PasswordLock | typeof KEEP_PASSWORD | typeof INHERIT_LOCK;
 
-/** Wo die drei Seiten der Abfrage auf der Maschine liegen. HAProxy liest sie
+/** Wo die Seiten der Abfrage und die Wartungsseite auf der Maschine liegen. HAProxy liest sie
  *  beim Laden der Konfiguration ein, nicht bei jeder Anfrage. */
 export const LOCK_PAGE_DIR = '/etc/haproxy/strix-lock';
 export const LOCK_PAGE_FILES = {
@@ -3198,7 +3202,7 @@ export const PAUSE_LINE =
 /** Der Name des Passwortfelds im Formular der Seite. */
 export const LOCK_FIELD = 'strix_lock_password';
 /** Wie lange der Cookie gilt: 30 Tage, in Sekunden. */
-export const LOCK_COOKIE_MAX_AGE = 30 * 24 * 60 * 60;
+const LOCK_COOKIE_MAX_AGE = 30 * 24 * 60 * 60;
 /** Wie viele Eingaben eine Adresse in zehn Minuten hat, bevor 429 kommt. */
 export const LOCK_MAX_ATTEMPTS = 10;
 /**
@@ -3210,7 +3214,7 @@ export const LOCK_MAX_ATTEMPTS = 10;
  */
 export const LOCK_TABLE_LINE = 'stick-table type ipv6 size 10k expire 10m store http_req_rate(10m)';
 
-export function passAclFor(id: string): string {
+function passAclFor(id: string): string {
   return `pass_${id}`;
 }
 
@@ -3225,7 +3229,7 @@ function cookieOf(id: string, lock: PasswordLock): string {
 const LOCK_SALT = /^[0-9a-f]{32}$/;
 const LOCK_DIGEST = /^[0-9a-f]{64}$/;
 
-export function isValidPasswordLock(lock: PasswordLock): boolean {
+function isValidPasswordLock(lock: PasswordLock): boolean {
   return (
     typeof lock === 'object' &&
     lock !== null &&
@@ -3536,8 +3540,8 @@ export interface ShieldContext {
  */
 
 export const PROTECTION_MARKER = '# Zugriffsschutz';
-export const BLOCKED_IPS_ACL = 'strix_blocked_ips';
-export const BLOCKED_COUNTRIES_ACL = 'strix_blocked_countries';
+const BLOCKED_IPS_ACL = 'strix_blocked_ips';
+const BLOCKED_COUNTRIES_ACL = 'strix_blocked_countries';
 export const GEO_BLOCK_DIR = '/etc/haproxy/strix-geo';
 
 export const RATE_PERIODS = ['10s', '1m', '10m'] as const;
@@ -3570,18 +3574,8 @@ export const RATE_LIMIT_DEFAULT: RateLimit = { requests: 300, period: '10s' };
  *  Zeitraums, damit die Rate über den ganzen Zeitraum gezählt wird. */
 const RATE_EXPIRE: Record<RatePeriod, string> = { '10s': '20s', '1m': '2m', '10m': '20m' };
 
-/** HAProxy liest höchstens 64 Wörter je Zeile und lehnt eine längere ab. Lange Listen gehen deshalb auf mehrere Zeilen mit demselben
- *  ACL-Namen, die HAProxy verodert. */
-const ACL_VALUES_PER_LINE = 40;
-
 export function geoBlockFile(country: string): string {
   return `${GEO_BLOCK_DIR}/${country}.lst`;
-}
-
-function chunks<T>(list: T[], size: number): T[][] {
-  const out: T[][] = [];
-  for (let i = 0; i < list.length; i += size) out.push(list.slice(i, i + size));
-  return out;
 }
 
 /** Die Zeilen des Blocks ohne Marker und Einrückung. Leer heißt: kein Block.
@@ -3591,7 +3585,7 @@ export function protectionLines(protection: AccessProtection, formerExempt = fal
   const out: string[] = [];
 
   if (protection.blockedIps.length > 0) {
-    for (const part of chunks(protection.blockedIps, ACL_VALUES_PER_LINE)) {
+    for (const part of chunks(protection.blockedIps)) {
       out.push(`acl ${BLOCKED_IPS_ACL} src ${part.join(' ')}`);
     }
     out.push(`http-request deny deny_status 403 if ${BLOCKED_IPS_ACL}`);
@@ -3599,7 +3593,7 @@ export function protectionLines(protection: AccessProtection, formerExempt = fal
 
   if (protection.blockedCountries.length > 0) {
     // Zwei Wörter je Land (`-f <datei>`).
-    for (const part of chunks(protection.blockedCountries, ACL_VALUES_PER_LINE / 2)) {
+    for (const part of chunks(protection.blockedCountries, VALUES_PER_LINE / 2)) {
       out.push(`acl ${BLOCKED_COUNTRIES_ACL} src ${part.map((c) => `-f ${geoBlockFile(c)}`).join(' ')}`);
     }
     out.push(`http-request deny deny_status 403 if ${BLOCKED_COUNTRIES_ACL}${unlessAdmin}`);
@@ -3620,18 +3614,8 @@ export function protectionLines(protection: AccessProtection, formerExempt = fal
   return out;
 }
 
-/** Marker und die Zeilen darunter bis zur nächsten Leerzeile, dem nächsten
- *  Kommentar oder Abschnitt, wie beim Block der Globale Einstellungen. */
 export function protectionBlockRange(lines: string[]): { start: number; end: number } | null {
-  const start = lines.findIndex((line) => clean(line) === PROTECTION_MARKER);
-  if (start === -1) return null;
-  let end = start + 1;
-  while (end < lines.length) {
-    const line = clean(lines[end]);
-    if (line === '' || line.startsWith('#') || SECTION_KEYWORDS.test(line)) break;
-    end++;
-  }
-  return { start, end };
+  return blockRange(lines, PROTECTION_MARKER);
 }
 
 /**
@@ -3748,7 +3732,7 @@ export function validateProtection(protection: AccessProtection): Message | null
 
 /** Aus einem Request-Rumpf, normalisiert und nicht geprüft. `undefined`, wenn
  *  das Feld fehlt. */
-export function readProtectionInput(value: unknown): AccessProtection | undefined {
+function readProtectionInput(value: unknown): AccessProtection | undefined {
   if (!value || typeof value !== 'object') return undefined;
   const raw = value as Record<string, unknown>;
   const list = (entry: unknown): string[] =>
@@ -3767,8 +3751,7 @@ function readRateLimit(value: unknown): RateLimit | null {
 }
 
 /** Wohin ein neuer Block kommt: hinter die letzte `bind`-Zeile des
- *  HTTPS-Frontends. Das HTTPS-Frontend ist das mit dem
- *  Marker der Globale Einstellungen. Die letzte `bind`-Zeile der ganzen Datei
+ *  HTTPS-Frontends, das ist das mit dem Marker der globalen Einstellungen. Die letzte `bind`-Zeile der ganzen Datei
  *  könnte zu einer TCP-Weiterleitung gehören. */
 function protectionAnchor(lines: string[]): number | null {
   const marker = lines.findIndex((line) => clean(line) === HTTPS_MARKER);
@@ -3782,7 +3765,6 @@ function protectionAnchor(lines: string[]): number | null {
   for (let i = start; i < end; i++) {
     const line = clean(lines[i]);
     if (/^bind\s/.test(line) && i < marker) anchor = i;
-
   }
   return anchor;
 }
@@ -3904,20 +3886,8 @@ function removeBlock(lines: string[], range: { start: number; end: number }): st
   return [...lines.slice(0, range.start - blankBefore), ...lines.slice(range.end)];
 }
 
-/** Wo der Einstellungsblock steht: Marker-Zeile und die Zeilen darunter bis zur
- *  nächsten Leerzeile, dem nächsten Kommentar oder dem nächsten Abschnitt.
- *  Exportiert für `base-config-diff.ts`: was hier steht, gleicht der Abgleich
- *  der Grundkonfiguration nicht ab. */
 export function httpsBlockRange(lines: string[]): { start: number; end: number } | null {
-  const start = lines.findIndex((line) => clean(line) === HTTPS_MARKER);
-  if (start === -1) return null;
-  let end = start + 1;
-  while (end < lines.length) {
-    const line = clean(lines[end]);
-    if (line === '' || line.startsWith('#') || SECTION_KEYWORDS.test(line)) break;
-    end++;
-  }
-  return { start, end };
+  return blockRange(lines, HTTPS_MARKER);
 }
 
 /**
@@ -4115,9 +4085,8 @@ export function validateGlobalSettings(input: GlobalSettingsInput): Message | nu
  * die Schutzregeln. Alles andere bleibt Zeichen für Zeichen stehen — auch die
  * Einrückung, die aus der jeweils ersten Zeile übernommen wird.
  */
-export function applyGlobalSettings(text: string, given: GlobalSettingsInput): string {
+export function applyGlobalSettings(text: string, input: GlobalSettingsInput): string {
   const current = parseGlobalSettings(text);
-  const input = given;
   const invalid = validateGlobalSettings(input);
   if (invalid) throw new HaproxyConfigError(invalid);
 
@@ -4149,7 +4118,7 @@ export function applyGlobalSettings(text: string, given: GlobalSettingsInput): s
   lines = syncShield(lines.join('\n'), {
     settings: input.shield,
     replace: input.shieldReplace,
-    ...(given.shieldContext ?? {}),
+    ...(input.shieldContext ?? {}),
   }).split('\n');
 
   const block = httpsBlockRange(lines)!;
@@ -4238,7 +4207,7 @@ function reachOf(domains: string[]): number | null {
 
 /** Negativ, wenn `a` vor `b` stehen muss. Zwei exakte Einträge sind gleich —
  *  ihre Reihenfolge untereinander trägt weiterhin keine Bedeutung. */
-export function compareServiceOrder(a: string[], b: string[]): number {
+function compareServiceOrder(a: string[], b: string[]): number {
   const reachA = reachOf(a);
   const reachB = reachOf(b);
   if (reachA === null && reachB === null) return 0;
@@ -4338,7 +4307,7 @@ export function validateScopeName(name: string): Message | null {
  * Pfad vor `[scope]`: bei einem dieser Namen ginge das nicht. Eine vorhandene
  * Gruppe dieses Namens bleibt lesbar, nur neu anlegen lässt sie sich nicht.
  */
-export const RESERVED_SCOPE_SLUGS: readonly string[] = [
+const RESERVED_SCOPE_SLUGS: readonly string[] = [
   'api',
   'einstellungen',
   'fehlerseiten',
@@ -4508,6 +4477,14 @@ export function removeScope(text: string, name: string, alsoOccupiedBy: string[]
 }
 
 /**
+ * Abschnitte, die Strix selbst schreibt, sobald es sie braucht. Trüge ein Ziel einen dieser Namen,
+ * lehnte HAProxy die ganze Datei ab, wenn später jemand die Anmeldung oder die Schutzregeln einschaltet.
+ */
+export function isReservedSection(name: string): boolean {
+  return [ACCESS_BACKEND, BANS_BACKEND, WATCH_BACKEND, CAUGHT_BACKEND].includes(name);
+}
+
+/**
  * Warum sich unter dieser ID kein Eintrag anlegen lässt, oder `null`.
  *
  * Eine Funktion für zwei Aufrufer: `addService` lehnt damit ab, und
@@ -4517,8 +4494,15 @@ export function removeScope(text: string, name: string, alsoOccupiedBy: string[]
 function serviceNameConflict(
   lines: string[],
   id: string,
-  routes: readonly { name: string }[]
+  routes: readonly { name: string }[],
+  /** Namen, die der Eintrag schon trägt: was in einer bestehenden Datei steht, bleibt änderbar. */
+  kept: readonly string[] = []
 ): Message | null {
+  const reserved = [id, ...routes.map((route) => routeBackendFor(id, route.name))].find(
+    (name) => isReservedSection(name) && !kept.includes(name)
+  );
+  if (reserved) return msg('Den Namen „{name}“ benutzt Strix selbst. Bitte einen anderen wählen.', { name: reserved });
+
   const hasAcl = (name: string) =>
     lines.some((line) => new RegExp(`^\\s*acl\\s+${escapeRegExp(name)}\\s`).test(line));
 
@@ -4594,13 +4578,18 @@ export function assignServiceId(
  * verschwindet dann, ohne dass irgendwo ein Fehler steht.
  */
 export function addService(text: string, input: CreateServiceInput): string {
+  return insertService(text, input, []);
+}
+
+/** `kept`: die Namen, die der Eintrag vor der Änderung schon trug. */
+function insertService(text: string, input: CreateServiceInput, kept: readonly string[]): string {
   const invalid = validateCreateInput(input);
   if (invalid) throw new HaproxyConfigError(invalid);
 
   const services = parseHaproxyConfig(text);
   let lines = text.split('\n');
 
-  const taken = serviceNameConflict(lines, input.id, input.routes);
+  const taken = serviceNameConflict(lines, input.id, input.routes, kept);
   if (taken) throw new HaproxyConfigError(taken);
 
   const conflict = findDomainConflict(services, input.domains);
@@ -4811,8 +4800,9 @@ export function replaceService(
    * aus demselben Text, in den gleich geschrieben wird, also innerhalb des
    * Locks und nicht aus einer Momentaufnahme von vorhin. */
   let next = input;
+  const existing = parseHaproxyConfig(text).find((s) => s.id === oldId);
   if (input.passwordLock === KEEP_PASSWORD || input.passwordLock === INHERIT_LOCK) {
-    const found = parseHaproxyConfig(text).find((s) => s.id === oldId)?.passwordLock ?? null;
+    const found = existing?.passwordLock ?? null;
     const current = found !== null && typeof found === 'object' ? found : null;
     if (current === null && input.passwordLock === KEEP_PASSWORD) {
       throw new HaproxyConfigError(
@@ -4821,7 +4811,6 @@ export function replaceService(
     }
     next = { ...input, passwordLock: current };
   }
-  const existing = parseHaproxyConfig(text).find((s) => s.id === oldId);
   const before = existing?.userLock ?? null;
   // Wer die Adressen nicht nennt, behält sie. Ohne Sperre auf Adressen stehen sie nirgends.
   if (input.allowedIps === undefined && existing?.allowedIps.length) next = { ...next, allowedIps: existing.allowedIps };
@@ -4843,7 +4832,8 @@ export function replaceService(
       deniedPaths: next.deniedPaths ?? deniedPaths,
     };
   }
-  return addService(removeService(text, oldId), next);
+  const kept = [oldId, ...(existing?.routes.map((route) => route.backend) ?? [])];
+  return insertService(removeService(text, oldId), next, kept);
 }
 
 /**
@@ -4915,52 +4905,6 @@ export function toCreateInput(service: HaproxyService): CreateServiceInput {
 export function certificateChanged(before: string[], after: string[]): boolean {
   const norm = (list: string[]) => list.map((d) => d.toLowerCase()).join(' ');
   return norm(before) !== norm(after);
-}
-
-/**
- * Ein Ziel so kurz, wie es eindeutig bleibt: nur `:6002`, solange es auf
- * derselben Maschine liegt wie das Ziel daneben.
- *
- * Auf einer Karte stehen bei Coolify vier Adressen untereinander, die sich in
- * einer Ziffer unterscheiden — die Wiederholung der Adresse macht die
- * Unterschiede unsichtbar. Zeigt eine Regel dagegen auf eine ANDERE Maschine,
- * steht sie voll da: die Abkürzung behauptete sonst eine Maschine, die es nicht
- * ist. Rein, weil die Bedingung genau das ist, was man beim Hinschreiben
- * übersieht.
- */
-export function shortTarget(target: string, base: string | undefined): string {
-  const cut = target.lastIndexOf(':');
-  if (cut === -1 || !base) return target;
-  const baseCut = base.lastIndexOf(':');
-  if (baseCut === -1) return target;
-  return target.slice(0, cut) === base.slice(0, baseCut) ? target.slice(cut) : target;
-}
-
-/** Passt ein Dienst zur Suche? Domain, ID und Backend-Ziel — alles, was auf der
- *  Karte steht und wonach man sucht. */
-export function matchesSearch(service: HaproxyService, term: string): boolean {
-  const needle = term.trim().toLowerCase();
-  if (!needle) return true;
-  const hitsServers = (servers: HaproxyBackendServer[]) =>
-    servers.some(
-      (s) => s.target.toLowerCase().includes(needle) || s.name.toLowerCase().includes(needle)
-    );
-  return (
-    service.id.toLowerCase().includes(needle) ||
-    service.domains.some((d) => d.toLowerCase().includes(needle)) ||
-    hitsServers(service.servers) ||
-    // Bei einer Weiterleitung steht das Ziel an der Stelle, an der sonst die
-    // Backend-Adresse steht — und danach sucht man genauso.
-    (service.redirect?.to.toLowerCase().includes(needle) ?? false) ||
-    // Die Ziele einer Pfad-Regel sind eigene Adressen und eigene Ports. Wer
-    // nach „6001" sucht, sucht genau danach.
-    service.routes.some(
-      (route) =>
-        route.name.toLowerCase().includes(needle) ||
-        route.paths.some((p) => p.toLowerCase().includes(needle)) ||
-        hitsServers(route.servers)
-    )
-  );
 }
 
 /**
@@ -5133,35 +5077,13 @@ export function readServiceInput(body: unknown): CreateServiceInput {
 }
 
 /**
- * Die globalen Einstellungen aus einem Request-Rumpf — normalisiert, nicht
- * geprüft. Wie `readServiceInput`: das Prüfen bleibt bei
- * `validateGlobalSettings`, damit genau eine Stelle ja oder nein sagt.
- */
-export function readGlobalSettingsInput(body: unknown): GlobalSettingsInput {
-  const raw = (body ?? {}) as Record<string, unknown>;
-
-  return {
-    // Leere Zeilen fallen weg statt abgelehnt zu werden: das Formular hält eine
-    // leere Zeile am Ende bereit, damit man tippen kann, ohne vorher auf
-    // „hinzufügen" zu drücken.
-    httpsLines: Array.isArray(raw.httpsLines)
-      ? raw.httpsLines.map((line) => String(line).trim()).filter(Boolean)
-      : [],
-
-    protection: readProtectionInput(raw.protection),
-    ...(raw.shield ? { shield: readShieldInput(raw.shield), shieldReplace: replacesShield(raw.shield) } : {}),
-  };
-}
-
-/**
- * Dasselbe für einen Aufrufer, der nur EINE Einstellung meint —
- * `/api/internal/haproxy/settings`.
+ * Die globalen Einstellungen aus einem Request-Rumpf, normalisiert und nicht
+ * geprüft: das Prüfen bleibt bei `validateGlobalSettings`.
  *
- * Im Formular ist das Auslassen eines Feldes keine Frage: es schickt immer
- * alles, weil alles auf dem Bildschirm steht. Ein Dienst schickt dagegen das
- * eine Feld, um das es ihm geht, und ein fehlendes `httpsLines` als „leer" zu
- * lesen hieße, dass ein Aufruf zum Sperren einer Adresse nebenbei HSTS von der
- * Maschine nimmt. Deshalb: was nicht dasteht, bleibt stehen.
+ * Was nicht dasteht, bleibt stehen. Das Formular schickt beide Bereiche immer,
+ * ein Dienst nur das Feld, um das es ihm geht: ein fehlendes `httpsLines` als
+ * „leer" zu lesen hieße, dass ein Aufruf zum Sperren einer Adresse nebenbei
+ * HSTS von der Maschine nimmt.
  *
  * `addBlockedIps`/`removeBlockedIps` gibt es, weil der übliche Aufruf „diese eine
  * Adresse dazu" ist. Als Lesen-Ändern-Schreiben läge zwischen den Aufrufen die
@@ -5195,11 +5117,14 @@ export function readGlobalSettingsPatch(
   if (touchesProtection) {
     const base = current.protection ?? EMPTY_PROTECTION;
     const changed = (entries: string[], add: unknown, remove: unknown) => {
-      const drop = new Set(list(remove) ?? []);
-      const kept = entries.filter((entry) => !drop.has(entry));
-      return [...kept, ...(list(add) ?? []).filter((entry) => !kept.includes(entry))];
+      // Ländercodes nimmt Strix auch klein: verglichen wird in der Schreibweise der Datei. Bei Adressen
+      // zählt sie nur in IPv6, und dort bedeutet groß und klein dasselbe.
+      const drop = new Set((list(remove) ?? []).map((entry) => entry.toUpperCase()));
+      const kept = entries.filter((entry) => !drop.has(entry.toUpperCase()));
+      const known = new Set(kept.map((entry) => entry.toUpperCase()));
+      return [...kept, ...(list(add) ?? []).filter((entry) => !known.has(entry.toUpperCase()))];
     };
-    const read = readProtectionInput({
+    protection = readProtectionInput({
       blockedIps: changed('blockedIps' in raw ? (list(raw.blockedIps) ?? []) : base.blockedIps, raw.addBlockedIps, raw.removeBlockedIps),
       blockedCountries: changed(
         'blockedCountries' in raw ? (list(raw.blockedCountries) ?? []) : base.blockedCountries,
@@ -5208,7 +5133,6 @@ export function readGlobalSettingsPatch(
       ),
       rateLimit: 'rateLimit' in raw ? raw.rateLimit : base.rateLimit,
     });
-    protection = read;
   }
 
   return {
@@ -5255,7 +5179,7 @@ function readServers(value: unknown): BackendServerInput[] {
  * UNBEKANNTER Wert wird durchgereicht und von `validateCreateInput` abgelehnt,
  * aus demselben Grund wie bei `balance`.
  */
-export function readBackendTlsInput(value: unknown): BackendTls {
+function readBackendTlsInput(value: unknown): BackendTls {
   const raw = String(value ?? '').trim();
   return (raw === '' ? 'off' : raw) as BackendTls;
 }

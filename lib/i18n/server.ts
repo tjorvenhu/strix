@@ -70,10 +70,10 @@ export async function getT(): Promise<Translator> {
 /** Das Cookie an eine Antwort hängen, etwa nach der Anmeldung oder dem Umschalten. */
 export function setLocaleCookie(response: NextResponse, locale: string | null | undefined): void {
   if (!isLocale(locale)) return;
-  response.cookies.set(LOCALE_COOKIE, locale, {
-    path: '/',
-    maxAge: LOCALE_COOKIE_MAX_AGE,
-    sameSite: 'lax',
-    httpOnly: false,
-  });
+  // Angehängt und nicht über `response.cookies`: das schreibt alle Cookies der Antwort neu und kennt die
+  // nicht, die `forwardAuthCookies` schon angehängt hat. Nach der Anmeldung fehlte dann die Sitzung.
+  response.headers.append(
+    'set-cookie',
+    `${LOCALE_COOKIE}=${locale}; Path=/; Max-Age=${LOCALE_COOKIE_MAX_AGE}; SameSite=Lax`
+  );
 }

@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState, type MouseEvent, type ReactNode } from "react"
+import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from "react"
 import Link from "next/link"
 import { ChevronsLeft, Menu, Search, X } from "lucide-react"
 import { Logo } from "../primitives/Logo"
@@ -8,7 +8,7 @@ import { useT } from "@/lib/i18n/react"
 import { ShellSidebarPanel, type ShellSidebarPanelProps } from "./ShellSidebarPanel"
 import { ThemeToggle } from "./ThemeToggle"
 
-export type { ShellNavArea, ShellNavGroup, ShellNavSection, ShellCount } from "./ShellSidebarPanel"
+export type { ShellNavArea, ShellNavGroup } from "./ShellSidebarPanel"
 
 type Props = Omit<ShellSidebarPanelProps, "footer" | "narrow"> & {
   /** Das Logo in der Kopfzeile. Vorgabe: das eingestellte. */
@@ -61,6 +61,24 @@ export function ShellSidebar({ onSearch, logo, status, profile, version, ...pane
       document.removeEventListener("keydown", onKeyDown)
     }
   }, [open])
+
+  // Der Inhalt steht nach dem Wechsel schon in seiner neuen Breite. Zu sehen ist er zuerst noch an
+  // der alten Stelle, auch mitten in der vorigen Bewegung, und gleitet von dort an die neue.
+  const contentLeft = useRef<number | null>(null)
+  useLayoutEffect(() => {
+    const content = document.querySelector<HTMLElement>(".app-shell__panel")
+    if (!content) return
+    const before = contentLeft.current
+    contentLeft.current = content.offsetLeft
+    if (before === null || before === content.offsetLeft) return
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return
+    const moving = new DOMMatrixReadOnly(getComputedStyle(content).transform).m41
+    content.getAnimations().forEach((animation) => animation.cancel())
+    content.animate(
+      [{ transform: `translateX(${before - content.offsetLeft + moving}px)` }, { transform: "none" }],
+      { duration: 300, easing: "cubic-bezier(0.22, 1, 0.36, 1)" }
+    )
+  }, [narrow])
 
   function toggleNarrow() {
     const next = !narrow

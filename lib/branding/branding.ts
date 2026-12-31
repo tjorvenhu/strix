@@ -74,7 +74,7 @@ export function defaultBranding(): Branding {
 }
 
 /** Der Name, der im Tab steht. */
-export const DEFAULT_TOOL_NAME = 'Strix';
+const DEFAULT_TOOL_NAME = 'Strix';
 
 export function toolName(branding: Pick<Branding, 'name'>): string {
   return branding.name ?? DEFAULT_TOOL_NAME;
@@ -183,7 +183,7 @@ function bytesToBase64(bytes: Uint8Array): string {
   return btoa(binary);
 }
 
-export function imageTooLargeMessage(locale: Locale = DEFAULT_LOCALE): string {
+function imageTooLargeMessage(locale: Locale = DEFAULT_LOCALE): string {
   return createTranslator(locale).t('Das Bild ist zu groß. Erlaubt sind bis {max} KB.', {
     max: formatNumber(locale, BRANDING_IMAGE_MAX_BYTES / 1024),
   });

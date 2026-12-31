@@ -14,8 +14,7 @@
  *
  * Alles kommt als Wert herein und wird hier nicht gelesen. Die Routen lösen
  * es aus den Einstellungen auf (`challengeChoice`) und geben es mit, damit
- * `provision.ts` ohne Datenbank bleibt und diese Regel sich ohne sie prüfen
- * lässt (`tests/haproxy/challenge.test.ts`).
+ * diese Regel sich ohne Datenbank prüfen lässt (`tests/haproxy/challenge.test.ts`).
  *
  * Die Erneuerung fragt hier nicht nach: Methode und Server stehen beim Zertifikat. Eine
  * umgestellte Installation ändert nur künftige Anträge.

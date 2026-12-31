@@ -18,7 +18,7 @@ export const RENAMED_DIRS = ['lock', 'ca', 'geo', 'shield'] as const;
 /** Die Bezeichner, die mit dem Namen beginnen: Sperren, Zugriffsschutz, Schutzregeln. */
 const TOKENS = [
   'lock_', 'blocked_ips\\b', 'blocked_countries\\b',
-  'bans\\b', 'watch\\b', 'caught\\b', 'banned\\b', 'over\\b', 'listed\\b', 'probe\\b', 'shield_free\\b', 'bot\\b', 'bot_',
+  'bans\\b', 'watch\\b', 'caught\\b', 'banned\\b', 'over\\b', 'listed\\b', 'probe\\b', 'shield_', 'bot\\b', 'bot_',
 ];
 
 const SECTION = /^(global|defaults|frontend|backend|listen|userlist|peers|resolvers|cache|program|http-errors|ring|log-forward|mailers|crt-store|traces|fcgi-app)\b/;

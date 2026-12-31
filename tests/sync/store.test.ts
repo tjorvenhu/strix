@@ -101,11 +101,18 @@ suite('Abgleich: Datenbank', () => {
 
     const log = new store.RunLog(open.$id);
     await log.add('Stand übertragen', true, '12 KB');
-    expect((await store.getSyncRunRow(open.$id)).steps).toBe(JSON.stringify([{ label: 'Stand übertragen', ok: true, detail: '12 KB' }]));
+    expect((await store.getSyncRunRow(open.$id))?.steps).toBe(JSON.stringify([{ label: 'Stand übertragen', ok: true, detail: '12 KB' }]));
+
+    // Zwei Folgeknoten nebeneinander: jeder Schritt kommt an, und die eines Knotens stehen beisammen.
+    const [a, b] = [log.section(), log.section()];
+    await Promise.all([a('a1', true), b('b1', true), a('a2', false), b('b2', true), a('a3', true)]);
+    const steps = JSON.parse((await store.getSyncRunRow(open.$id))?.steps ?? '[]') as { label: string }[];
+    expect(steps.map((step) => step.label)).toEqual(['Stand übertragen', 'a1', 'a2', 'a3', 'b1', 'b2']);
+    expect(log.failed?.label).toBe('a2');
 
     expect(await store.closeOpenSyncRuns()).toBe(1);
     expect(await store.getSyncRunRow(open.$id)).toMatchObject({ status: 'error', error: store.SYNC_INTERRUPTED });
-    expect((await store.getSyncRunRow(old.$id)).status).toBe('success');
+    expect((await store.getSyncRunRow(old.$id))?.status).toBe('success');
 
     expect(await store.pruneSyncRuns('2026-11-26T10:30:00.000Z')).toBe(1);
     expect((await store.listSyncRuns(10)).map((entry) => entry.$id)).toEqual([open.$id]);

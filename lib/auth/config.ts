@@ -42,7 +42,7 @@ import { getSettings } from '../settings';
 import { sendAuthMail } from './mail';
 import { passkeyRelyingParty } from './passkey-rules';
 
-export const APP_NAME = 'Strix';
+const APP_NAME = 'Strix';
 
 /** Steht in keiner Mail und in keinem Cookie, siehe „baseURL" oben. */
 const LOCAL_BASE_URL = `http://localhost:${process.env.PORT || '7080'}`;
@@ -95,7 +95,6 @@ function build(publicUrl: string | null, secure: boolean): AuthInstance {
     appName: APP_NAME,
     secret: secrets().sessionSecret,
     baseURL: publicUrl ?? LOCAL_BASE_URL,
-    selfSignUp: false,
 
     resetPasswordUrl: (token) => {
       // `/api/auth/forgot-password` lehnt vorher ab, wenn die Adresse fehlt.
@@ -117,10 +116,6 @@ function build(publicUrl: string | null, secure: boolean): AuthInstance {
      * den Nachweis des zweiten Faktors ausstellt.
      */
     ...(relyingParty ? { passkey: { rpID: relyingParty.rpID, origin: relyingParty.origin } } : {}),
-
-    onLog: ({ message, error }) => {
-      console.warn('[auth]', message, error ?? '');
-    },
   });
 }
 

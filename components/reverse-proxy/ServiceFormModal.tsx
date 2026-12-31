@@ -100,9 +100,6 @@ function toServerInput(row: ServerRow) {
   };
 }
 
-/** Die Wörter aus `TargetKindDialog`, damit die Überschrift dieselben trägt.
- *  Die TCP-Weiterleitung fehlt hier: sie ist kein Dienst und hat ein eigenes
- *  Formular. */
 /** Symbol und ein Satz unter dem Titel: dieselben wie in der Auswahl davor (`TargetKindDialog`). */
 const KIND_HEAD: Record<ServiceKind, { icon: typeof Globe; sub: string }> = {
   proxy: { icon: Globe, sub: msgid('Eine Domain auf ein Ziel, mit Zertifikat.') },
@@ -116,13 +113,11 @@ const KIND_TITLES: Record<ServiceKind, { create: string; edit: string }> = {
   redirect: { create: msgid('HTTP-Weiterleitung anlegen'), edit: msgid('HTTP-Weiterleitung bearbeiten') },
 };
 
-/**
- * Wer die Domains aufrufen darf. Drei Zustände und eine Frage, statt eines
- * Schlosses je Domainzeile, eines Umschalters für die Art und eines Satzes
- * darunter: so stand die Art der Sperre auch dann im Formular, wenn gar nichts
- * gesperrt war.
- */
+/** Wer die Domains aufrufen darf. */
 type Access = 'open' | 'users' | 'ip' | 'password';
+
+/** So lange wartet der Knopf zum Absenden auf den DNS-Anbieter. */
+const DNS_PATIENCE_MS = 3_000;
 
 type FormTab = 'domains' | 'ziel' | 'schutz' | 'erweitert';
 
@@ -282,8 +277,8 @@ export default function ServiceFormModal({
     edit?.service.scope ?? firstSelectable(scopeOptions, [source?.scope, defaultScope])
   );
   /**
-   * Welcher DNS-Anbieter die Challenge setzt. Nur nötig, sobald eine
-   * Wildcard unter den Domains ist: HTTP-01 stellt sie nicht aus.
+   * Welcher DNS-Anbieter die Challenge setzt. Nur nötig, wo es über DNS geht
+   * (`dnsHookNeeded`): bei einer Wildcard und in einer internen Installation.
    *
    * Er ist NICHT Teil von `CreateServiceInput` und wird deshalb auch beim
    * Bearbeiten nicht vorbelegt — er steht in keiner Zeile von `haproxy.cfg`,
@@ -622,8 +617,7 @@ export default function ServiceFormModal({
    * und eines fällig wäre — beim Anlegen immer, beim Bearbeiten nur bei
    * geänderten Domains. DNS-01 ist es bei einer Wildcard und bei jeder Domain
    * einer internen Installation (`needsDnsChallenge`, dieselbe Regel wie in der
-   * Route). Die Liste kommt aus der Probe: welche Hooks Strix kennt, steht
-   * in dessen Konfiguration, und Strix hält die Zugangsdaten nicht selbst. */
+   * Route). Die Liste kommt vom Server: es sind die Anbieter mit hinterlegtem Zugang. */
   const healthcheckAllowed = healthcheckPossible(input.domains);
   const selectedProxy = proxies.find((p) => p.$id === serverId) ?? null;
   const hasWildcard = input.domains.some(isWildcardDomain);
@@ -774,12 +768,20 @@ export default function ServiceFormModal({
   const dnsQueryKey = domainsKey.split(',').filter(Boolean).join(',');
   const dnsChecking = dnsQueryKey !== '' && dnsMatchesKey !== dnsQueryKey;
   const dnsPending = dnsChecking ? input.domains.map(normalizeDomain).filter(Boolean) : [];
-
+  /** Für welche Eingabe der DNS-Anbieter zu lange braucht: dann geht es ohne ihn weiter. */
+  const [dnsSlowKey, setDnsSlowKey] = useState('');
+  useEffect(() => {
+    if (!dnsChecking) return;
+    const timer = setTimeout(() => setDnsSlowKey(dnsQueryKey), DNS_PATIENCE_MS);
+    return () => clearTimeout(timer);
+  }, [dnsChecking, dnsQueryKey]);
+  const dnsSlow = dnsChecking && dnsSlowKey === dnsQueryKey;
   /**
-   * Worauf die Domain gerade zeigt, in einem Satz. Löst sie nicht auf und kann
-   * Strix den Eintrag setzen, ist das der Vorschlag dazu: der Schalter daneben
-   * steht dann schon an.
+   * Wer an einem Ziel etwas anderes als die Domains ändert, wartet nicht auf den DNS-Anbieter. Speichert
+   * er vor dessen Antwort, setzt Strix auch keinen Eintrag, von dem nichts zu sehen war (`dnsDomains`).
    */
+  const dnsBlocks = dnsChecking && !dnsSlow && (!edit || certNeeded);
+
   /**
    * Löst die Domain schon auf, ohne in der angebundenen Zone zu stehen, kommt
    * die Antwort von woanders, meist vom DNS-Server im eigenen Netz. Ein Eintrag
@@ -797,6 +799,7 @@ export default function ServiceFormModal({
     return dnsWanted[match.domain] ?? !resolvesElsewhere(match);
   }
 
+  /** Worauf die Domain gerade zeigt, in einem Satz. */
   function resolutionText(match: DomainMatch): string | null {
     const resolution = match.resolution;
     if (!resolution) return null;
@@ -826,9 +829,9 @@ export default function ServiceFormModal({
     }
   }
   /** Was mitgeschickt wird: möglich, noch nicht vorhanden und gewählt (siehe `dnsChosen`). */
-  const dnsDomains = dnsRows
-    .filter((m) => m.plan && !m.existing && !m.error && dnsChosen(m))
-    .map((m) => m.domain);
+  const dnsDomains = dnsChecking
+    ? [] // Die Antwort gehört noch zur vorigen Eingabe.
+    : dnsRows.filter((m) => m.plan && !m.existing && !m.error && dnsChosen(m)).map((m) => m.domain);
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -948,7 +951,7 @@ export default function ServiceFormModal({
       ? { tone: 'warning', text: missing }
       : null;
   /** Ob der Knopf zum Anlegen oder Speichern frei ist: dieselbe Bedingung wie bisher. */
-  const submitReady = !inputError && !surfaceError && !accessError && !dnsChecking;
+  const submitReady = !inputError && !surfaceError && !accessError && !dnsBlocks;
 
   /**
    * Was zu den Domains zu sagen oder zu entscheiden ist: Zertifikat und DNS. Steht in der
@@ -983,10 +986,8 @@ export default function ServiceFormModal({
         )}
 
         {/* ── DNS-Anbieter ──
-            Nur da, wenn eine Wildcard im Spiel ist. Ein Feld, das immer
-            dasteht und meistens nichts tut, ist keine Auskunft; dieses
-            sagt schon durch sein Erscheinen, dass die Challenge jetzt
-            über DNS läuft. */}
+            Nur da, wenn das Zertifikat über DNS ausgestellt wird: bei einer
+            Wildcard und in einer internen Installation. */}
         {dnsHookNeeded && (
           <div className="form-group">
             <label className="form-label">
@@ -1022,13 +1023,6 @@ export default function ServiceFormModal({
           </div>
         )}
 
-        {/* Der Hinweis zu Wildcards stand hier als Vorgabe und galt
-            damit für jeden Eintrag — die meisten haben gar keine. Eine
-            Erklärung, die immer dasteht, liest nach dem dritten Mal
-            niemand mehr, auch nicht das eine Mal, in dem sie gilt.
-            Deshalb erscheint sie erst, wenn wirklich eine Wildcard in
-            der Liste steht. Der Satz zur Sperre bleibt davon
-            unberührt. */}
         {/* ── DNS ──
             Je Domain eine Zeile: worauf sie gerade auflöst, und liegt
             sie in einer Zone, die hier eingerichtet ist, der Schalter
@@ -1069,6 +1063,11 @@ export default function ServiceFormModal({
                   </span>
                 </div>
               ))}
+              {dnsSlow && (!edit || certNeeded) && (
+                <div className="alert alert-warning">
+                  {t('Der DNS-Anbieter antwortet nicht. Speichern geht trotzdem, einen DNS-Eintrag setzt Strix dann nicht.')}
+                </div>
+              )}
               {dnsPending.length === 0 && dnsShown.map((match) => {
                 const resolution = resolutionText(match);
                 if (!match.zone) {
@@ -1187,13 +1186,13 @@ export default function ServiceFormModal({
     </>
   );
 
-  /** Ein Feld für „Leitet an“: eine eingefügte Adresse mit Schema sagt gleich, was das Ziel spricht. */
   /** Antwortet das Ziel mit HTTPS, stellt sich ein neuer Eintrag darauf ein. Einen bestehenden
    *  ändert niemand nebenbei: dort steht die Auskunft am Feld. */
   const adoptHttps = () => {
     if (!editingId) setBackendTls((current) => (current === 'off' ? 'insecure' : current));
   };
 
+  /** Eine eingefügte Adresse mit Schema sagt gleich, was das Ziel spricht. */
   function setTarget(index: number, value: string) {
     const url = /^(https?):\/\/([^/]*)/i.exec(value.trim());
     if (url) setBackendTls(url[1].toLowerCase() === 'https' ? (backendTls === 'off' ? 'insecure' : backendTls) : 'off');
@@ -1201,12 +1200,7 @@ export default function ServiceFormModal({
   }
 
   return (
-  <Overlay
-    onClick={(e) => e.target === e.currentTarget && !saving && onClose()}
-  >
-    {/* Über die volle Breite: der Dialog trägt zwei Spalten mit Listen darin,
-        und bei 1040px stand in jeder Zeile ein Eingabefeld auf halber Breite
-        neben viel Nichts. Die Grenze ist der Bildschirm, nicht eine Zahl. */}
+  <Overlay onDismiss={() => !saving && onClose()}>
     <div className={simple ? 'modal' : 'modal modal-form'}>
       <div className="modal-header form-wizard-head">
         <span className="form-wizard-icon">
@@ -1237,18 +1231,13 @@ export default function ServiceFormModal({
       </div>
       <form onSubmit={handleSubmit}>
         <div className="modal-body">
-          {/* Dass der Eintrag in einem Zug ersetzt wird, stand hier als Satz —
-              er beschrieb, wie das Werkzeug arbeitet, und nicht, was jemand
-              entscheiden muss. Übrig bleibt der Hinweis, der eine Folge hat:
-              geänderte Domains kosten ein neues Zertifikat. */}
           {editingId && certNeeded && (
             <div className="alert alert-info">
               {t('Die Domains ändern sich. Dafür wird ein neues Zertifikat beantragt.')}
             </div>
           )}
 
-          {/* Vier Reiter statt einer langen Seite, wie unter Einstellungen.
-              Alles bleibt im Zustand des Formulars: ein Wechsel verliert
+          {/* Alles bleibt im Zustand des Formulars: ein Wechsel verliert
               nichts, und gespeichert wird immer der ganze Eintrag. */}
           {!simple && <FormSteps steps={steps} value={tab} onChange={setTab} />}
 
@@ -1313,13 +1302,8 @@ export default function ServiceFormModal({
                   <span className="form-hint">{t('Noch keine Gruppe. Gruppen legt man unter „Ziele“ an.')}</span>
                 )}
 
-                {/* Die Hauptdomain steht in ihrem eigenen Feld und nicht als
-                    erste Zeile einer Liste. Vorher trug jede Zeile eine Pille
-                    („Hauptdomain" grün, „Alias" grau): eine Farbe für eine
-                    Position, und die graue Pille wiederholte sich pro Zeile,
-                    ohne etwas zu sagen. Was die erste Domain besonders macht,
-                    ist ohnehin keine Marke, sondern dass sie nicht wegfallen
-                    kann — genau das sagt ein eigenes Feld ohne X daneben. */}
+                {/* Ein eigenes Feld ohne X und nicht die erste Zeile der Liste:
+                    die Hauptdomain kann nicht wegfallen. */}
                 <div className="form-group">
                   <label className="form-label">
                     {t('Hauptdomain')}
@@ -1400,12 +1384,7 @@ export default function ServiceFormModal({
 
               {tab === 'ziel' && (<>
               {/* ── Wohin ──
-                  Der Abschnitt, in dem sich die drei Formulare unterscheiden.
-                  Es gibt keinen Umschalter mehr: was für eine Sorte Eintrag das
-                  ist, steht beim Anlegen in der Auswahl davor und beim
-                  Bearbeiten im Eintrag selbst (`serviceKind`). Ein Dropdown
-                  „Wohin die Domains gehen" mitten im Formular hieß, dass jeder
-                  erst an den Feldern vorbeiscrollte, die er gar nicht braucht. */}
+                  Der Abschnitt, in dem sich die drei Formulare unterscheiden. */}
               <section className="form-section">
                 <div className="form-section-head">
                   <span className="form-section-icon">
@@ -1716,11 +1695,8 @@ export default function ServiceFormModal({
                       </div>
                     </div>
                     {/* `label` und nicht `span`: das eigentliche Kästchen ist
-                        unsichtbar (opacity 0, 0×0), geklickt wird der Slider
-                        darüber. Ohne ein Label, das den Klick weiterreicht, ist
-                        der Schalter tot — genau das war er hier. Die anderen
-                        Schalter der App stehen INNERHALB eines `label`, deshalb
-                        fiel es nur an dieser Stelle auf. */}
+                        unsichtbar, und nur ein Label reicht den Klick auf den
+                        Slider weiter. */}
                     <label className="toggle-switch">
                       <input
                         type="checkbox"
@@ -2002,12 +1978,6 @@ export default function ServiceFormModal({
                 />
               )}
 
-              {/* Die Meldung der Validierung steht am Fuß des Formulars, wo der
-                  Blick beim Ausfüllen ohnehin endet. Hier standen einmal eine
-                  Konfigurations-Übersicht und eine Checkliste — beide haben
-                  wiederholt, was in den Feldern darüber schon steht. */}
-              {/* Erst, wenn eine Domain dasteht: ein leeres Formular ist nicht
-                  falsch ausgefüllt, sondern noch gar nicht. */}
             </div>
           </div>
           )}
@@ -2023,9 +1993,8 @@ export default function ServiceFormModal({
         )}
         {/* Anlegen und Speichern gehen aus jedem Schritt, sobald nichts mehr
             fehlt: Zugriff und Erweitert sind Zusätze, durch die niemand klicken
-            muss. Solange die DNS-Abfrage läuft, stammt `dnsDomains` von der
-            vorigen Eingabe (`submitReady`): der Eintrag einer eben getippten
-            Domain fiele beim Speichern weg. */}
+            muss. Auf die DNS-Abfrage wartet der Knopf kurz (`dnsBlocks`): der
+            Eintrag einer eben getippten Domain fiele beim Speichern sonst weg. */}
         {simple ? (
           <div className="modal-footer form-wizard-foot">
             <button type="button" className="btn btn-ghost" onClick={() => setSimple(false)} disabled={saving}>
@@ -2036,7 +2005,7 @@ export default function ServiceFormModal({
               <button type="button" className="btn btn-secondary" onClick={onClose} disabled={saving}>
                 {t('Abbrechen')}
               </button>
-              <button type="submit" className="btn btn-primary" disabled={saving || dnsChecking}>
+              <button type="submit" className="btn btn-primary" disabled={saving || dnsBlocks}>
                 {saving && <Loader2 size={16} className="spin" />}
                 {t('Anlegen')}
               </button>

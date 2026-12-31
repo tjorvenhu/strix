@@ -110,7 +110,7 @@ export interface LockTexts {
   submit: string | null;
 }
 
-export const PAGE_MODES = ['standard', 'designed', 'custom'] as const;
+const PAGE_MODES = ['standard', 'designed', 'custom'] as const;
 
 export type PageMode = (typeof PAGE_MODES)[number];
 
@@ -152,7 +152,7 @@ export function isDefaultDesign(design: PageDesign): boolean {
 }
 
 /** Ob Farben, Logo, Name, Fußzeile oder ein Text von der Vorgabe abweichen. Sprache und Art zählen nicht. */
-export function hasOwnDesign(design: Pick<PageDesign, 'colors' | 'logo' | 'brand' | 'footer' | 'errors' | 'lock'>): boolean {
+function hasOwnDesign(design: Pick<PageDesign, 'colors' | 'logo' | 'brand' | 'footer' | 'errors' | 'lock'>): boolean {
   const base = defaultPageDesign();
   const fields = (d: typeof design) => JSON.stringify([d.colors, d.logo, d.brand, d.footer, d.errors, d.lock]);
   return fields(design) !== fields(base);
@@ -314,7 +314,7 @@ function readColor(value: unknown, name: string, t: T): { value: string | null }
 }
 
 /** Ein Logo, das in keine Seite passen kann, schon vor dem Entpacken. */
-export function logoTooLargeMessage(locale: Locale = DEFAULT_LOCALE): string {
+function logoTooLargeMessage(locale: Locale = DEFAULT_LOCALE): string {
   return createTranslator(locale).t(
     'Das Logo ist zu groß. Die ganze Seite darf samt Logo höchstens {max} Bytes haben.',
     { max: formatNumber(locale, PAGE_MAX_BYTES) }

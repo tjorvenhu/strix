@@ -24,7 +24,7 @@
 import type { AuditEntry } from './read';
 
 /** Die Facilities, die zur Wahl stehen, mit ihrem Wert nach RFC 5424. */
-export const SYSLOG_FACILITIES = {
+const SYSLOG_FACILITIES = {
   auth: 4,
   authpriv: 10,
   daemon: 3,

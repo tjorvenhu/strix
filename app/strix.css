@@ -23,9 +23,8 @@
 .strix-flag-detail { flex: 0 0 100%; min-width: 0; }
 
 /* ── Schritte eines Laufs ──
- * Untereinander, mit Ergebnis je Schritt. Die Reihe aus Kreisen (`.run-steps`)
- * passt hier nicht: ein Update hat je Bestandteil andere Schritte, und jeder
- * trägt einen Text, der gelesen werden soll. */
+ * Untereinander, mit Ergebnis je Schritt: jeder trägt einen Text, der gelesen
+ * werden soll. */
 .strix-steps { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; }
 
 .strix-step { display: flex; align-items: flex-start; gap: 8px; font-size: 0.8125rem; line-height: 1.45; }
@@ -56,13 +55,15 @@
 .table tr.strix-run-detail:hover td { background: var(--surface-muted); padding-top: 1rem; padding-bottom: 1rem; }
 
 /* ── Übersicht ──
- * Zwei Karten nebeneinander, die breite links. `.dash-cols` ist für genau vier
- * gleich breite gedacht. */
-.strix-cols { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: var(--gap); }
+ * Zwei Karten nebeneinander, die breite links. Drei Spalten, von denen sie zwei nimmt, und nicht
+ * `2fr 1fr`: das verteilt den Abstand anders, und die Kante läge neben der der Kacheln darüber. */
+.strix-cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--gap); }
+.strix-cols > :first-child { grid-column: span 2; }
 
 /* Darunter wird die breite Spalte zu schmal für ihre Tabelle. */
 @media (max-width: 1240px) {
   .strix-cols { grid-template-columns: minmax(0, 1fr); }
+  .strix-cols > :first-child { grid-column: auto; }
 }
 
 /* Symbol und Name eines Bestandteils in der ersten Spalte. */
@@ -83,8 +84,9 @@
 /* ── Live-Kennzahlen (Übersicht und Statistik) ──
  * Sechs Kacheln: in voller Breite eine Reihe, darunter drei und zwei Spalten,
  * nie fünf und eine. Die Breite misst der Abschnitt selbst, die Seitenleiste
- * nimmt der Seite je nach Fenster unterschiedlich viel. */
-.live-kpis { container-type: inline-size; }
+ * nimmt der Seite je nach Fenster unterschiedlich viel. Dasselbe Raster haben die anderen
+ * Kennzahlen dieser Seiten (`.kpis-six`): so stehen ihre Kanten untereinander. */
+.live-kpis, .kpis-six { container-type: inline-size; }
 
 .live-kpis-head {
   display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px;
@@ -104,14 +106,14 @@
 
 .live-kpis-dot.is-stale { background: var(--warning); }
 
-.live-kpi-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gap); }
+.kpi-six-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gap); }
 
 @container (min-width: 560px) {
-  .live-kpi-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .kpi-six-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 
 @container (min-width: 1040px) {
-  .live-kpi-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .kpi-six-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 }
 
 /* Die Verlaufslinie steht am Fuß der Kachel, bis an ihren Rand. */
@@ -337,7 +339,6 @@
 /* Das Zeichen eines DNS-Anbieter, in der Auswahl und neben seinem Namen. */
 .strix-provider-logo { flex-shrink: 0; border-radius: var(--radius); }
 /* Das Zeichen von HAProxy neben dem Namen (components/BrandLogo.tsx). */
-.strix-brand { display: inline-flex; align-items: center; gap: 6px; }
 .strix-brand-logo { flex-shrink: 0; border-radius: var(--radius); vertical-align: -3px; }
 .form-section-title .strix-brand-logo,
 .strix-switch-text .strix-brand-logo,
@@ -520,30 +521,6 @@
 /* Reiter im Dialog eines Ziels (ServiceFormModal). */
 .form-tabs { flex-wrap: wrap; margin-bottom: 16px; }
 
-/* Fünf Kennzahlen in vollen Reihen: fünf nebeneinander, sonst drei und zwei
-   (die zwei teilen sich die Breite), auf dem Handy zwei, zwei und eine breite.
-   Nie eine einzelne Kachel allein in der letzten Reihe neben leerem Platz. */
-.strix-kpis-5 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
-.strix-kpis-5 > * { grid-column: span 2; }
-.strix-kpis-5 > :nth-child(n + 4) { grid-column: span 3; }
-@media (min-width: 1400px) {
-  .strix-kpis-5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-  .strix-kpis-5 > *, .strix-kpis-5 > :nth-child(n + 4) { grid-column: auto; }
-}
-@media (max-width: 640px) {
-  .strix-kpis-5 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .strix-kpis-5 > *, .strix-kpis-5 > :nth-child(n + 4) { grid-column: auto; }
-  .strix-kpis-5 > :last-child { grid-column: 1 / -1; }
-}
-
-/* Acht Kennzahlen in vollen Reihen: acht, vier, zwei oder eine je Reihe. Das
-   Raster von `.kpi-grid` füllt nach Breite und ließe sonst zwei einzelne
-   Kacheln in der zweiten Reihe stehen. */
-.strix-kpis-8 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-@media (min-width: 1760px) { .strix-kpis-8 { grid-template-columns: repeat(8, minmax(0, 1fr)); } }
-@media (max-width: 760px) { .strix-kpis-8 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 360px) { .strix-kpis-8 { grid-template-columns: minmax(0, 1fr); } }
-
 /* ── Hauptspalte und Seitenspalte ──
  * Für jede Seite, auf der etwas Langes (Liste, Tabelle) neben Kurzem (Zustand,
  * Erklärung) steht. Die Hauptspalte nimmt den Platz, die Seitenspalte bleibt
@@ -563,12 +540,7 @@
 .strix-side { display: flex; flex-direction: column; gap: var(--gap); min-width: 0; }
 /* Beide Spalten enden auf derselben Höhe: die letzte Karte der kürzeren nimmt den Rest. */
 .strix-side > .card:last-child, .strix-stack > .card:last-child { flex: 1 0 auto; }
-/* Dasselbe gespiegelt: die schmale Spalte steht links.
-   Sie wird mit dem Platz schmaler (260 bis 340 px) und bleibt deshalb länger
-   neben der Hauptspalte stehen: drei ungleich hohe Karten nebeneinander über
-   einer Liste sähen zerrissen aus. */
-.strix-side-main { display: grid; grid-template-columns: clamp(260px, 30%, 340px) minmax(0, 1fr); gap: var(--gap); }
-.strix-main-side > .card, .strix-side-main > .card, .strix-side > .card { margin: 0; min-width: 0; }
+.strix-main-side > .card, .strix-side > .card { margin: 0; min-width: 0; }
 /* Mehrere Karten in der Hauptspalte, untereinander (Protokoll, Weiterleitung). */
 .strix-stack { display: flex; flex-direction: column; gap: var(--gap); min-width: 0; }
 .strix-stack > .card { margin: 0; min-width: 0; }
@@ -576,15 +548,6 @@
   .strix-main-side { grid-template-columns: minmax(0, 1fr); }
   .strix-main-side > .strix-side { flex-flow: row wrap; }
   .strix-main-side > .strix-side > .card { flex: 1 1 280px; }
-}
-/* Schmal: alles untereinander. Die erste kurze Karte (Status) bleibt oben,
-   dann die Hauptkarte, dann der Rest. Sonst stünde die Liste unter drei Karten. */
-@container (max-width: 720px) {
-  .strix-side-main { grid-template-columns: minmax(0, 1fr); }
-  .strix-side-main > .strix-side { display: contents; }
-  .strix-side-main > .strix-side > .card:first-child { order: 1; }
-  .strix-side-main > .card { order: 2; }
-  .strix-side-main > .strix-side > .card:not(:first-child) { order: 3; }
 }
 /* Ein Schalter mit Spinner davor, solange die Änderung läuft. */
 .switch-busy { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
@@ -600,7 +563,6 @@
 .dash-section > .sys-block, .dash-section .live-kpis { margin-bottom: 0; }
 .dash-section-title { display: inline-flex; align-items: center; gap: 8px; font: 600 0.875rem/1.4 var(--font-sans); letter-spacing: -0.015em; color: var(--text); background: none; border: 0; padding: 0; cursor: pointer; }
 .dash-section-title > svg { color: var(--text-tertiary); }
-.dash-section-tools { margin-left: auto; display: inline-flex; gap: 2px; }
 .dash-layout-list { display: flex; flex-direction: column; gap: 6px; }
 .dash-layout-row { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--radius); }
 .dash-layout-row .dash-layout-name { flex: 1; min-width: 0; }
@@ -664,6 +626,7 @@
 .defense-row:hover .activity-row-name { color: var(--accent); }
 .defense-row:hover .viz-bars__go { color: var(--accent); transform: translateX(3px); }
 .defense-calm { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 0.875rem; }
+.card.defense-calm > * { margin-block: 0; }
 .defense-calm > svg { flex-shrink: 0; color: var(--accent); }
 .defense-calm > div { display: grid; flex: 1 1 14rem; gap: 0.125rem; min-width: 0; }
 .defense-calm strong { font-weight: 600; font-size: 0.875rem; }

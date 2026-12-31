@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { createHash } from 'node:crypto';
-import { pack, type BundleEntry, type Collected } from '@/lib/sync/bundle';
+import { describeState, pack, type BundleEntry, type Collected } from '@/lib/sync/bundle';
 import type { ApplyResult } from '@/lib/sync/apply-core';
 import type { DataApplyResult } from '@/lib/sync/data-apply';
 import { dataFingerprint, type SyncData } from '@/lib/sync/data';
@@ -106,16 +106,15 @@ vi.mock('@/lib/ssh', () => ({ sshExec: vi.fn() }));
 const { acceptBundle, currentApply } = await import('@/lib/sync/apply');
 const { applyUnpacked } = await import('@/lib/sync/apply-core');
 
-function bundle(seq: number, sender = PRIMARY, data: SyncData | null = null): Buffer {
+async function bundle(seq: number, sender = PRIMARY, data: SyncData | null = null): Promise<Buffer> {
   const content = Buffer.from('global\n');
   const entry: BundleEntry = { root: 'haproxy', path: 'haproxy.cfg', type: 'file', mode: 0o644, size: content.length, sha256: createHash('sha256').update(content).digest('hex') };
   const collected: Collected = { entries: [entry], contents: new Map([['haproxy:haproxy.cfg', content]]), roots: ['haproxy'], skipped: [] };
-  return pack({ seq, sender }, collected, data).bundle;
+  return (await pack(seq, describeState(sender, collected, data))).bundle;
 }
 
 const DATA_OK: DataApplyResult = {
   ok: true,
-  dbOk: true,
   steps: [{ label: 'Konten übernommen', ok: true, detail: '2 Konten, 1 neu' }],
   changes: ['Konten: 2 Konten, 1 neu'],
   localFingerprint: 'e'.repeat(64),
@@ -145,7 +144,7 @@ beforeEach(async () => {
 
 describe('ein Paket annehmen', () => {
   it('nimmt das erste an, bindet sich an den Absender und merkt sich den Stand', async () => {
-    const answer = await acceptBundle(bundle(100));
+    const answer = await acceptBundle(await bundle(100));
     expect(answer).toEqual({ ok: true, accepted: true, seq: 100 });
     await settled();
 
@@ -159,7 +158,7 @@ describe('ein Paket annehmen', () => {
   it('antwortet, bevor angewendet ist', async () => {
     // Das Neuladen kann länger dauern, als eine Anfrage wartet.
     state.release = () => undefined;
-    const answer = await acceptBundle(bundle(100));
+    const answer = await acceptBundle(await bundle(100));
     expect(answer).toMatchObject({ ok: true, accepted: true });
     expect(currentApply()).toMatchObject({ seq: 100, state: 'running' });
     // Vorher wird der bisherige Stand festgehalten, erst dann beginnt das Anwenden.
@@ -172,7 +171,7 @@ describe('ein Paket annehmen', () => {
 
   it('merkt sich nach einem gescheiterten Anwenden keinen neuen Stand', async () => {
     state.result = { ok: false, steps: [{ label: 'Konfiguration prüfen', ok: false, detail: 'unknown keyword' }], localFingerprint: null, changed: false };
-    await acceptBundle(bundle(100));
+    await acceptBundle(await bundle(100));
     await settled();
     expect(currentApply()).toMatchObject({ state: 'error', error: 'Konfiguration prüfen: unknown keyword' });
     expect(state.settings.applied).toBeNull();
@@ -187,7 +186,7 @@ describe('ein Paket annehmen', () => {
 describe('der Datenteil eines Pakets', () => {
   it('wird nach den Dateien eingesetzt, und der Knoten merkt sich seine Fingerabdrücke', async () => {
     const data = sampleSyncData();
-    await acceptBundle(bundle(100, PRIMARY, data));
+    await acceptBundle(await bundle(100, PRIMARY, data));
     await settled();
 
     expect(state.dataCalls).toEqual([data]);
@@ -204,7 +203,7 @@ describe('der Datenteil eines Pakets', () => {
 
   it('fehlt in einem Paket nur mit Dateien: dann bleibt, was der Knoten zuletzt übernommen hat', async () => {
     state.settings.applied = { seq: 50, dataFingerprint: 'd'.repeat(64), localDataFingerprint: 'e'.repeat(64) };
-    await acceptBundle(bundle(100));
+    await acceptBundle(await bundle(100));
     await settled();
     expect(state.dataCalls).toEqual([]);
     expect(state.settings.applied).toMatchObject({ seq: 100, dataFingerprint: 'd'.repeat(64), localDataFingerprint: 'e'.repeat(64) });
@@ -213,13 +212,12 @@ describe('der Datenteil eines Pakets', () => {
   it('gilt als nicht übernommen, wenn ein Teil scheitert, die Dateien aber gelten', async () => {
     state.dataResult = {
       ok: false,
-      dbOk: false,
       steps: [{ label: 'Konten übernehmen', ok: false, detail: 'Datenbank nicht erreichbar' }],
       changes: [],
       localFingerprint: null,
     } satisfies DataApplyResult;
     const data = sampleSyncData();
-    await acceptBundle(bundle(100, PRIMARY, data));
+    await acceptBundle(await bundle(100, PRIMARY, data));
     await settled();
 
     expect(currentApply()).toMatchObject({ state: 'error', error: 'Konten übernehmen: Datenbank nicht erreichbar' });
@@ -232,7 +230,7 @@ describe('der Datenteil eines Pakets', () => {
   it('wird auch eingesetzt, wenn HAProxy die Dateien ablehnt', async () => {
     // Ein entferntes Konto soll nicht daran hängen, ob eine haproxy.cfg hier lädt.
     state.result = { ok: false, steps: [{ label: 'Konfiguration prüfen', ok: false, detail: 'unknown keyword' }], localFingerprint: null, changed: false };
-    await acceptBundle(bundle(100, PRIMARY, sampleSyncData()));
+    await acceptBundle(await bundle(100, PRIMARY, sampleSyncData()));
     await settled();
     expect(state.dataCalls).toHaveLength(1);
     expect(currentApply()).toMatchObject({ state: 'error', error: 'Konfiguration prüfen: unknown keyword' });
@@ -244,7 +242,7 @@ describe('ein Paket ablehnen', () => {
   it('dessen Datenteil niemanden mehr hereinließe', async () => {
     const data = sampleSyncData();
     data.accounts.accounts.forEach((account) => (account.password = null));
-    const answer = await acceptBundle(bundle(100, PRIMARY, data));
+    const answer = await acceptBundle(await bundle(100, PRIMARY, data));
     expect(answer).toMatchObject({ ok: false, code: 'invalid', detail: expect.stringContaining('kein Konto mit Passwort') });
     expect(state.runs).toEqual([]);
     expect(state.dataCalls).toEqual([]);
@@ -253,7 +251,7 @@ describe('ein Paket ablehnen', () => {
   it.each(['primary', 'single'] as const)('als %s: dieser Knoten ist kein Folgeknoten', async (role) => {
     // Zwei Hauptknoten: der alte kommt zurück, während dieser befördert wurde.
     state.settings.role = role;
-    const answer = await acceptBundle(bundle(100));
+    const answer = await acceptBundle(await bundle(100));
     expect(answer).toMatchObject({ ok: false, code: 'not_replica' });
     await settled();
     expect(state.runs).toEqual([]);
@@ -264,7 +262,7 @@ describe('ein Paket ablehnen', () => {
 
   it('von einem anderen Hauptknoten als dem, an den er gebunden ist', async () => {
     state.settings.primary = { nodeId: '9'.repeat(32), name: 'proxy09' };
-    const answer = await acceptBundle(bundle(100));
+    const answer = await acceptBundle(await bundle(100));
     expect(answer).toMatchObject({ ok: false, code: 'other_primary' });
     expect(state.runs).toEqual([]);
     expect(state.settings.rejected).toMatchObject({ code: 'other_primary', name: 'proxy01' });
@@ -274,22 +272,22 @@ describe('ein Paket ablehnen', () => {
   it('das nicht neuer ist als das zuletzt übernommene', async () => {
     // Ein mitgeschnittenes Paket soll den Knoten nicht auf einen früheren Stand zurückstellen.
     state.settings.applied = { seq: 100 };
-    expect(await acceptBundle(bundle(100))).toMatchObject({ ok: false, code: 'stale' });
-    expect(await acceptBundle(bundle(99))).toMatchObject({ ok: false, code: 'stale' });
-    expect(await acceptBundle(bundle(101))).toMatchObject({ ok: true, accepted: true });
+    expect(await acceptBundle(await bundle(100))).toMatchObject({ ok: false, code: 'stale' });
+    expect(await acceptBundle(await bundle(99))).toMatchObject({ ok: false, code: 'stale' });
+    expect(await acceptBundle(await bundle(101))).toMatchObject({ ok: true, accepted: true });
     await settled();
   });
 
   it('solange noch eines angewendet wird', async () => {
     state.release = () => undefined;
-    await acceptBundle(bundle(100));
-    expect(await acceptBundle(bundle(101))).toMatchObject({ ok: false, code: 'busy' });
+    await acceptBundle(await bundle(100));
+    expect(await acceptBundle(await bundle(101))).toMatchObject({ ok: false, code: 'busy' });
     state.release();
     await settled();
   });
 
   it('das von ihm selbst stammt', async () => {
-    const answer = await acceptBundle(bundle(100, { ...PRIMARY, nodeId: 'b'.repeat(32) }));
+    const answer = await acceptBundle(await bundle(100, { ...PRIMARY, nodeId: 'b'.repeat(32) }));
     expect(answer).toMatchObject({ ok: false, code: 'invalid' });
     expect(state.runs).toEqual([]);
   });

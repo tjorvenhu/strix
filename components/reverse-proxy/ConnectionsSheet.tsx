@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Activity, Hourglass, Plug, Users, X } from 'lucide-react';
 import { useApp } from '@/components/AppShell';
 import CountryFlag from '@/components/CountryFlag';
@@ -42,7 +42,6 @@ export default function ConnectionsSheet({
   const { t, plural, locale } = useT();
   const [data, setData] = useState<ConnectionsView | null>(null);
   const [error, setError] = useState('');
-  const panel = useRef<HTMLElement>(null);
 
   const load = useCallback(async () => {
     try {
@@ -59,15 +58,6 @@ export default function ConnectionsSheet({
   useMountedLoad(load);
   usePolling(load, POLL_MS);
 
-  useEffect(() => {
-    panel.current?.focus();
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
-
   function doing(group: ConnectionGroup): string {
     if (group.targets.length === 0) return t('Offen, gerade ohne Anfrage');
     return group.targets
@@ -83,8 +73,8 @@ export default function ConnectionsSheet({
   }
 
   return (
-    <Overlay className="sheet-overlay" onClick={(event) => event.target === event.currentTarget && onClose()}>
-      <section ref={panel} className="sheet" role="dialog" aria-modal="true" aria-label={t('Offene Verbindungen')} tabIndex={-1}>
+    <Overlay className="sheet-overlay" onDismiss={onClose} label={t('Offene Verbindungen')}>
+      <section className="sheet">
         <header className="sheet__head">
           <div className="sheet__heading">
             <h2 className="sheet__title">

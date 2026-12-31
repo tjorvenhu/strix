@@ -35,7 +35,7 @@
 
 import { X509Certificate, createPrivateKey, type KeyObject } from 'node:crypto';
 import { msg, type Message } from '../i18n/translate';
-import { shellEscape } from '../shell';
+import { buildCommand, shellEscape } from '../shell';
 import { isValidDomain } from './config';
 import { pemFileName, type AcmeCertificate } from './certs';
 
@@ -75,7 +75,7 @@ function fail(message: Message): UploadCheck {
 }
 
 /** Die DNS-Namen aus `subjectAltName` (`DNS:a.example, IP Address:…`). Node setzt sie in Anführungszeichen, wenn sie Sonderzeichen tragen. */
-export function sanDnsNames(subjectAltName: string | undefined): string[] {
+function sanDnsNames(subjectAltName: string | undefined): string[] {
   if (!subjectAltName) return [];
   return subjectAltName
     .split(/,\s*/)
@@ -210,22 +210,24 @@ export function isPemFileName(name: string): boolean {
   return /^[A-Za-z0-9_][A-Za-z0-9._-]*\.pem$/.test(name) && !name.includes('..');
 }
 
-const LISTING_MARK = '==> ';
+export const LISTING_MARK = '==> ';
 
 /**
  * Das erste Zertifikat jeder PEM-Datei, je mit `==> <name>` davor. Der
- * Schlüssel bleibt in der Datei: `awk` hört nach dem ersten Zertifikat auf.
+ * Schlüssel bleibt in der Datei: `awk` geht nach dem ersten Zertifikat weiter.
+ *
+ * Ein Prozess für alle Dateien, denn die Seite „Ziele" fragt das alle zwanzig
+ * Sekunden: mit einem je Datei dauerten hundert Zertifikate 160 ms, so 6 ms.
  */
 export function certListingCommand(dir: string): string {
-  const quoted = shellEscape(dir);
-  return (
-    `for f in ${quoted}/*.pem; do [ -f "$f" ] || continue; printf '${LISTING_MARK}%s\\n' "\${f##*/}"; ` +
-    `awk '/-----BEGIN CERTIFICATE-----/{p=1} p{print} /-----END CERTIFICATE-----/{if(p) exit}' "$f"; done`
-  );
+  const program =
+    `BEGINFILE { if (ERRNO) nextfile; n = split(FILENAME, part, "/"); print "${LISTING_MARK}" part[n]; p = 0 } ` +
+    '/-----BEGIN CERTIFICATE-----/ { p = 1 } p { print } /-----END CERTIFICATE-----/ { if (p) nextfile }';
+  return `${buildCommand(['awk', program])} ${shellEscape(dir)}/*.pem 2>/dev/null || true`;
 }
 
-/** Die Ausgabe von `certListingCommand` in Dateien zerlegen. */
-export function parseCertListing(raw: string): { file: string; pem: string }[] {
+/** Die Ausgabe eines Kommandos, das jeder Datei `==> <name>` voranstellt, in Dateien zerlegen. */
+export function parsePemListing(raw: string): { file: string; pem: string }[] {
   const entries: { file: string; pem: string }[] = [];
   let current: { file: string; lines: string[] } | null = null;
   for (const line of raw.split('\n')) {

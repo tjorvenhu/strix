@@ -14,7 +14,7 @@ import { addressInNetwork } from '../geoip/networks';
 import { msgid } from '../i18n/translate';
 import type { AccessProtection } from './config';
 import type { RequestEntry } from './log-view';
-import { PROBE_PATTERNS } from './shield';
+import { isFreePath, PROBE_PATTERNS } from './shield';
 import { ACCESS_BACKEND } from './user-lock';
 
 export type RejectionKind =
@@ -163,7 +163,7 @@ export function rejectionOf(entry: RequestEntry, context: RejectionContext): Rej
 /** Der Anfang des Pfads, den eine Ausnahme vorschlägt: ohne Parameter und nur, was in eine Regel darf. */
 export function exceptionPath(request: string | null): string {
   const path = (request ?? '').split('?')[0];
-  return /^\/[A-Za-z0-9._~!$&'()*+,;=:@/-]+$/.test(path) ? path : '';
+  return path !== '/' && isFreePath(path) ? path : '';
 }
 
 /** Dieselbe Adresse aus demselben Grund, zusammengefasst. */

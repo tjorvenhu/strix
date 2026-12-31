@@ -8,7 +8,7 @@
  *  - `database.sql`   die Datenbank von Strix (Konten, Einstellungen, Historie)
  *  - `data/`          `secrets.json`, der Schlüssel zu den verschlüsselten Werten
  *  - `haproxy/`       `/etc/haproxy`: Konfiguration, Zertifikate, Fehlerseiten
- *  - `.acme.sh/`      acme.sh mit Konto, Zertifikaten und Erneuerungseinträgen
+ *  - `.acme.sh/`      `/root/.acme.sh`: Konten, Zertifikate und Erneuerungseinträge
  *
  * Nicht im Archiv: das Log von HAProxy und die Abbilder.
  *
@@ -37,6 +37,11 @@
  * Er läuft im Postgres-Container, sein Ergebnis kommt in einen Zwischenordner
  * im Daten-Volume, und von dort nimmt es der Helfer.
  *
+ * Aus demselben Grund kommen auch `/etc/haproxy` und `/root/.acme.sh` erst dorthin,
+ * und zwar hinter der Sperre der Läufe: ein Vorgang oder ein Abgleich, der
+ * gleichzeitig Dateien tauscht, ließe `tar` scheitern oder einen halben Stand ins
+ * Archiv.
+ *
  * Schritte und Fehler stehen als deutscher Text im Lauf. Was keine Werte
  * einsetzt, ist ein Schlüssel (`msgid`), den die Seite übersetzt. Texte mit
  * Werten bleiben deutsch (docs/i18n.md).
@@ -53,6 +58,11 @@ import { dataPath } from '../paths';
 import { timeReached } from '../schedule-time';
 import { secrets } from '../secrets';
 import { engine, ownContainer } from '../docker';
+import { LOCAL_SERVER_ID } from '../helpers';
+import { withProxyLockLocal } from '../haproxy/provision';
+import { buildCommand } from '../shell';
+import { localExec } from '../ssh';
+import { ROOT_DIRS } from '../sync/bundle';
 import type { DbDoc, HaproxyStep, RunStatus, UpdateRun } from '../types';
 import { BACKUP_RUNS, getBackupSettings, readPassphrase } from './settings';
 import { MANIFEST_NAME, buildManifest, type BackupKind } from './manifest';
@@ -227,6 +237,9 @@ export const GPG_ENCRYPT_FLAGS =
   '--batch --yes --no-tty --quiet --no-symkey-cache --no-keyring --pinentry-mode loopback ' +
   '--symmetric --cipher-algo AES256 --s2k-mode 3 --s2k-digest-algo SHA512 --s2k-count 65011712 --compress-algo none';
 
+/** Was ins Archiv kommt, mit Namen: fehlt etwas davon, scheitert `tar`. */
+const MEMBERS = `${MANIFEST_NAME} database.sql data haproxy .acme.sh`;
+
 /**
  * Was der Helfer ausführt. Fester Text: Name, Anzahl und Ziel kommen über die
  * Umgebung herein und nie in den Text, der Ordner ist eine Einbindung.
@@ -256,9 +269,9 @@ export const HELPER_SCRIPT = [
   `  key="\${BACKUP_KEY_FILE:-/data/${KEY_FILE}}"`,
   '  if [ ! -s "$key" ]; then echo "Der Sicherungsschlüssel fehlt." >&2; exit 1; fi',
   '  gnupg="$(mktemp -d)"',
-  `  tar -czf - -C "/data/${STAGING}" . -C /etc haproxy -C /root .acme.sh | gpg --homedir "$gnupg" ${GPG_ENCRYPT_FLAGS} --passphrase-file "$key" -o "$tmp"`,
+  `  tar -czf - -C "/data/${STAGING}" ${MEMBERS} | gpg --homedir "$gnupg" ${GPG_ENCRYPT_FLAGS} --passphrase-file "$key" -o "$tmp"`,
   'else',
-  `  tar -czf "$tmp" -C "/data/${STAGING}" . -C /etc haproxy -C /root .acme.sh`,
+  `  tar -czf "$tmp" -C "/data/${STAGING}" ${MEMBERS}`,
   'fi',
   'mv "$tmp" "$dir/${BACKUP_NAME}"',
   // Älteste zuerst weg. Sortiert wird nach dem Zeitpunkt im Namen (`-k 3`) und nicht nach
@@ -337,6 +350,16 @@ export async function dumpDatabase(staging: string): Promise<number> {
     throw new Error(`pg_dump ist gescheitert: ${reason || 'die Schlusszeile fehlt'}`);
   }
   return fs.statSync(target).size;
+}
+
+/** Beide Ordner in den Zwischenordner, mit Rechten und Besitzern. Ein laufender Vorgang wird abgewartet. */
+export async function stageProxyFiles(staging: string, dirs: { haproxy: string; acme: string } = ROOT_DIRS): Promise<void> {
+  await withProxyLockLocal(LOCAL_SERVER_ID, async () => {
+    for (const [from, to] of [[dirs.haproxy, 'haproxy'], [dirs.acme, '.acme.sh']]) {
+      const copied = await localExec(buildCommand(['cp', '-a', '--', from, path.join(/*turbopackIgnore: true*/ staging, to)]), 5 * 60_000);
+      if (copied.code !== 0) throw new Error(`${from} ließ sich nicht kopieren: ${copied.stderr.trim().slice(-300)}`);
+    }
+  });
 }
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- Antworten der Engine */
@@ -433,6 +456,7 @@ export async function writeArchive(options: {
       encrypted: passphrase !== null,
     });
     fs.writeFileSync(path.join(staging, MANIFEST_NAME), `${JSON.stringify(manifest, null, 2)}\n`, { mode: 0o600 });
+    await stageProxyFiles(staging);
     await step(msgid('Schlüssel dazugelegt'), true);
 
     if (passphrase !== null) {
@@ -465,7 +489,7 @@ export async function writeArchive(options: {
     }
     return { location, fileName, sizeBytes, files };
   } finally {
-    // Der herausgeschriebene Stand der Datenbank soll nicht im Volume liegen bleiben.
+    // Der herausgeschriebene Stand samt privater Schlüssel soll nicht im Volume liegen bleiben.
     fs.rmSync(staging, { recursive: true, force: true });
     fs.rmSync(keyFile, { force: true });
   }

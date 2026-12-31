@@ -32,9 +32,9 @@
  */
 
 import { createHash, randomBytes } from 'node:crypto';
-import { sshExec } from '../ssh';
+import { sshExec, type SSHExecResult } from '../ssh';
 import { containerState, haproxyContainerName } from '../docker';
-import { getSSHConfig, getServer } from '../helpers';
+import { getSSHConfig } from '../helpers';
 import { buildCommand, withStdin, batchCommands, splitSections, shellEscape } from '../shell';
 import { ApiError } from '../api';
 import { germanText, msg, msgid, type Message } from '../i18n/translate';
@@ -57,6 +57,7 @@ import {
   type HaproxyService,
   type BackendServerState,
   isValidDomain,
+  isWildcardDomain,
   usesLockPages,
   supportsPasswordLock,
   supportsSystemCa,
@@ -81,7 +82,7 @@ import {
 import { FORMER_ADMIN_ACL, settleAdminIps } from './config';
 import { ACCESS_MARKER, INHERIT_USERS, syncAccess, usesUserLock } from './user-lock';
 import { accessContext } from '../auth/site-access';
-import { guessShield, parseShield, patternFile, SHIELD_DIR, SHIELD_FILES, usesShieldFiles } from './shield';
+import { guessShield, parseShield, patternFile, SHIELD_DIR, SHIELD_FILES, shieldOutdated, usesShieldFiles } from './shield';
 import { ensureBlocklists, fetchBlocklist } from './blocklist-fetch';
 import { renderBotPage } from './bot-page';
 import { getSettings } from '../settings';
@@ -131,7 +132,7 @@ import {
 } from './certs';
 import {
   certListingCommand,
-  parseCertListing,
+  parsePemListing,
   describePem,
   servedFiles,
   uploadedCertificates,
@@ -144,7 +145,6 @@ import {
   caReferenced,
   caUsers,
   listedCas,
-  parseCaListing,
   type BackendCa,
   type InspectedCa,
 } from './backend-ca';
@@ -183,7 +183,7 @@ import type { Server, HaproxyPhase } from '../types';
 import { assertProxyWritable, isReplica } from '../sync/role';
 import { explainAcmeFailure } from './acme-errors';
 import {
-  acmeStatus,
+  acmeReady,
   certificateExpired,
   configuredHooks,
   forgetCertificate,
@@ -192,6 +192,7 @@ import {
   newestCertificates,
 } from '../acme';
 import { certificateBundle } from '../acme/store';
+import { askStatsSocket } from './stats-socket';
 import { captureConfig } from './config-version-store';
 import { domainsWithoutCertificate, missingFilesMessage, referencedFiles } from './config-version-check';
 
@@ -226,10 +227,46 @@ const STAGING_CFG = `${HAPROXY_CFG}.strix-new`;
 const BACKUP_KEEP = 10;
 
 const SHORT_MS = 30_000;
+const STATS_MS = 3_000;
 /** Für `haproxy -c` und den Reload. HAProxy schlägt dabei jeden Zielnamen nach, und sind mehrere
  *  gerade nicht zu finden, dauert das. Mit kurzer Frist ließe sich dann gar nichts mehr ändern. */
 const CHECK_MS = 180_000;
-const RELOAD_MS = 60_000;
+/** Eine Länderliste hat bis zu sechs Megabyte. */
+const LISTS_MS = 60_000;
+
+/**
+ * Wie `sshExec`, aber eine Zeitüberschreitung ist ein Fehlschlag und kein Wurf. Für jeden Schritt,
+ * nach dem etwas zurückzustellen ist: ein Wurf überspränge den Rückweg.
+ */
+async function tryExec(
+  ssh: Awaited<ReturnType<typeof getSSHConfig>>,
+  command: string,
+  timeoutMs: number
+): Promise<SSHExecResult> {
+  try {
+    return await sshExec(ssh, command, timeoutMs);
+  } catch (err) {
+    return { code: 1, stdout: '', stderr: err instanceof Error ? err.message : String(err) };
+  }
+}
+
+/**
+ * Ob Listen auf der Platte neuer sind als das, was HAProxy geladen hat: geschrieben, und danach
+ * scheiterte Prüfung oder Neuladen. Der nächste Abgleich fände die Dateien schon in der neuen
+ * Fassung vor und lüde sie sonst nie. Am `globalThis`, weil Next dieses Modul je Bündel lädt.
+ */
+const lists = globalThis as typeof globalThis & { __strix_lists_unloaded?: boolean };
+
+export async function reloadProxy(ssh: Awaited<ReturnType<typeof getSSHConfig>>): Promise<SSHExecResult> {
+  const reload = await tryExec(ssh, buildCommand(RELOAD_ARGV), CHECK_MS);
+  if (reload.code === 0) lists.__strix_lists_unloaded = false;
+  return reload;
+}
+
+/** Ob HAProxy die Datei annimmt, die gerade gilt. */
+function checkProxy(ssh: Awaited<ReturnType<typeof getSSHConfig>>, file = HAPROXY_CFG): Promise<SSHExecResult> {
+  return tryExec(ssh, buildCommand(['haproxy', '-c', '-f', file]), CHECK_MS);
+}
 
 /* ── Ein Schreiber zur selben Zeit ──
  *
@@ -387,16 +424,6 @@ function assertNotReserved(id: string): void {
   }
 }
 
-/* ── Server auflösen ── */
-
-export async function getProxyServer(serverId: string): Promise<Server> {
-  const server = await getServer(serverId);
-  if (!server.roleReverseProxy) {
-    throw new ApiError(msg('Server "{name}" hat die Rolle "Reverse-Proxy" nicht.', { name: server.name }));
-  }
-  return server;
-}
-
 /* ── Lesen ── */
 
 export interface ProxyProbe {
@@ -411,8 +438,8 @@ export interface ProxyProbe {
    *  bezahlt hat, wäre verschenkt. */
   streams: HaproxyStream[];
   /** Was HAProxy über seine Backend-Server weiß. Leer heißt: kein Stats-Socket
-   *  in der Konfiguration, kein `socat` auf der Maschine, oder kein Server mit
-   *  Healthcheck — in allen drei Fällen ist der Zustand unbekannt. */
+   *  in der Konfiguration, keine Antwort oder kein Server mit Healthcheck. In
+   *  allen drei Fällen ist der Zustand unbekannt. */
   serverStates: BackendServerState[];
   /** Ob sich Zertifikate ausstellen und ablegen lassen. Sonst gibt es kein Anlegen. */
   acmeReady: boolean;
@@ -434,7 +461,7 @@ const PROBE = [
 ];
 
 /** Was Strix ausgestellt hat und erneuert (`lib/acme/store.ts`), auch nie durchgegangene Anträge. */
-async function probeCertificates(): Promise<AcmeCertificate[]> {
+export function readCertificates(): AcmeCertificate[] {
   return listCertificates().map(({ mainDomain, domains, keyLength, createdAt, renewAt }) => ({
     mainDomain,
     domains,
@@ -442,11 +469,6 @@ async function probeCertificates(): Promise<AcmeCertificate[]> {
     createdAt,
     renewAt,
   }));
-}
-
-/** Die Zertifikate einer Maschine für die Anzeige. */
-export async function readCertificates(): Promise<AcmeCertificate[]> {
-  return probeCertificates();
 }
 
 /**
@@ -467,7 +489,7 @@ async function probeListing(
   ssh: Awaited<ReturnType<typeof getSSHConfig>>
 ): Promise<{ file: string; pem: string }[] | null> {
   const res = await sshExec(ssh, certListingCommand(HAPROXY_CERT_DIR), SHORT_MS).catch(() => null);
-  return res ? parseCertListing(res.stdout) : null;
+  return res ? parsePemListing(res.stdout) : null;
 }
 
 /**
@@ -479,7 +501,7 @@ export async function readCertificateInventory(
   server: Server
 ): Promise<{ acme: AcmeCertificate[]; uploaded: UploadedCertificate[]; deployed: string[] | null }> {
   const ssh = await getSSHConfig(server);
-  const acme = await probeCertificates();
+  const acme = readCertificates();
   const listing = await probeListing(ssh);
   return {
     acme,
@@ -514,7 +536,7 @@ export async function readCoverage(server: Server): Promise<AcmeCertificate[]> {
  * damit für eine Domain mit hochgeladenem Zertifikat nichts beantragt wird.
  */
 async function probeCoverage(ssh: Awaited<ReturnType<typeof getSSHConfig>>): Promise<Coverage> {
-  const acme = await probeCertificates();
+  const acme = readCertificates();
   const listing = await probeListing(ssh);
   const uploaded = listing ? uploadedCertificates(listing, acme) : [];
   const now = Date.now();
@@ -689,28 +711,11 @@ export async function writeDnsCredentials(
 }
 
 /**
- * Der Zustand der Backend-Server, über den Stats-Socket.
- *
- * Eine zweite Runde, und zwar bewusst: der Pfad des Sockets steht in der
- * Konfiguration, die die erste Runde gerade erst geholt hat. Ihn zu raten wäre
- * die Alternative — `/run/haproxy/admin.sock` und `/var/run/haproxy.sock` sind
- * beide üblich, und geraten hieße, bei der Hälfte der Konfigurationen nichts
- * zu finden und das für „alles unten" zu halten.
- *
- * `socat` ist das übliche Werkzeug dafür und auf einem Proxy meist da; fehlt
- * es, gibt es eben keinen Zustand. Deshalb `|| true`: ein fehlendes Programm
- * ist hier kein Fehler, sondern eine Auskunft, die es nicht gibt.
+ * Der Zustand der Backend-Server, über den Stats-Socket. Leer heißt unbekannt. Der Pfad steht in
+ * der Konfiguration, die die Runde davor geholt hat, und wird nicht geraten.
  */
-async function probeServerStates(
-  ssh: Awaited<ReturnType<typeof getSSHConfig>>,
-  socket: string
-): Promise<BackendServerState[]> {
-  const res = await sshExec(
-    ssh,
-    `printf 'show stat\\n' | socat -t 2 stdio ${shellEscape(socket)} 2>/dev/null || true`,
-    SHORT_MS
-  ).catch(() => null);
-  return res ? parseStatsCsv(res.stdout) : [];
+async function probeServerStates(socket: string): Promise<BackendServerState[]> {
+  return parseStatsCsv(await askStatsSocket(socket, 'show stat', STATS_MS).catch(() => ''));
 }
 
 /**
@@ -748,8 +753,8 @@ export async function probeProxy(server: Server): Promise<ProxyProbe> {
     services: configReadable ? parseHaproxyConfig(raw) : [],
     // Mit den gemeinten Ports, auch während einer Probe (`trial-ports.ts`).
     streams: configReadable ? parseStreams(fromTrialPorts(raw)) : [],
-    serverStates: socket ? await probeServerStates(ssh, socket) : [],
-    acmeReady: certDir.trim() === 'ja' && acmeStatus().ready,
+    serverStates: socket ? await probeServerStates(socket) : [],
+    acmeReady: certDir.trim() === 'ja' && acmeReady(),
     dnsHooks: configuredHooks(),
     configReadable,
     raw,
@@ -852,7 +857,7 @@ export class StepLog {
 }
 
 /** Kürzt Werkzeugausgabe auf das, was in eine Meldung passt. */
-function tail(text: string, max = 600): string {
+export function tail(text: string, max = 600): string {
   const trimmed = text.trim();
   return trimmed.length > max ? `…${trimmed.slice(-max)}` : trimmed;
 }
@@ -861,52 +866,49 @@ function stamp(): string {
   return new Date().toISOString().replace(/[-:]/g, '').replace(/\..+$/, '').replace('T', '-');
 }
 
+/** Eine Datei, die `haproxy.cfg` nennt und die Strix aus seinem eigenen Stand erzeugt. */
+export interface OwnFile {
+  path: string;
+  content: string;
+}
+
+/** Welche dieser Dateien anders daliegen, als Strix sie heute schriebe, oder fehlen. */
+export async function staleFiles<T extends OwnFile>(
+  ssh: Awaited<ReturnType<typeof getSSHConfig>>,
+  files: readonly T[]
+): Promise<{ stale: T[]; present: Map<string, string> }> {
+  const sums = await sshExec(ssh, lockPageDigestCommand(files.map((file) => file.path)), SHORT_MS);
+  const present = parseDigests(sums.stdout);
+  return { stale: files.filter((file) => present.get(file.path) !== digestOf(file.content)), present };
+}
+
+/** Die Seiten der Passwortsperre und die Wartungsseite, im gespeicherten Design. */
+export function lockPageFiles(): OwnFile[] {
+  return lockPages().map((page) => ({ path: `${LOCK_PAGE_DIR}/${page.file}`, content: page.html }));
+}
+
 /**
- * Die Seiten der Passwortsperre auf die Maschine legen.
+ * Die Dateien, die HAProxy beim Laden liest, auf die Maschine legen.
  *
- * Die Regeln der Sperre verweisen auf drei Dateien, und HAProxy liest sie beim
- * Laden der Konfiguration ein. Fehlt eine, lehnt es die ganze Datei ab. Sie
- * müssen deshalb liegen, BEVOR `haproxy -c` läuft, und das stellt dieser
- * Schritt vor jeder Prüfung sicher, nicht nur beim Anlegen einer Sperre: sonst
- * scheiterte ein Jahr später das Ändern einer fremden Backend-Adresse daran,
- * dass jemand das Verzeichnis aufgeräumt hat.
+ * Fehlt eine, lehnt HAProxy die ganze Konfiguration ab. Sie müssen also liegen,
+ * BEVOR `haproxy -c` läuft, und das vor jeder Prüfung, nicht nur beim Anlegen
+ * einer Sperre: sonst scheiterte ein Jahr später das Ändern einer fremden
+ * Backend-Adresse daran, dass jemand das Verzeichnis aufgeräumt hat.
  *
- * Verglichen wird über die Prüfsumme, geschrieben nur bei einer Abweichung.
- * So kommt auch eine geänderte Fassung der Seite mit dem nächsten Vorgang auf
- * die Maschine, ohne dass jeder Vorgang drei Dateien schreibt.
- *
- * Aufgeräumt wird nicht. Drei kleine Dateien ohne Verweis darauf stören
- * niemanden, und ein Löschen müsste sicher sein, dass keine Regel sie mehr
- * braucht, auch keine, die jemand von Hand geschrieben hat.
+ * Geschrieben wird nur bei einer Abweichung. So kommt auch eine geänderte
+ * Fassung mit dem nächsten Vorgang an. Aufgeräumt wird nicht: eine von Hand
+ * geschriebene Regel könnte eine der Dateien noch brauchen.
  */
-async function ensureLockPages(
-  ssh: Awaited<ReturnType<typeof getSSHConfig>>
+async function ensureFiles(
+  ssh: Awaited<ReturnType<typeof getSSHConfig>>,
+  dir: string,
+  files: readonly OwnFile[]
 ): Promise<{ ok: boolean; detail: string }> {
-  const pages = lockPages().map((page) => ({
-    path: `${LOCK_PAGE_DIR}/${page.file}`,
-    html: page.html,
-    digest: createHash('sha256').update(page.html, 'utf8').digest('hex'),
-  }));
-
-  const sums = await sshExec(
-    ssh,
-    lockPageDigestCommand(pages.map((page) => page.path)),
-    SHORT_MS
-  );
-  const present = new Set(sums.stdout.split('\n').map((line) => line.trim().split(/\s+/)[0]));
-  if (pages.every((page) => present.has(page.digest))) return { ok: true, detail: '' };
-
-  for (const page of pages) {
-    const write = await sshExec(
-      ssh,
-      lockPageWriteCommand(LOCK_PAGE_DIR, page.path, page.html),
-      SHORT_MS
-    );
+  const { stale } = await staleFiles(ssh, files);
+  for (const file of stale) {
+    const write = await sshExec(ssh, lockPageWriteCommand(dir, file.path, file.content), SHORT_MS);
     if (write.code !== 0) {
-      return {
-        ok: false,
-        detail: `Die Seite der Passwortsperre (${page.path}) ließ sich nicht schreiben: ${tail(write.stderr)}`,
-      };
+      return { ok: false, detail: `${file.path} ließ sich nicht schreiben: ${tail(write.stderr)}` };
     }
   }
   return { ok: true, detail: '' };
@@ -922,100 +924,61 @@ async function shieldContext(): Promise<ShieldContext> {
   };
 }
 
-/**
- * Die Listen der Angriffsmuster und die Seite der Bot-Prüfung auf die Maschine
- * legen, nur bei Abweichung. Wie `ensureLockPages`: eine neue Fassung von Strix
- * kommt mit dem nächsten Vorgang an, und aufgeräumt wird nicht.
- */
+/** Die Listen der Angriffsmuster, die Seite der Bot-Prüfung und die eingeschalteten Sperrlisten. */
 async function ensureShieldFiles(
   ssh: Awaited<ReturnType<typeof getSSHConfig>>,
   text: string
 ): Promise<{ ok: boolean; detail: string }> {
   const shield = parseShield(text, FORMER_ADMIN_ACL) ?? guessShield(text);
-  const { difficulty } = shield;
   try {
     await ensureBlocklists(shield.lists);
   } catch (err) {
     return { ok: false, detail: `Die Sperrliste ließ sich nicht holen: ${err instanceof Error ? err.message : String(err)}` };
   }
-  const files = [
+  return ensureFiles(ssh, SHIELD_DIR, [
     { path: SHIELD_FILES.paths, content: patternFile('paths') },
     { path: SHIELD_FILES.queries, content: patternFile('queries') },
     { path: SHIELD_FILES.agents, content: patternFile('agents') },
-    { path: SHIELD_FILES.challenge, content: renderBotPage(difficulty) },
-  ].map((file) => ({ ...file, digest: createHash('sha256').update(file.content, 'utf8').digest('hex') }));
-
-  const sums = await sshExec(ssh, lockPageDigestCommand(files.map((file) => file.path)), SHORT_MS);
-  const present = new Set(sums.stdout.split('\n').map((line) => line.trim().split(/\s+/)[0]));
-  for (const file of files) {
-    if (present.has(file.digest)) continue;
-    const write = await sshExec(ssh, lockPageWriteCommand(SHIELD_DIR, file.path, file.content), SHORT_MS);
-    if (write.code !== 0) {
-      return { ok: false, detail: `${file.path}: ${tail(write.stderr)}` };
-    }
-  }
-  return { ok: true, detail: '' };
+    { path: SHIELD_FILES.challenge, content: renderBotPage(shield.difficulty) },
+  ]);
 }
 
 /**
- * Die Länderlisten der Ländersperre auf die Maschine legen.
- *
- * Dasselbe wie bei den Seiten der Passwortsperre: HAProxy liest die Dateien
- * beim Laden, eine fehlende lässt die ganze Konfiguration scheitern. Sie
- * entstehen aus der GeoIP-Tabelle von Strix (`lib/geoip/networks.ts`) und
- * werden nur geschrieben, wenn die Prüfsumme abweicht. So kommt auch eine neue
- * Tabelle mit dem nächsten Vorgang an. Sofort kommt sie über
- * `refreshGeoBlockFiles`.
- *
- * Aufgeräumt wird nicht: die Liste eines nicht mehr gesperrten Landes stört
- * niemanden, und eine von Hand geschriebene Regel könnte sie noch laden.
+ * Die Länderlisten der Ländersperre, erzeugt aus der GeoIP-Tabelle von Strix
+ * (`lib/geoip/networks.ts`). Dieselbe Regel wie `ensureFiles`. Sofort kommt eine
+ * neue Tabelle über `refreshGeoBlockFiles` an.
  */
 async function ensureGeoBlockFiles(
   ssh: Awaited<ReturnType<typeof getSSHConfig>>,
   countries: string[]
-): Promise<{ ok: boolean; detail: string; changed: boolean }> {
+): Promise<{ ok: boolean; detail: string }> {
   const table = await geoipTable();
   if (!table) {
     return {
       ok: false,
-      changed: false,
       detail: 'Für die Ländersperre fehlt die GeoIP-Tabelle. Sie lässt sich unter Zugriff, Länder-Tabelle holen.',
     };
   }
 
-  const files = countries.map((country) => {
-    const content = geoBlockFileContent(table, country);
-    return {
-      path: geoBlockFile(country),
-      content,
-      digest: createHash('sha256').update(content, 'utf8').digest('hex'),
-    };
-  });
-
-  const sums = await sshExec(ssh, lockPageDigestCommand(files.map((file) => file.path)), SHORT_MS);
-  const present = new Set(sums.stdout.split('\n').map((line) => line.trim().split(/\s+/)[0]));
-
-  let changed = false;
-  for (const file of files) {
-    if (present.has(file.digest)) continue;
+  const { stale } = await staleFiles(
+    ssh,
+    countries.map((country) => ({ path: geoBlockFile(country), content: geoBlockFileContent(table, country) }))
+  );
+  for (const file of stale) {
     // `cat` über `sh -c` mit dem Pfad als Argument: der Inhalt kommt über
     // stdin wie bei der Konfiguration, und anders als `tee` gibt `cat > …` die
     // Megabytes einer großen Liste nicht noch einmal auf stdout aus.
     const write = await sshExec(
       ssh,
       `${buildCommand(['mkdir', '-p', GEO_BLOCK_DIR])} && ${withStdin(['sh', '-c', 'cat > "$1"', 'sh', file.path], file.content)}`,
-      RELOAD_MS
+      LISTS_MS
     );
     if (write.code !== 0) {
-      return {
-        ok: false,
-        changed,
-        detail: `Die Länderliste ${file.path} ließ sich nicht schreiben: ${tail(write.stderr)}`,
-      };
+      return { ok: false, detail: `Die Länderliste ${file.path} ließ sich nicht schreiben: ${tail(write.stderr)}` };
     }
-    changed = true;
+    lists.__strix_lists_unloaded = true;
   }
-  return { ok: true, detail: '', changed };
+  return { ok: true, detail: '' };
 }
 
 /**
@@ -1039,14 +1002,18 @@ export async function refreshGeoBlockFiles(server: Server): Promise<'none' | 'un
 
     const files = await ensureGeoBlockFiles(ssh, countries);
     if (!files.ok) throw new ApiError(files.detail, 502);
-    if (!files.changed) return 'unchanged';
-
-    const check = await sshExec(ssh, buildCommand(['haproxy', '-c', '-f', HAPROXY_CFG]), CHECK_MS);
-    if (check.code !== 0) throw new ApiError(tail(check.stderr || check.stdout), 409);
-    const reload = await sshExec(ssh, buildCommand(RELOAD_ARGV), CHECK_MS);
-    if (reload.code !== 0) throw new ApiError(tail(reload.stderr || reload.stdout), 502);
+    if (!lists.__strix_lists_unloaded) return 'unchanged';
+    await loadLists(ssh);
     return 'reloaded';
   });
+}
+
+/** Zurückgestellt wird nach einem Fehlschlag nichts: die neue Liste ist auch dann die richtige. */
+async function loadLists(ssh: Awaited<ReturnType<typeof getSSHConfig>>): Promise<void> {
+  const check = await checkProxy(ssh);
+  if (check.code !== 0) throw new ApiError(tail(check.stderr || check.stdout), 409);
+  const reload = await reloadProxy(ssh);
+  if (reload.code !== 0) throw new ApiError(tail(reload.stderr || reload.stdout), 502);
 }
 
 /**
@@ -1059,21 +1026,15 @@ export async function refreshBlocklists(server: Server): Promise<'none' | 'uncha
   if (await isReplica()) return 'none';
   const before = await probeProxy(server);
   if (!before.configReadable) return 'none';
-  const { lists } = parseShield(before.raw, FORMER_ADMIN_ACL) ?? guessShield(before.raw);
-  if (lists.length === 0) return 'none';
+  const enabled = (parseShield(before.raw, FORMER_ADMIN_ACL) ?? guessShield(before.raw)).lists;
+  // Auch ohne Sperrliste: ausstehen kann eine Länderliste.
+  if (enabled.length === 0 && !lists.__strix_lists_unloaded) return 'none';
   // Geholt wird vor der Sperre: eine langsame Quelle hält sonst jeden Vorgang auf.
-  const results = await Promise.allSettled(lists.map((id) => fetchBlocklist(id)));
+  const results = await Promise.allSettled(enabled.map((id) => fetchBlocklist(id)));
   const failed = results.find((result) => result.status === 'rejected');
-  const changed = results.some((result) => result.status === 'fulfilled' && result.value);
-  if (changed) {
-    await withProxyLock(server.$id, async () => {
-      const ssh = await getSSHConfig(server);
-      const check = await sshExec(ssh, buildCommand(['haproxy', '-c', '-f', HAPROXY_CFG]), CHECK_MS);
-      if (check.code !== 0) throw new ApiError(tail(check.stderr || check.stdout), 409);
-      const reload = await sshExec(ssh, buildCommand(RELOAD_ARGV), CHECK_MS);
-      if (reload.code !== 0) throw new ApiError(tail(reload.stderr || reload.stdout), 502);
-    });
-  }
+  if (results.some((result) => result.status === 'fulfilled' && result.value)) lists.__strix_lists_unloaded = true;
+  const changed = lists.__strix_lists_unloaded === true;
+  if (changed) await withProxyLock(server.$id, async () => loadLists(await getSSHConfig(server)));
   if (failed?.status === 'rejected') {
     throw new ApiError(failed.reason instanceof Error ? failed.reason.message : String(failed.reason), 502);
   }
@@ -1108,6 +1069,27 @@ export function assertNothingShadowed(before: string, after: string, id: string,
           ),
       409
     );
+  }
+}
+
+/**
+ * Ziele, die nach diesem Vorgang neu unter der Sperre einer Wildcard liegen (`HaproxyService.lockedBy`).
+ * Kein Grund abzulehnen: oft ist es so gemeint. Gesagt wird es, denn am Ziel selbst ist nichts gesperrt.
+ */
+async function noteWildcardLocks(before: string, after: string, steps: StepLog, renamed: { from: string; to: string } | null = null): Promise<void> {
+  const was = new Map(parseHaproxyConfig(before).map((service) => [service.id, service.lockedBy]));
+  const now = parseHaproxyConfig(after);
+  for (const service of now) {
+    const known = was.get(renamed?.to === service.id ? renamed.from : service.id) ?? [];
+    for (const id of service.lockedBy) {
+      if (known.includes(renamed?.to === id ? renamed.from : id)) continue;
+      const wildcard = now.find((other) => other.id === id)!.lockedDomains.filter(isWildcardDomain).join(', ');
+      await steps.push({
+        label: msgid('Sperre einer Wildcard gilt auch hier'),
+        ok: true,
+        detail: `Die Sperre von ${wildcard} hält auch Besucher von ${service.domains.join(', ')} auf. Soll das Ziel ohne sie erreichbar sein, sperren Sie statt der Wildcard einzelne Domains.`,
+      });
+    }
   }
 }
 
@@ -1164,13 +1146,6 @@ function assertTlsSupported(probe: ProxyProbe, input: CreateServiceInput): void 
 }
 
 /**
- * Die neue Datei ablegen und prüfen, ohne die gültige anzufassen.
- *
- * Der Inhalt geht über stdin und nie als Argument: eine Konfiguration auf der
- * Kommandozeile stünde in `ps`, für jeden Benutzer sichtbar.
- * Siehe `withStdin` in lib/shell.ts.
- */
-/**
  * Ein Ziel, das gegen eine Zertifizierungsstelle prüfen soll, die nicht
  * hinterlegt ist. `haproxy -c` lehnte die Datei ab („unable to load CA file"),
  * aber erst im Vorgang und ohne zu sagen, wo sie hinterlegt wird. Geprüft wird
@@ -1214,7 +1189,7 @@ export async function prepareConfig(
 ): Promise<{ ok: true; text: string } | { ok: false; detail: string }> {
   let text = given;
   if (usesLockPages(text)) {
-    const pages = await ensureLockPages(ssh);
+    const pages = await ensureFiles(ssh, LOCK_PAGE_DIR, lockPageFiles());
     if (!pages.ok) return { ok: false, detail: pages.detail };
   }
   // Die Bot-Prüfung eines Ziels braucht die Rechnung im Frontend, und die Listen
@@ -1236,22 +1211,35 @@ export async function prepareConfig(
   return { ok: true, text };
 }
 
+/**
+ * Die neue Datei ablegen und prüfen, ohne die gültige anzufassen.
+ *
+ * Der Inhalt geht über stdin und nie als Argument: eine Konfiguration auf der
+ * Kommandozeile stünde in `ps`, für jeden Benutzer sichtbar.
+ * Siehe `withStdin` in lib/shell.ts.
+ *
+ * Wirft nicht: wer vorher etwas beiseitegelegt hat, stellt es bei `ok: false` zurück.
+ */
 async function stageAndCheck(
   ssh: Awaited<ReturnType<typeof getSSHConfig>>,
   given: string
 ): Promise<{ ok: boolean; detail: string }> {
-  const prepared = await prepareConfig(ssh, given);
+  let prepared: Awaited<ReturnType<typeof prepareConfig>>;
+  try {
+    prepared = await prepareConfig(ssh, given);
+  } catch (err) {
+    return { ok: false, detail: err instanceof Error ? err.message : String(err) };
+  }
   if (!prepared.ok) return prepared;
-  const { text } = prepared;
 
   // `tee` gibt den Inhalt auf stdout wieder aus; das wird verworfen. Eine
   // haproxy.cfg ist ein paar Kilobyte groß, der doppelte Weg fällt nicht ins
   // Gewicht und spart eine Umleitung, die es in `buildCommand` nicht gibt.
-  const write = await sshExec(ssh, withStdin(['tee', STAGING_CFG], text), SHORT_MS);
+  const write = await tryExec(ssh, withStdin(['tee', STAGING_CFG], prepared.text), SHORT_MS);
   if (write.code !== 0) {
     return { ok: false, detail: tail(write.stderr || write.stdout) };
   }
-  const check = await sshExec(ssh, buildCommand(['haproxy', '-c', '-f', STAGING_CFG]), CHECK_MS);
+  const check = await checkProxy(ssh, STAGING_CFG);
   return {
     ok: check.code === 0,
     detail: tail(check.stderr || check.stdout),
@@ -1275,7 +1263,7 @@ async function installAndReload(
   // Sekunden bis Minuten (das Zertifikat liegt dazwischen). Wer inzwischen von
   // Hand editiert hat, soll seine Änderung behalten.
   if (expectedDigest) {
-    const now = await sshExec(
+    const now = await tryExec(
       ssh,
       `sha256sum ${shellEscape(HAPROXY_CFG)} | cut -d' ' -f1`,
       SHORT_MS
@@ -1305,14 +1293,14 @@ async function installAndReload(
   await versions('before');
 
   const backup = `${HAPROXY_CFG}.backup-${stamp()}`;
-  const copy = await sshExec(ssh, buildCommand(['cp', '-a', HAPROXY_CFG, backup]), SHORT_MS);
+  const copy = await tryExec(ssh, buildCommand(['cp', '-a', HAPROXY_CFG, backup]), SHORT_MS);
   if (copy.code !== 0) {
     await steps.push({ label: msgid('Backup anlegen'), ok: false, detail: tail(copy.stderr) });
     return false;
   }
   await steps.push({ label: msgid('Backup angelegt'), ok: true, detail: backup });
 
-  const install = await sshExec(ssh, buildCommand(['cp', STAGING_CFG, HAPROXY_CFG]), SHORT_MS);
+  const install = await tryExec(ssh, buildCommand(['cp', STAGING_CFG, HAPROXY_CFG]), SHORT_MS);
   if (install.code !== 0) {
     // `cp` leert die Datei, bevor es schreibt: bei voller Platte stünde sonst eine halbe da.
     await sshExec(ssh, buildCommand(['cp', '-a', backup, HAPROXY_CFG]), SHORT_MS).catch(() => null);
@@ -1320,10 +1308,10 @@ async function installAndReload(
     return false;
   }
 
-  const reload = await sshExec(ssh, buildCommand(RELOAD_ARGV), CHECK_MS);
+  const reload = await reloadProxy(ssh);
   if (reload.code !== 0) {
     await sshExec(ssh, buildCommand(['cp', '-a', backup, HAPROXY_CFG]), SHORT_MS).catch(() => null);
-    await sshExec(ssh, buildCommand(RELOAD_ARGV), CHECK_MS).catch(() => null);
+    await reloadProxy(ssh);
     await steps.push({
       label: msgid('HAProxy neu laden'),
       ok: false,
@@ -1339,20 +1327,6 @@ async function installAndReload(
   return true;
 }
 
-/**
- * Die ältesten Konfigurations-Backups wegräumen, die neuesten `BACKUP_KEEP`
- * behalten.
- *
- * Sortiert wird nach dem Zeitstempel im Dateinamen und nicht nach mtime: der
- * Name ist der Zeitpunkt des Vorgangs, die mtime die der Datei — und `cp -a`
- * behält die der Vorlage, alle Backups tragen also die mtime der jeweils
- * gesicherten Fassung. Nach der falschen von beiden sortiert würde
- * ausgerechnet das jüngste Backup einer alten Datei zuerst gelöscht.
- *
- * `sort` reicht dafür, weil `stamp()` ein festbreites `YYYYMMDD-HHMMSS`
- * schreibt. Best effort: liegengebliebene Backups sind ein unordentliches
- * Verzeichnis, kein Ausfall — der Vorgang gilt hier bereits als gelungen.
- */
 /**
  * Das Muster, unter dem die Sicherungen liegen — Pfad in Anführungszeichen,
  * Stern DAVOR nicht.
@@ -1392,6 +1366,20 @@ export function pruneBackupsCommand(
   );
 }
 
+/**
+ * Die ältesten Konfigurations-Backups wegräumen, die neuesten `BACKUP_KEEP`
+ * behalten.
+ *
+ * Sortiert wird nach dem Zeitstempel im Dateinamen und nicht nach mtime: der
+ * Name ist der Zeitpunkt des Vorgangs, die mtime die der Datei — und `cp -a`
+ * behält die der Vorlage, alle Backups tragen also die mtime der jeweils
+ * gesicherten Fassung. Nach der falschen von beiden sortiert würde
+ * ausgerechnet das jüngste Backup einer alten Datei zuerst gelöscht.
+ *
+ * `sort` reicht dafür, weil `stamp()` ein festbreites `YYYYMMDD-HHMMSS`
+ * schreibt. Best effort: liegengebliebene Backups sind ein unordentliches
+ * Verzeichnis, kein Ausfall — der Vorgang gilt hier bereits als gelungen.
+ */
 async function pruneBackups(
   ssh: Awaited<ReturnType<typeof getSSHConfig>>,
   steps: StepLog
@@ -1582,7 +1570,7 @@ async function installCertificates(
   const known = newestCertificates();
   const placed: { path: string; previous: string; had: boolean }[] = [];
   const restore = async () => {
-    for (const { path, previous, had } of placed) {
+    for (const { path, previous, had } of placed.toReversed()) {
       await sshExec(ssh, had ? buildCommand(['mv', previous, path]) : buildCommand(['rm', '-f', '--', path]), SHORT_MS).catch(() => null);
     }
   };
@@ -1627,9 +1615,32 @@ async function deployCertificate(
   return true;
 }
 
-/** Erneuerte Zertifikate einsetzen, alle mit einem Neuladen (`lib/acme/renew.ts`). */
+/**
+ * Erneuerte Zertifikate einsetzen, alle mit einem Neuladen (`lib/acme/renew.ts`). Was es inzwischen
+ * nicht mehr gibt, zählt nicht: sein Ziel ging während der Erneuerung weg.
+ *
+ * Lehnt HAProxy sie zusammen ab, kommt jedes einzeln: sonst hielte eines alle übrigen auf, bis sie
+ * ablaufen. Liegt es nicht an den Zertifikaten, bleibt es bei dem einen Versuch.
+ */
 export async function deployRenewed(server: Server, mainDomains: readonly string[]): Promise<void> {
-  await withProxyLock(server.$id, async () => installCertificates(await getSSHConfig(server), mainDomains));
+  await withProxyLock(server.$id, async () => {
+    const ssh = await getSSHConfig(server);
+    const known = newestCertificates();
+    const wanted = [...new Set(mainDomains.map((name) => name.toLowerCase()))].filter((name) => known.has(name));
+    if (wanted.length === 0) return;
+    try {
+      await installCertificates(ssh, wanted);
+    } catch (err) {
+      if (wanted.length === 1 || (await checkProxy(ssh)).code !== 0) throw err;
+      const failures: string[] = [];
+      for (const name of wanted) {
+        await installCertificates(ssh, [name]).catch((reason: unknown) => {
+          failures.push(`${name}: ${reason instanceof Error ? reason.message : String(reason)}`);
+        });
+      }
+      if (failures.length > 0) throw new Error(failures.join('\n'));
+    }
+  });
 }
 
 /** Ein Zertifikat samt seiner Erneuerung vergessen. Immer am Ende: HAProxy läuft schon ohne. */
@@ -1709,7 +1720,7 @@ export async function createService(
     await steps.push({ label: msgid('Neue Konfiguration geprüft'), ok: true });
 
     await steps.phase('installing');
-    await installAndReload(ssh, probe.digest, steps);
+    if (await installAndReload(ssh, probe.digest, steps)) await noteWildcardLocks(probe.raw, nextConfig, steps);
     return { steps: steps.steps };
     // Erst am Ende und nicht nach dem Lesen: eine Vorabprüfung nimmt den Lock
     // nicht, und solange das Zertifikat ausgestellt wird, steht die ID noch
@@ -1778,7 +1789,7 @@ export async function deleteService(
      * Vor dem Beiseitelegen und nicht danach: ein geteiltes Zertifikat darf gar
      * nicht erst aus dem Verzeichnis verschwinden, auch nicht für die Dauer der
      * Prüfung. HAProxy liest `crt /etc/haproxy/certs` beim Reload neu ein. */
-    const certs = await probeCertificates();
+    const certs = readCertificates();
     // Ein hochgeladenes Zertifikat unter demselben Namen entsteht nicht mit dem
     // Dienst und vergeht nicht mit ihm: entfernt wird es auf der Zertifikatsseite.
     const uploadedFiles = (await probeUploaded(ssh, certs)).map((entry) => entry.file);
@@ -1813,7 +1824,7 @@ export async function deleteService(
     for (const [index, cert] of leaving.entries()) {
       const pem = pemPath(cert.mainDomain);
       const aside = `${CERT_PREVIOUS}-${index}.strix-previous`;
-      const move = await sshExec(
+      const move = await tryExec(
         ssh,
         `test -f ${shellEscape(pem)} && mv ${shellEscape(pem)} ${shellEscape(aside)} && echo ja`,
         SHORT_MS
@@ -1845,7 +1856,7 @@ export async function deleteService(
     if (!installed) {
       await restorePem();
       // Das Zurückrollen lud neu, als die Datei noch fehlte.
-      if (parked.length > 0) await sshExec(ssh, buildCommand(RELOAD_ARGV), CHECK_MS).catch(() => null);
+      if (parked.length > 0) await reloadProxy(ssh);
       return { steps: steps.steps };
     }
 
@@ -1972,6 +1983,7 @@ export async function updateService(
 
     await steps.phase('installing');
     if (!(await installAndReload(ssh, probe.digest, steps))) return { steps: steps.steps };
+    await noteWildcardLocks(probe.raw, nextConfig, steps, { from: oldId, to: input.id });
 
     /* ── Das alte Zertifikat, falls die Hauptdomain gewechselt hat oder ein Name darin wegfiel ──
      *
@@ -1980,7 +1992,7 @@ export async function updateService(
      * Reload scheitert und das Rollback auf eine Datei zeigt, die es nicht mehr
      * gibt. */
     if (certNeeded) {
-      const acmeNow = await probeCertificates();
+      const acmeNow = readCertificates();
       const issuedNow = certChange.issued?.toLowerCase() ?? null;
       const superseded = acmeNow.filter((cert) => {
         const name = cert.mainDomain.toLowerCase();
@@ -2164,9 +2176,8 @@ export async function precheckUpdate(
  * Der Fall ist die Wildcard aus der Einrichtung: `*.example.org` wird einmal
  * ausgestellt, und jedes Ziel darunter findet es danach vor
  * (`findCertificateFor`), statt ein eigenes zu beantragen. Es ist derselbe
- * Antrag und derselbe Deploy-Hook wie beim Anlegen eines Ziels, nur ohne die
- * Konfiguration: `haproxy.cfg` nennt kein einzelnes Zertifikat, HAProxy lädt
- * das Verzeichnis, und der Deploy-Hook lädt neu.
+ * Antrag wie beim Anlegen eines Ziels, nur ohne die Konfiguration: `haproxy.cfg`
+ * nennt kein einzelnes Zertifikat, HAProxy lädt das Verzeichnis.
  *
  * Abgeräumt wird es wie jedes andere: es bleibt, solange ein Ziel es braucht.
  * Braucht es keines, steht es auf der Zertifikatsseite mit leerer Spalte
@@ -2253,30 +2264,36 @@ function strandedServices(
     .filter((entry) => entry.domains.length > 0);
 }
 
-/** Prüfen und neu laden; scheitert eins davon, kommt `restore` und ein zweites Neuladen. */
+/** Prüfen und neu laden; scheitert eins davon, kommt `restore` und ein zweites Neuladen. `null`: es hat geklappt. */
+export async function reloadOrRestore(
+  ssh: Awaited<ReturnType<typeof getSSHConfig>>,
+  restore: () => Promise<void>
+): Promise<{ stage: 'check' | 'reload'; detail: string } | null> {
+  const check = await checkProxy(ssh);
+  if (check.code !== 0) {
+    await restore();
+    return { stage: 'check', detail: tail(check.stderr || check.stdout) };
+  }
+  const reload = await reloadProxy(ssh);
+  if (reload.code !== 0) {
+    await restore();
+    await reloadProxy(ssh);
+    return { stage: 'reload', detail: tail(reload.stderr || reload.stdout) };
+  }
+  return null;
+}
+
 async function checkAndReload(
   ssh: Awaited<ReturnType<typeof getSSHConfig>>,
   restore: () => Promise<void>
 ): Promise<void> {
-  const check = await sshExec(ssh, buildCommand(['haproxy', '-c', '-f', HAPROXY_CFG]), CHECK_MS);
-  if (check.code !== 0) {
-    await restore();
-    throw new ApiError(
-      msg('HAProxy nimmt die Zertifikate so nicht an. Es wurde nichts geändert: {detail}', {
-        detail: tail(check.stderr || check.stdout),
-      })
-    );
-  }
-  const reload = await sshExec(ssh, buildCommand(RELOAD_ARGV), CHECK_MS);
-  if (reload.code !== 0) {
-    await restore();
-    await sshExec(ssh, buildCommand(RELOAD_ARGV), CHECK_MS).catch(() => null);
-    throw new ApiError(
-      msg('HAProxy ließ sich nicht neu laden. Der vorherige Stand ist zurückgespielt: {detail}', {
-        detail: tail(reload.stderr || reload.stdout),
-      })
-    );
-  }
+  const failed = await reloadOrRestore(ssh, restore);
+  if (!failed) return;
+  throw new ApiError(
+    failed.stage === 'check'
+      ? msg('HAProxy nimmt die Zertifikate so nicht an. Es wurde nichts geändert: {detail}', { detail: failed.detail })
+      : msg('HAProxy ließ sich nicht neu laden. Der vorherige Stand ist zurückgespielt: {detail}', { detail: failed.detail })
+  );
 }
 
 /**
@@ -2296,7 +2313,7 @@ export async function uploadCertificate(
   await withProxyLock(server.$id, async () => {
     const ssh = await getSSHConfig(server);
     const probe = await readableProbe(server);
-    const acme = await probeCertificates();
+    const acme = readCertificates();
     const uploaded = await probeUploaded(ssh, acme);
 
     if (acme.some((cert) => cert.createdAt !== null && pemFileName(cert.mainDomain) === upload.file)) {
@@ -2376,7 +2393,7 @@ export async function uploadCertificate(
 
     // `cat >` und nicht `cp`: eine vorhandene Datei behält ihren Inode, eine neue
     // entsteht unter `umask 077`. `chmod` danach, falls die alte offener stand.
-    const install = await sshExec(
+    const install = await tryExec(
       ssh,
       `umask 077 && cat ${shellEscape(UPLOAD_STAGING)} > ${shellEscape(target)} && chmod 600 ${shellEscape(target)}`,
       SHORT_MS
@@ -2403,7 +2420,7 @@ export async function removeUploadedCertificate(server: Server, file: string): P
   return withProxyLock(server.$id, async () => {
     const ssh = await getSSHConfig(server);
     const probe = await readableProbe(server);
-    const acme = await probeCertificates();
+    const acme = readCertificates();
     const uploaded = await probeUploaded(ssh, acme);
     const cert = uploaded.find((entry) => entry.file === file);
     if (!cert) {
@@ -2460,7 +2477,7 @@ const CA_PREVIOUS = '/etc/haproxy/strix-ca.pem.strix-previous';
 
 async function probeCas(ssh: Awaited<ReturnType<typeof getSSHConfig>>): Promise<BackendCa[] | null> {
   const res = await sshExec(ssh, caListingCommand(BACKEND_CA_DIR), SHORT_MS).catch(() => null);
-  return res && res.code === 0 ? listedCas(parseCaListing(res.stdout)) : null;
+  return res && res.code === 0 ? listedCas(parsePemListing(res.stdout)) : null;
 }
 
 /** Die hinterlegten Zertifizierungsstellen. `null` heißt: nicht lesbar, nicht „keine". */
@@ -2534,7 +2551,7 @@ export async function uploadBackendCa(
     };
 
     // 644: in der Datei stehen nur Zertifikate, und HAProxy liest sie als der Benutzer, als der es startet.
-    const install = await sshExec(
+    const install = await tryExec(
       ssh,
       `cat ${shellEscape(CA_STAGING)} > ${shellEscape(target)} && chmod 644 ${shellEscape(target)}`,
       SHORT_MS
@@ -2625,7 +2642,7 @@ export async function removeAcmeCertificate(server: Server, mainDomain: string):
   return withProxyLock(server.$id, async () => {
     const ssh = await getSSHConfig(server);
     const probe = await readableProbe(server);
-    const acme = await probeCertificates();
+    const acme = readCertificates();
     const listing = await probeListing(ssh);
     const uploaded = listing ? uploadedCertificates(listing, acme) : [];
     const deployed = listing ? listing.map((entry) => entry.file) : null;
@@ -2950,8 +2967,8 @@ export async function precheckSettings(
   input: GlobalSettingsInput
 ): Promise<void> {
   const probe = await readableProbe(server);
-  // Wirft als HaproxyConfigError bei fehlendem Marker, unbekannten Zeilen im
-  // Block oder fehlendem default_404 — bevor irgendetwas geschrieben wird.
+  // Wirft als HaproxyConfigError bei fehlendem Marker oder einem von Hand
+  // geänderten Block, bevor irgendetwas geschrieben wird.
   applyGlobalSettings(probe.raw, { ...input, shieldContext: await shieldContext() });
 
   // Ein Land, das die Tabelle nicht kennt, ergäbe eine leere Liste und eine
@@ -3026,14 +3043,19 @@ export async function updateGlobalSettings(
   });
 }
 
-/** Die erlaubten Benutzer in der Datei auf den Stand der Konten bringen (`site-access-refresh.ts`). */
-export async function updateSiteAccess(server: Server): Promise<ProvisionResult> {
+/**
+ * Was Strix an der Datei selbst nachzieht, ohne dass jemand etwas ändert: die erlaubten Benutzer auf
+ * den Stand der Konten und nach einem Update die Schutzregeln auf die heutige Fassung
+ * (`site-access-refresh.ts`).
+ */
+export async function alignConfig(server: Server): Promise<ProvisionResult> {
   return withProxyLock(server.$id, async () => {
     const steps = new StepLog();
     const ssh = await getSSHConfig(server);
     const probe = await readableProbe(server);
     const nextConfig = syncAccess(probe.raw, await accessContext());
-    if (nextConfig === probe.raw) return { steps: steps.steps };
+    // Die Schutzregeln schreibt `prepareConfig` vor der Prüfung um.
+    if (nextConfig === probe.raw && !shieldOutdated(probe.raw, FORMER_ADMIN_ACL)) return { steps: steps.steps };
     const staged = await stageAndCheck(ssh, nextConfig);
     if (!staged.ok) {
       await steps.push({ label: msgid('Neue Konfiguration prüfen'), ok: false, detail: staged.detail });
@@ -3258,9 +3280,6 @@ export async function precheckDelete(
  * Reload gibt es trotzdem, denn HAProxy liest die Dateien nur beim Laden ein.
  */
 
-const errorPageDigest = (content: string): string =>
-  createHash('sha256').update(content, 'utf8').digest('hex');
-
 /** Die Einträge und die Prüfsumme jeder lesbaren Datei. */
 async function probeErrorFiles(
   ssh: Awaited<ReturnType<typeof getSSHConfig>>,
@@ -3271,7 +3290,7 @@ async function probeErrorFiles(
   // außerhalb von /etc/haproxy geht in kein Kommando, auch in kein lesendes.
   const paths = [...new Set(refs.map((ref) => ref.path))].filter(isManageableErrorFile);
   if (paths.length === 0) {
-    return { entries: planErrorPages(refs, new Map(), new Map(), errorPageDigest), digests: new Map() };
+    return { entries: planErrorPages(refs, new Map(), new Map(), digestOf), digests: new Map() };
   }
 
   const res = await sshExec(
@@ -3281,7 +3300,7 @@ async function probeErrorFiles(
   );
   const [lines, sums] = splitSections(res.stdout, 2);
   const digests = parseDigests(sums);
-  return { entries: planErrorPages(refs, parseFirstLines(lines), digests, errorPageDigest), digests };
+  return { entries: planErrorPages(refs, parseFirstLines(lines), digests, digestOf), digests };
 }
 
 async function probeErrorPages(
@@ -3360,7 +3379,7 @@ export async function updateErrorPages(
     };
 
     for (const target of targets) {
-      const write = await sshExec(ssh, errorPageWriteCommand(target.path, contents.get(target.path)!), SHORT_MS);
+      const write = await tryExec(ssh, errorPageWriteCommand(target.path, contents.get(target.path)!), SHORT_MS);
       if (write.code !== 0) {
         // Auch die gerade angefangene Datei: `tee` kann sie halb geschrieben haben.
         written.push(target.path);
@@ -3380,26 +3399,13 @@ export async function updateErrorPages(
       detail: targets.map((t) => `${t.path} (${t.status})`).join('\n'),
     });
 
-    const check = await sshExec(ssh, buildCommand(['haproxy', '-c', '-f', HAPROXY_CFG]), CHECK_MS);
-    if (check.code !== 0) {
-      await restore();
+    const failed = await reloadOrRestore(ssh, restore);
+    if (failed?.stage !== 'check') steps.push({ label: msgid('Konfiguration geprüft'), ok: true });
+    if (failed) {
       steps.push({
-        label: msgid('Konfiguration prüfen'),
+        label: failed.stage === 'check' ? msgid('Konfiguration prüfen') : msgid('HAProxy neu laden'),
         ok: false,
-        detail: `${tail(check.stderr || check.stdout)}. Alle Fehlerdateien sind wieder auf dem Stand von vorher.`,
-      });
-      return { steps, entries: await probeErrorPages(ssh, probe.raw), written: [], skipped };
-    }
-    steps.push({ label: msgid('Konfiguration geprüft'), ok: true });
-
-    const reload = await sshExec(ssh, buildCommand(RELOAD_ARGV), CHECK_MS);
-    if (reload.code !== 0) {
-      await restore();
-      await sshExec(ssh, buildCommand(RELOAD_ARGV), CHECK_MS).catch(() => null);
-      steps.push({
-        label: msgid('HAProxy neu laden'),
-        ok: false,
-        detail: `${tail(reload.stderr || reload.stdout)}. Alle Fehlerdateien sind wieder auf dem Stand von vorher.`,
+        detail: `${failed.detail}. Alle Fehlerdateien sind wieder auf dem Stand von vorher.`,
       });
       return { steps, entries: await probeErrorPages(ssh, probe.raw), written: [], skipped };
     }

@@ -4,8 +4,8 @@
  * er einer Gegenstelle gibt.
  */
 
-import pkg from '../../package.json';
 import { localServer } from '../helpers';
+import { STRIX_VERSION } from '../version';
 import { getSettings } from '../settings';
 import { probeProxy } from '../haproxy/provision';
 import { ROOT_DIRS, localFingerprint } from './bundle';
@@ -13,7 +13,7 @@ import { localDataFingerprint } from './data-collect';
 import { getSyncSettings, type SyncSettings } from './store';
 import { SYNC_PROTOCOL, type ApplyState, type NodeReport } from './types';
 
-export const STRIX_VERSION: string = pkg.version;
+export { STRIX_VERSION };
 
 export function nodeName(): string {
   return localServer().name;
@@ -67,7 +67,9 @@ export async function dataIntact(settings: Pick<SyncSettings, 'applied'>): Promi
 
 export async function nodeReport(apply: ApplyState | null): Promise<NodeReport> {
   const [sync, settings, version] = await Promise.all([getSyncSettings(), getSettings(), haproxyVersion()]);
-  const replica = sync.role === 'replica';
+  // Während des Anwendens ist mitten im Tausch nichts darüber zu sagen, und der
+  // Hauptknoten fragt alle anderthalb Sekunden: jedes Mal läse das alle Dateien.
+  const settled = sync.role === 'replica' && apply?.state !== 'running';
   return {
     protocol: SYNC_PROTOCOL,
     nodeId: sync.nodeId,
@@ -86,8 +88,8 @@ export async function nodeReport(apply: ApplyState | null): Promise<NodeReport> 
         }
       : null,
     // Nur ein Folgeknoten hat einen Stand, der von woanders kommt.
-    intact: replica ? filesIntact(sync) : null,
-    dataIntact: replica ? await dataIntact(sync) : null,
+    intact: settled ? filesIntact(sync) : null,
+    dataIntact: settled ? await dataIntact(sync) : null,
     apply,
   };
 }

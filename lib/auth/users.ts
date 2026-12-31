@@ -31,16 +31,18 @@
  * (`user_state`) führt jeder Knoten selbst.
  */
 
-import { createDocument, deleteDocument, getDocument, listAll, updateDocument, NotFoundError } from '../db';
+import { randomBytes } from 'node:crypto';
+import { deleteDocument, findDocument, listAll, upsertDocument } from '../db';
 import { countPasskeysByUser } from '../db/auth-tables';
 import { ApiError } from '../api';
 import { isLocale, msg, type Locale } from '../i18n';
-import { remove2FA } from '../two-factor';
+import { has2FAEnabled, remove2FA } from '../two-factor';
 import { assertDataWritable } from '../sync/role';
 import { validateEmail, validatePassword } from '../validation';
 import { COLLECTIONS, type TwoFactorConfig, type UserRole, type UserState } from '../types';
 import { auth } from './config';
-import { websiteUsers, writeRole } from './roles';
+import { roleOf, websiteUsers, writeRole } from './roles';
+import { sessionsChanged } from './session-cache';
 
 /** Better-Auths Name für die Anmeldung mit E-Mail und Passwort. */
 const CREDENTIAL_PROVIDER = 'credential';
@@ -138,8 +140,23 @@ export async function listUsers(): Promise<PublicUser[]> {
     .sort((a, b) => a.email.localeCompare(b.email));
 }
 
+/** Ein Konto. Fragt nur seine Zeilen, nicht die aller Konten. */
 export async function getUser(id: string): Promise<PublicUser | null> {
-  return (await listUsers()).find((user) => user.$id === id) ?? null;
+  const user = (await (await context()).internalAdapter.findUserById(id)) as AdapterUser | null;
+  if (!user) return null;
+  const [totpEnabled, state, passkeys, role] = await Promise.all([
+    has2FAEnabled(id),
+    userState(id),
+    countPasskeysByUser(),
+    roleOf(id),
+  ]);
+  return {
+    ...toRecord(user),
+    role,
+    totpEnabled,
+    passkeyCount: passkeys.get(id) ?? 0,
+    lastLoginAt: state?.lastLoginAt ?? null,
+  };
 }
 
 /** Better-Auth schreibt die Adresse selbst klein, beim Anlegen wie beim Suchen. */
@@ -159,6 +176,10 @@ export async function findUserByEmail(email: string): Promise<{ $id: string; ema
  *
  * `id` setzt nur die Ersteinrichtung. Dort ist die feste Kennung der Schutz vor
  * zwei gleichzeitigen Anfragen: die zweite läuft in den Primärschlüssel.
+ *
+ * Die Einschränkung auf Websites steht, bevor es das Konto gibt. Ein Konto ohne
+ * Rollenzeile verwaltet Strix, und auch ohne Zugang wäre es nicht harmlos: „Passwort
+ * vergessen“ legt den Zugang an. Scheitert ein Schritt, bleibt nichts Halbes zurück.
  */
 export async function createUser(input: {
   email: string;
@@ -181,29 +202,33 @@ export async function createUser(input: {
   const ctx = await context();
   const hash = await ctx.password.hash(input.password);
 
-  let created: AdapterUser | null;
+  const id = input.id ?? randomBytes(16).toString('hex');
+  const role = input.role ?? 'admin';
+  let created: AdapterUser | null = null;
   try {
+    if (role === 'website') await writeRole(id, role);
     created = (await ctx.internalAdapter.createUser(
-      { ...(input.id ? { id: input.id } : {}), name, email, emailVerified: true },
+      { id, name, email, emailVerified: true },
       { method: 'email-password' }
     )) as AdapterUser | null;
+    // Ohne Zeile darf kein Zugang entstehen, sonst stünde ein Passwort ohne Konto da.
+    if (!created) throw new Error('Das Konto konnte nicht angelegt werden.');
+    await ctx.internalAdapter.linkAccount({
+      userId: created.id,
+      providerId: CREDENTIAL_PROVIDER,
+      accountId: created.id,
+      password: hash,
+    });
   } catch (err) {
-    if (isUniqueViolation(err)) throw duplicate;
-    throw err;
+    try {
+      // Erst das Konto, dann seine Einschränkung. Ein vorhandenes mit dieser Kennung bleibt stehen.
+      if (created) await ctx.internalAdapter.deleteUser(id);
+      if (role === 'website') await writeRole(id, 'admin');
+    } catch (undoErr) {
+      console.error('[auth] Ein halb angelegtes Konto ließ sich nicht entfernen:', undoErr);
+    }
+    throw isUniqueViolation(err) ? duplicate : err;
   }
-  // Ohne Zeile darf kein Zugang entstehen, sonst stünde ein Passwort ohne Konto da.
-  if (!created) throw new Error('Das Konto konnte nicht angelegt werden.');
-
-  // Vor dem Zugang: scheiterte es danach, gäbe es sonst ein Konto mit Passwort, das alles darf.
-  const role = input.role ?? 'admin';
-  await writeRole(created.id, role);
-
-  await ctx.internalAdapter.linkAccount({
-    userId: created.id,
-    providerId: CREDENTIAL_PROVIDER,
-    accountId: created.id,
-    password: hash,
-  });
 
   return { ...toRecord(created), role, totpEnabled: false, passkeyCount: 0, lastLoginAt: null };
 }
@@ -255,6 +280,7 @@ export async function changePassword(userId: string, current: string, next: stri
 
   const ctx = await context();
   await ctx.internalAdapter.updatePassword(userId, await ctx.password.hash(next));
+  sessionsChanged();
 }
 
 /**
@@ -270,11 +296,13 @@ export async function setPassword(userId: string, actingUserId: string, next: st
   const ctx = await context();
   await ctx.internalAdapter.updatePassword(userId, await ctx.password.hash(next));
   await ctx.internalAdapter.deleteUserSessions(userId);
+  sessionsChanged();
 }
 
 /** Alle Sitzungen eines Kontos beenden. */
 export async function endSessions(userId: string): Promise<void> {
   await (await context()).internalAdapter.deleteUserSessions(userId);
+  sessionsChanged();
 }
 
 /** Die Art eines Kontos ändern. Wer es tut, verwaltet Strix selbst, also bleibt immer jemand übrig. */
@@ -282,7 +310,8 @@ export async function setRole(userId: string, actingUserId: string, role: UserRo
   await assertDataWritable('accounts');
   if (userId === actingUserId) throw new ApiError(msg('Die Art des eigenen Kontos lässt sich nicht ändern.'));
   await writeRole(userId, role);
-  if (role === 'website') await (await context()).internalAdapter.deleteUserSessions(userId);
+  if (role === 'website') await endSessions(userId);
+  sessionsChanged();
 }
 
 /**
@@ -301,72 +330,39 @@ export async function checkCredentials(
   return (await verifyPassword(user.$id, password)) ? user : null;
 }
 
-/**
- * Eine Zeile in `user_state` ändern, und anlegen, wenn es sie noch nicht gibt.
- * Scheitert nie nach außen: `what` steht im Log.
- */
-async function patchUserState(userId: string, patch: Partial<UserState>, what: string): Promise<void> {
-  try {
-    await updateDocument<UserState>(COLLECTIONS.USER_STATE, userId, patch);
-  } catch (err) {
-    if (!(err instanceof NotFoundError)) {
-      console.error(`[auth] ${what} nicht vermerkt:`, err);
-      return;
-    }
-    await createDocument<UserState>(COLLECTIONS.USER_STATE, { lastLoginAt: null, ...patch }, userId).catch(
-      (createErr) => {
-        console.error(`[auth] ${what} nicht vermerkt:`, createErr);
-      }
-    );
-  }
+/** Was Strix selbst zu einem Konto führt. `null`: noch nichts. */
+const userState = (userId: string) => findDocument<UserState>(COLLECTIONS.USER_STATE, userId);
+
+async function patchUserState(userId: string, patch: Partial<UserState>): Promise<void> {
+  await upsertDocument<UserState>(COLLECTIONS.USER_STATE, userId, patch, { lastLoginAt: null });
 }
 
 /** Eine abgeschlossene Anmeldung festhalten. Die Anmeldung gilt auch ohne den Vermerk. */
 export async function recordLogin(userId: string): Promise<void> {
-  await patchUserState(userId, { lastLoginAt: new Date().toISOString() }, 'Letzte Anmeldung');
+  await patchUserState(userId, { lastLoginAt: new Date().toISOString() }).catch((err) =>
+    console.error('[auth] Letzte Anmeldung nicht vermerkt:', err)
+  );
 }
 
 /** Die gewählte Sprache des Kontos, `null` ohne Wahl. */
 export async function getUserLocale(userId: string): Promise<Locale | null> {
-  try {
-    const state = await getDocument<UserState>(COLLECTIONS.USER_STATE, userId);
-    return isLocale(state.locale) ? state.locale : null;
-  } catch (err) {
-    if (err instanceof NotFoundError) return null;
-    throw err;
-  }
+  const locale = (await userState(userId))?.locale;
+  return isLocale(locale) ? locale : null;
 }
 
 /** Ob das Fenster „Konto absichern“ für dieses Konto schon weggeklickt wurde. */
 export async function securityPromptDismissed(userId: string): Promise<boolean> {
-  try {
-    const state = await getDocument<UserState>(COLLECTIONS.USER_STATE, userId);
-    return !!state.securityPromptDismissedAt;
-  } catch (err) {
-    if (err instanceof NotFoundError) return false;
-    throw err;
-  }
+  return Boolean((await userState(userId))?.securityPromptDismissedAt);
 }
 
 /** Das Fenster „Konto absichern“ nicht mehr zeigen. Wirft, wie die Sprache: sonst käme es wieder. */
 export async function dismissSecurityPrompt(userId: string): Promise<void> {
-  const securityPromptDismissedAt = new Date().toISOString();
-  try {
-    await updateDocument<UserState>(COLLECTIONS.USER_STATE, userId, { securityPromptDismissedAt });
-  } catch (err) {
-    if (!(err instanceof NotFoundError)) throw err;
-    await createDocument<UserState>(COLLECTIONS.USER_STATE, { lastLoginAt: null, securityPromptDismissedAt }, userId);
-  }
+  await patchUserState(userId, { securityPromptDismissedAt: new Date().toISOString() });
 }
 
 /** Die Sprache am Konto speichern. Anders als die letzte Anmeldung muss das klappen: es wirft. */
 export async function setUserLocale(userId: string, locale: Locale): Promise<void> {
-  try {
-    await updateDocument<UserState>(COLLECTIONS.USER_STATE, userId, { locale });
-  } catch (err) {
-    if (!(err instanceof NotFoundError)) throw err;
-    await createDocument<UserState>(COLLECTIONS.USER_STATE, { lastLoginAt: null, locale }, userId);
-  }
+  await patchUserState(userId, { locale });
 }
 
 /**
@@ -381,6 +377,7 @@ export async function deleteUser(userId: string, actingUserId: string): Promise<
   if ((await countUsers()) <= 1) throw new ApiError(msg('Das letzte Konto lässt sich nicht entfernen.'));
 
   await (await context()).internalAdapter.deleteUser(userId);
+  sessionsChanged();
 
   await remove2FA(userId);
   await deleteDocument(COLLECTIONS.USER_STATE, userId);

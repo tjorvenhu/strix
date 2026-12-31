@@ -24,8 +24,8 @@ export async function register() {
     const { getSettings } = await import('./lib/settings');
     const { runBootstrap } = await import('./lib/bootstrap');
     const settings = await getSettings().catch(() => null);
-    // Ein Folgeknoten bekommt das Konto von acme.sh mit dem Abgleich: er meldet
-    // dort keine eigene Adresse an (docs/hochverfuegbarkeit.md).
+    // Ein Folgeknoten bekommt das Konto bei der Zertifizierungsstelle mit dem
+    // Abgleich: er meldet dort keine eigene Adresse an (docs/hochverfuegbarkeit.md).
     const { isReplica } = await import('./lib/sync/role');
     const { effectiveAcmeServer } = await import('./lib/acme-server');
     await runBootstrap(

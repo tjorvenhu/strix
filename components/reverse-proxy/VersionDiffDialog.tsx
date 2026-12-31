@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { GitCompareArrows, Undo2, X } from 'lucide-react';
 import { useApp } from '@/components/AppShell';
 import ErrorNote from '@/components/ErrorNote';
@@ -47,20 +47,11 @@ export default function VersionDiffDialog({
   }, [apiFetch, version.id, t]);
   useMountedLoad(load);
 
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      // Die Rückfrage liegt darüber und hat ihr eigenes Abbrechen.
-      if (event.key === 'Escape' && !document.querySelector('.confirm-dialog')) onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
-
   const diff = data?.diff ?? null;
 
   return (
-    <Overlay onClick={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="modal cfg-diff-modal" role="dialog" aria-modal="true" aria-label={t('Unterschied zu heute')}>
+    <Overlay onDismiss={onClose}>
+      <div className="modal cfg-diff-modal">
         <div className="modal-header">
           <h2 className="modal-title">
             {t('Unterschied zu heute')}

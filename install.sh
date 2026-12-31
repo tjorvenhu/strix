@@ -402,8 +402,8 @@ project_containers() {
   {
     docker ps -aq --filter "label=com.docker.compose.project=$PROJECT"
     # Helfer, die Strix für Updates, Prüfungen und Sicherungen selbst startet.
-    docker ps -aq --filter "name=^/?$PROJECT-updater\$"
-    docker ps -aq --filter "name=^/?$PROJECT-(backup|check)-[0-9]+\$"
+    docker ps -aq --filter "name=^/?$PROJECT-(updater|restore)\$"
+    docker ps -aq --filter "name=^/?$PROJECT-(backup|check|restore-stage)-[0-9]+\$"
   } 2>/dev/null | sort -u
 }
 
@@ -1021,10 +1021,17 @@ if ! progress "Container werden gestartet" docker compose up -d --remove-orphans
     "Mehr sagt: cd $DIR && docker compose logs"
 fi
 
+# Wo die Oberfläche lauscht, wie im Healthcheck des Abbilds.
+LISTEN="$(env_value STRIX_BIND .env)"
+case "$LISTEN" in
+  "" | 0.0.0.0 | ::) LISTEN=127.0.0.1 ;;
+  *:*) LISTEN="[$LISTEN]" ;;
+esac
+
 # Bis zu drei Minuten: beim ersten Start richtet Strix HAProxy ein.
 wait_until_healthy() {
   for _ in $(seq 1 90); do
-    if curl -fsS "http://127.0.0.1:$PORT/api/health" >/dev/null 2>&1; then
+    if curl -fsS --noproxy '*' "http://$LISTEN:$PORT/api/health" >/dev/null 2>&1; then
       return 0
     fi
     sleep 2

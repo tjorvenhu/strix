@@ -7,8 +7,8 @@ import { endSessions, getUserLocale, recordLogin } from '@/lib/auth/users';
 import { csrfFor } from '@/lib/session';
 import { has2FAEnabled, clear2FACookie } from '@/lib/two-factor';
 import { logAudit, getClientIP } from '@/lib/audit';
-import { clearFailures, rateLimit, recordFailure } from '@/lib/rate-limit';
-import { ok, handleError, jsonBody, ApiError } from '@/lib/api';
+import { clearFailures, rateKey, rateLimit, recordFailure } from '@/lib/rate-limit';
+import { ok, handleError, publicJsonBody, ApiError } from '@/lib/api';
 import { msg } from '@/lib/i18n';
 import { setLocaleCookie } from '@/lib/i18n/server';
 
@@ -46,11 +46,11 @@ export async function POST(request: Request) {
     // Ohne den Vorlader (`pnpm dev`) kennt die Anfrage keine Adresse. Ein Zähler
     // unter „unknown" sperrte dann alle gemeinsam aus.
     if (ip !== 'unknown') {
-      const rl = rateLimit(`login:${ip}`, 5, WINDOW_MS);
+      const rl = rateLimit(`login:${rateKey(ip)}`, 5, WINDOW_MS);
       if (!rl.success) throw new ApiError(TOO_MANY, 429);
     }
 
-    const { email, password } = await jsonBody<{ email?: unknown; password?: unknown }>(request);
+    const { email, password } = await publicJsonBody<{ email?: unknown; password?: unknown }>(request);
     if (typeof email !== 'string' || typeof password !== 'string' || !email || !password) {
       throw new ApiError(msg('E-Mail und Passwort sind erforderlich.'));
     }

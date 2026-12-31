@@ -28,6 +28,12 @@ import { useT } from '@/lib/i18n/react';
  * Datei von heute hochlädt, hätte danach einen grünen Haken ohne Deckung.
  */
 
+const KIND_LISTS = [
+  { kind: 'vpn', label: msgid('VPN-Anbieter') },
+  { kind: 'hosting', label: msgid('Rechenzentren') },
+  { kind: 'tor', label: msgid('Tor-Ausgänge') },
+] as const;
+
 const ORIGIN_LABELS: Record<GeoipOverview['origin'], string> = {
   fetched: msgid('Von db-ip.com geholt'),
   uploaded: msgid('Von Hand hochgeladen'),
@@ -227,11 +233,11 @@ export default function GeoipPanel() {
       <div className="card-header">
         <div>
           <h2 className="card-title">
-            <Globe size={17} style={{ marginRight: 6, verticalAlign: '-2px' }} />
-            {t('Länder und Netzbetreiber')}
+            <Globe size={17} />
+            {t('Herkunft von Adressen')}
             <InfoHint
               text={t(
-                'Aus zwei Tabellen macht die Statistik aus einer Adresse ein Land und den Betreiber ihres Netzes. Nachgeschlagen wird in Strix selbst: keine Besucheradresse geht an einen fremden Dienst.'
+                'Daraus macht die Statistik aus einer Adresse ein Land, den Betreiber ihres Netzes und ob sie zu Tor, einem VPN-Anbieter oder einem Rechenzentrum gehört. Nachgeschlagen wird in Strix selbst: keine Besucheradresse geht an einen fremden Dienst.'
               )}
             />
           </h2>
@@ -277,6 +283,15 @@ export default function GeoipPanel() {
                 </span>
               </div>
             )
+          )}
+
+          {status.kinds.error && (
+            <div className="alert alert-warning sys-block">
+              <span>
+                <strong>{t('Nicht alle Netzlisten kamen an.')}</strong> {status.kinds.error}{' '}
+                {t('Bis zum nächsten Versuch gelten die vorigen.')}
+              </span>
+            </div>
           )}
 
           <dl className="detail-grid">
@@ -330,6 +345,19 @@ export default function GeoipPanel() {
                   : t('Noch keine Tabelle')}
               </dd>
             </div>
+            {KIND_LISTS.map(({ kind, label }) => {
+              const list = status.kinds.lists[kind];
+              return (
+                <div key={kind}>
+                  <dt>{t(label)}</dt>
+                  <dd>
+                    {list
+                      ? t('{count} Netze, geholt {time}', { count: formatNumber(locale, list.count), time: formatTime(list.at) })
+                      : t('Noch keine Liste')}
+                  </dd>
+                </div>
+              );
+            })}
             <div>
               <dt>{t('Letzter Versuch')}</dt>
               <dd>
@@ -362,11 +390,11 @@ export default function GeoipPanel() {
                     {t('Selbsttätig erneuern')}
                     <InfoHint
                       text={t(
-                        'Solange eine Tabelle nicht vom laufenden Monat ist, fragt Strix einmal am Tag bei db-ip.com nach der neuen Datei. DB-IP stellt sie am Monatsanfang ein. Besucheradressen verlassen den Server dabei nicht. Abgeschaltet bleiben die Tabellen auf ihrem Stand, bis sie von Hand erneuert werden.'
+                        'Die Tabellen für Länder und Netzbetreiber stellt DB-IP am Monatsanfang ein. Die Listen für VPN und Rechenzentren (X4BNet, von GitHub) und für Tor (torproject.org) holt Strix jeden Tag. Besucheradressen verlassen den Server dabei nicht. Abgeschaltet bleibt alles auf seinem Stand, bis es von Hand erneuert wird.'
                       )}
                     />
                   </div>
-                  <div className="form-section-sub">{t('Strix lädt einmal im Monat zwei Dateien von db-ip.com.')}</div>
+                  <div className="form-section-sub">{t('Tabellen holt Strix einmal im Monat, Netzlisten einmal am Tag.')}</div>
                 </div>
                 <span className="toggle-switch">
                   <input
@@ -436,7 +464,12 @@ export default function GeoipPanel() {
           </div>
 
           <p className="form-hint" style={{ marginTop: 16 }}>
-            {rich('Länder und Netzbetreiber: {link}, Lizenz CC BY 4.0.', {
+            {rich('Länder und Netzbetreiber: {link}, Lizenz CC BY 4.0. VPN und Rechenzentren: {x4b}, Lizenz MIT.', {
+              x4b: (
+                <a href="https://github.com/X4BNet/lists_vpn" target="_blank" rel="noopener noreferrer">
+                  {'X4BNet lists_vpn'}
+                </a>
+              ),
               link: (
                 // Der Wortlaut der Namensnennung ist durch die Lizenz vorgegeben.
                 <a href="https://db-ip.com" target="_blank" rel="noopener noreferrer">

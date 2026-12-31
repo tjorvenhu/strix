@@ -3,8 +3,7 @@
  * Seite „Zertifikate", die interne API (`/api/internal/haproxy/certificates`)
  * und der MCP-Server rufen dieselben Funktionen.
  *
- * Die Logik stand vorher in `app/api/haproxy/certificates/route.ts` (DELETE)
- * und `.../issue/route.ts`. Ob ein Zertifikat noch gebraucht wird, prüft
+ * Ob ein Zertifikat noch gebraucht wird, prüft
  * `removeAcmeCertificate` im Lock (`certificateKeepers`), nicht der Aufrufer.
  *
  * Hochladen gibt es nur in der Oberfläche: der private Schlüssel gehörte sonst

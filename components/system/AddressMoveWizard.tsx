@@ -151,14 +151,20 @@ export default function AddressMoveWizard({
 
   /* ── Schritt 2: Prüfung ── */
 
+  // Wer während der Prüfung zurückgeht und eine andere Domain einträgt, soll nicht deren Ergebnis
+  // von der vorigen lesen: es zählt die Antwort auf die letzte Anfrage.
+  const requestId = useRef(0);
   const runCheck = useCallback(async () => {
+    const id = ++requestId.current;
     setChecking(true);
     try {
       const res = await apiFetch(`/api/settings/address?domain=${encodeURIComponent(domain)}`);
       const body = await res.json();
+      if (id !== requestId.current) return;
       if (!body.success) throw new Error(body.error || t('Die Prüfung ist fehlgeschlagen.'));
       setCheck(body.data as AddressMoveCheck);
     } catch (err) {
+      if (id !== requestId.current) return;
       setCheck(null);
       notify({
         variant: 'error',
@@ -166,7 +172,7 @@ export default function AddressMoveWizard({
         message: errorText(err, t('Die Prüfung ist fehlgeschlagen.')),
       });
     } finally {
-      setChecking(false);
+      if (id === requestId.current) setChecking(false);
     }
   }, [apiFetch, domain, notify, t]);
 
@@ -299,7 +305,7 @@ export default function AddressMoveWizard({
   const gateOpen = check !== null && (check.gate === 'go' || (check.gate === 'confirm' && confirmed));
 
   return (
-    <Overlay onClick={(e) => e.target === e.currentTarget && !busy && onClose()}>
+    <Overlay onDismiss={() => !busy && onClose()}>
       <div className="modal strix-move">
         <div className="modal-header">
           <h2 className="modal-title">

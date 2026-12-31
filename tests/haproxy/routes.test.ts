@@ -9,8 +9,6 @@ import {
   renderBackendBlock,
   toCreateInput,
   validateCreateInput,
-  matchesSearch,
-  shortTarget,
   readServiceInput,
   HaproxyConfigError,
   type CreateServiceInput,
@@ -237,22 +235,6 @@ describe('zurücklesen', () => {
       'if path_coolify_terminal host_coolify'
     );
     expect(find(getauscht, 'coolify').routes.map((r) => r.name)).toContain('terminal');
-  });
-
-  it('kürzt ein Regel-Ziel auf den Port, solange es dieselbe Maschine ist', () => {
-    // Auf der Karte stehen vier Adressen untereinander, die sich in einer
-    // Ziffer unterscheiden.
-    expect(shortTarget('10.10.0.5:6002', '10.10.0.5:8000')).toBe(':6002');
-    // Eine andere Maschine steht voll da: die Abkürzung behauptete sonst eine
-    // Adresse, die es nicht ist.
-    expect(shortTarget('10.10.0.9:6002', '10.10.0.5:8000')).toBe('10.10.0.9:6002');
-    expect(shortTarget('10.10.0.5:6002', undefined)).toBe('10.10.0.5:6002');
-  });
-
-  it('findet über Pfad und Regel-Ziel', () => {
-    expect(matchesSearch(service, '6002')).toBe(true);
-    expect(matchesSearch(service, '/terminal')).toBe(true);
-    expect(matchesSearch(service, 'realtime')).toBe(true);
   });
 });
 

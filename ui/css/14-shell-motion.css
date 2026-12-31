@@ -41,8 +41,6 @@
     opacity: 0;
   }
 
-  .shell-subnav-wrap,
-  .shell-subnav-wrap--open,
   .shell-nav__fold,
   .shell-nav__fold--open,
   .shell-nav__heading svg,
@@ -50,31 +48,4 @@
   .shell-overlay--open {
     transition: none;
   }
-
-}
-
-/* ── Ein Menü für Leiste und Schublade: Ergänzungen an der Seitenleiste ──
-   `ShellSidebarPanel` steht ab 1024 px in der Leiste und darunter in der Schublade.
-   Regeln für das Menü stehen bei `.shell-*`, nicht bei einem der beiden Behälter,
-   sonst sieht es nicht mehr in beiden gleich aus. */
-.shell-sidebar__end {
-  margin-left: auto;
-}
-
-/* Eintrag ohne eigene Seite: der ganze Eintrag ist ein Knopf, der nur aufklappt. */
-button.shell-nav__item {
-  width: 100%;
-  border: 0;
-  background: none;
-  font-family: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-.shell-nav__toggle--mark {
-  pointer-events: none;
-}
-
-.shell-nav__item[aria-expanded="true"] + .shell-nav__toggle--mark svg {
-  transform: none;
 }

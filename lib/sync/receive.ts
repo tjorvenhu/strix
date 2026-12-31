@@ -26,6 +26,7 @@
 import { ApiError } from '../api';
 import { getClientIP } from '../audit';
 import { msg } from '../i18n/translate';
+import { failuresBlocked, rateKey, recordFailure } from '../rate-limit';
 import { acceptBundle, currentApply } from './apply';
 import { NonceCache, SYNC_HEADER, openRequest, parseHeader, sealResponse, verifyHeader, type EnvelopeKind } from './envelope';
 import { nodeReport } from './node';
@@ -39,44 +40,21 @@ export const MAX_STATUS_BYTES = 16 * 1024;
 
 const LIMITS: Record<EnvelopeKind, number> = { apply: MAX_APPLY_BYTES, status: MAX_STATUS_BYTES };
 
-/** Wie in `lib/service-auth.ts`: nur Fehlversuche zählen, je Adresse und Stunde. */
-const FAILED_ATTEMPTS_LIMIT = 20;
-const FAILED_ATTEMPTS_WINDOW_MS = 60 * 60 * 1000;
+/** Wie in `lib/service-auth.ts`: nur Fehlversuche, je Adresse und Stunde. */
+const FAILURES_PER_HOUR = 20;
+const HOUR_MS = 60 * 60 * 1000;
 
 interface Memory {
-  failures: Map<string, number[]>;
   nonces: NonceCache;
 }
 
 const globalMemory = globalThis as unknown as { __strixSyncReceive?: Memory };
 
 function memory(): Memory {
-  return (globalMemory.__strixSyncReceive ??= { failures: new Map(), nonces: new NonceCache() });
+  return (globalMemory.__strixSyncReceive ??= { nonces: new NonceCache() });
 }
 
-function recentFailures(ip: string): number {
-  const cutoff = Date.now() - FAILED_ATTEMPTS_WINDOW_MS;
-  const { failures } = memory();
-  const kept = (failures.get(ip) ?? []).filter((at) => at > cutoff);
-  if (kept.length > 0) failures.set(ip, kept);
-  else failures.delete(ip);
-  return kept.length;
-}
-
-function noteFailure(ip: string): void {
-  const cutoff = Date.now() - FAILED_ATTEMPTS_WINDOW_MS;
-  const { failures } = memory();
-  const kept = (failures.get(ip) ?? []).filter((at) => at > cutoff);
-  kept.push(Date.now());
-  failures.set(ip, kept);
-  if (failures.size > 5000) {
-    for (const [key, times] of failures) {
-      if (times.every((at) => at <= cutoff)) failures.delete(key);
-    }
-  }
-}
-
-/** Nur für Tests: Zähler und Einmalwerte leben im Prozess. */
+/** Nur für Tests: die Einmalwerte leben im Prozess. */
 export function resetSyncReceive(): void {
   globalMemory.__strixSyncReceive = undefined;
 }
@@ -106,22 +84,22 @@ async function readBody(request: Request, limit: number): Promise<Buffer> {
 }
 
 export async function handleNodeRequest(request: Request): Promise<Response> {
-  const ip = getClientIP(request);
-  if (recentFailures(ip) >= FAILED_ATTEMPTS_LIMIT) throw new ApiError(msg('Zu viele Fehlversuche.'), 429);
+  const failureKey = `sync-failures:${rateKey(getClientIP(request))}`;
+  if (failuresBlocked(failureKey, FAILURES_PER_HOUR, HOUR_MS).blocked) throw new ApiError(msg('Zu viele Fehlversuche.'), 429);
 
   const header = parseHeader(request.headers.get(SYNC_HEADER));
   if (!header) {
-    noteFailure(ip);
+    recordFailure(failureKey);
     throw denied();
   }
   const key = openKey((await getSyncSettings()).pairingKey);
   if (!key) {
-    noteFailure(ip);
+    recordFailure(failureKey);
     throw denied();
   }
   const verdict = verifyHeader(key, header);
   if (verdict === 'mac') {
-    noteFailure(ip);
+    recordFailure(failureKey);
     throw denied();
   }
   // Ab hier hat der Aufrufer den Schlüssel gezeigt: der Grund hilft ihm, und er verrät nichts.
@@ -140,7 +118,7 @@ export async function handleNodeRequest(request: Request): Promise<Response> {
   try {
     payload = openRequest(key, header, body);
   } catch {
-    noteFailure(ip);
+    recordFailure(failureKey);
     throw denied();
   }
 

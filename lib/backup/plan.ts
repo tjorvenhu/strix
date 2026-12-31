@@ -6,7 +6,7 @@
 
 import { msgid } from '../i18n';
 
-export const BACKUP_PLAN: readonly string[] = [
+const BACKUP_PLAN: readonly string[] = [
   msgid('Datenbank herausschreiben'),
   msgid('Schlüssel dazulegen'),
   msgid('Archiv schreiben'),

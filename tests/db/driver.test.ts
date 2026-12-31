@@ -193,6 +193,22 @@ suite('postgres-Treiber', () => {
     await expect(db.createDocument('settings', { acmeEmail: 'b@example.org' }, 'main')).rejects.toThrow();
   });
 
+  it('liest eine Liste nach Zeit über den Index, vorwärts wie rückwärts', async () => {
+    const { selectSql } = await import('@/lib/db/sql');
+    for (const [order, direction] of [[db.Query.orderDesc('startedAt'), 'Backward'], [db.Query.orderAsc('startedAt'), 'Forward']] as const) {
+      const { text, params } = selectSql(RUNS, [order, db.Query.limit(5)]);
+      const plan = await driver.sql().begin(async (tx) => {
+        // Vierzig Zeilen läse Postgres sonst lieber am Stück, wie gut der Index auch passt.
+        await tx`set local enable_seqscan = off`;
+        return tx.unsafe(`explain (format json) ${text}`, params);
+      });
+      const json = JSON.stringify(plan);
+      expect(json).toContain('idx_haproxy_runs_startedAt');
+      expect(json).toContain(`"Scan Direction":"${direction}"`);
+      expect(json).not.toContain('"Node Type":"Sort"');
+    }
+  });
+
   it('löscht nach Bedingung und hält sich an das Limit', async () => {
     const removed = await db.deleteWhere(RUNS, [db.Query.equal('status', 'success'), db.Query.limit(10)]);
     expect(removed).toBe(10);

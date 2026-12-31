@@ -319,20 +319,6 @@ export const mail: Dictionary = {
   'Über diesen Link können Sie eines festlegen:': 'You can set one with this link:',
   'Waren Sie das nicht, können Sie diese Nachricht ignorieren. Ihr bisheriges Passwort bleibt dann unverändert gültig. Wenn Sie unsicher sind, wenden Sie sich an den Betreiber dieser Installation.':
     'If this was not you, you can ignore this message. Your current password stays valid. If you are unsure, contact the operator of this installation.',
-  '{app}: E-Mail-Adresse bestätigen': '{app}: confirm your email address',
-  'E-Mail-Adresse bestätigen': 'Confirm email address',
-  'Der Link gilt {duration}.': 'The link is valid for {duration}.',
-  'bitte bestätigen Sie diese Adresse für Ihr Konto bei {app}:': 'Please confirm this address for your account at {app}:',
-  'Haben Sie kein Konto angelegt, können Sie diese Nachricht ignorieren. Ohne Bestätigung passiert nichts weiter.':
-    'If you did not create an account, you can ignore this message. Nothing happens without confirmation.',
-  '{app}: Änderung der E-Mail-Adresse bestätigen': '{app}: confirm the change of your email address',
-  'Änderung der E-Mail-Adresse': 'Change of email address',
-  'für Ihr Konto bei {app} wurde als neue E-Mail-Adresse {email} angefordert. Diese Nachricht geht bewusst an Ihre bisherige Adresse.':
-    'The new email address {email} was requested for your account at {app}. This message is deliberately sent to your current address.',
-  'Bestätigen Sie die Änderung hier:': 'Confirm the change here:',
-  'Waren Sie das nicht, klicken Sie den Link NICHT an und wenden Sie sich umgehend an den Betreiber dieser Installation. Ihr Konto bleibt bis dahin auf dieser Adresse.':
-    'If this was not you, do NOT click the link and contact the operator of this installation right away. Your account stays on this address until then.',
-  'Änderung bestätigen': 'Confirm change',
   'Falls der Knopf nicht funktioniert oder Sie das Ziel prüfen möchten:': 'If the button does not work or you want to check where it leads:',
   'Waren Sie das nicht, können Sie diese Nachricht ignorieren. Ihr bisheriges Passwort bleibt dann unverändert gültig.':
     'If this was not you, you can ignore this message. Your current password stays valid.',

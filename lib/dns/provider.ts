@@ -22,7 +22,7 @@
  * die Namen (`names`). Wer aufzählen kann, darf beides übergehen und alles
  * liefern. Wer es nicht kann, liefert nur dazu und braucht die Angabe.
  *
- * ── Die Oberfläche rechnet in einzelnen Einträgen ──
+ * ── Strix rechnet in einzelnen Einträgen ──
  *
  * `DnsRecord` ist ein Wert mit eigener Kennung. Cloudflare führt Einträge
  * genau so. Hetzner führt je Name und Art einen Satz von Werten (RRSet); wie
@@ -97,6 +97,7 @@ export interface DnsProvider {
    */
   assertWritable?(token: string, zone: ZoneRef): Promise<void>;
   createRecord(token: string, zone: ZoneRef, input: RecordWrite): Promise<DnsRecord>;
+  /** Wert, TTL und Notiz ändern. Name und Art bleiben: einen anderen Eintrag legt man an und entfernt den alten. */
   updateRecord(
     token: string,
     zone: ZoneRef,

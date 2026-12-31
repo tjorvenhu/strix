@@ -44,7 +44,7 @@ import { OLD_NAMES } from '@/bin/legacy-name.mjs';
 import { createCipheriv, createDecipheriv, createHmac, hkdfSync, randomBytes, timingSafeEqual } from 'node:crypto';
 
 /** Erkennbar wie ein API-Key (`strix_`), aber nicht mit ihm zu verwechseln. */
-export const PAIRING_PREFIX = 'strixsync_';
+const PAIRING_PREFIX = 'strixsync_';
 const PAIRING_BYTES = 32;
 /** Ein Schlüssel von vor der Umbenennung gilt weiter: beide Knoten kennen ihn schon. */
 const PAIRING_FORM = new RegExp(`^(?:${['strix', ...OLD_NAMES.map(({ name }) => name)].join('|')})sync_[A-Za-z0-9_-]{43}$`);
@@ -64,7 +64,7 @@ const VERSION = 'v1';
 export const MAX_SKEW_MS = 5 * 60_000;
 
 /** `status`: Auskunft über den Knoten. `apply`: ein Paket zum Übernehmen. */
-export const ENVELOPE_KINDS = ['status', 'apply'] as const;
+const ENVELOPE_KINDS = ['status', 'apply'] as const;
 export type EnvelopeKind = (typeof ENVELOPE_KINDS)[number];
 
 const IV_BYTES = 12;

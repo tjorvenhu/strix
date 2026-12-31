@@ -227,6 +227,45 @@
   line-height: 1.5;
 }
 
+/* Festgehalten: neben der Stelle im Diagramm, auf der Seite mit mehr Platz. */
+.viz-frame { position: relative; }
+
+/* Ein Diagramm, das seine Karte füllt: neben einer längeren bliebe sonst unten ein leerer Streifen. */
+.viz-slot.is-growing { display: flex; flex: 1; flex-direction: column; }
+.viz-slot.is-growing > .viz-frame { flex: 1; }
+.viz-frame__fill { position: absolute; inset: 0; }
+
+.viz-held {
+  position: absolute;
+  z-index: 5;
+  transform: translate(12px, -25%);
+  animation: viz-held 160ms var(--shell-ease, ease-out);
+}
+
+.viz-held.is-left { transform: translate(calc(-100% - 12px), -25%); }
+
+.viz-held .viz-tooltip { border-color: var(--border-hover); }
+
+@keyframes viz-held { from { opacity: 0; } }
+
+.viz-tooltip-row.is-clickable {
+  width: calc(100% + 12px);
+  min-height: 1.75rem;
+  margin: 0 -6px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.viz-tooltip-row.is-clickable:is(:hover, :focus-visible) { background: var(--surface-hover); color: var(--text); }
+
+.viz-tooltip-row.is-clickable svg { flex-shrink: 0; color: var(--text-tertiary); }
+
 /* Lange Namen kürzen statt den Kasten breiter als das Diagramm zu machen. Der Tooltip
    zeigt alle Reihen und wächst nach unten: eine Bildlaufleiste darin ließe sich nicht
    bedienen, er folgt dem Zeiger. */

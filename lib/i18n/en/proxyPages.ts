@@ -48,7 +48,6 @@ export const proxyPages: Dictionary = {
     '{domains} is no longer reachable afterwards. Its certificate and renewal are removed too.',
   'Die Pfad-Regel ({paths}) geht mit.': 'The path rule ({paths}) goes with it.',
   'Die {count} Pfad-Regeln ({paths}) gehen mit.': 'The {count} path rules ({paths}) go with it.',
-  'Die Domains sind danach nicht mehr erreichbar.': 'The domains will no longer be reachable.',
   'DNS-Einträge ebenfalls entfernen': 'Also remove DNS records',
   'Zum Bestätigen die Dienst-ID abtippen:': 'Type the service ID to confirm:',
   'Ziel „{id}“ entfernen': 'Remove target “{id}”',
@@ -116,7 +115,6 @@ export const proxyPages: Dictionary = {
   'Die Zeitreihe fängt gerade erst an.': 'The time series is just getting started.',
   'HAProxy liefert Zählerstände seit dem Start seines Prozesses, kein Fenster. Ein Balken ist immer die Differenz zweier Proben. Die offenen Verbindungen stehen deshalb schon da, Anfragen, Statuscodes und übertragene Menge ab der zweiten Runde. Erfasst wird jede Minute.':
     'HAProxy reports counters since its process started, not a window. Each value is the difference between two samples. Open connections are therefore already shown, requests, status codes, and transferred volume from the second round on. Data is collected every minute.',
-  'Erfolgsquote': 'Success rate',
   'Serverfehler (5xx)': 'Server errors (5xx)',
   'Ø Antwortzeit': 'Avg. response time',
   'IP-Adressen': 'IP addresses',
@@ -531,8 +529,6 @@ export const proxyPages: Dictionary = {
     'Visitors from these countries get 403.',
   'Kein Land gesperrt.':
     'No country blocked.',
-  'Ohne Länder-Tabelle lässt sich kein Land sperren. Holen lässt sie sich im Reiter „Länder-Tabelle“.':
-    'Without a country table no country can be blocked. You can fetch it on the “Country table” tab.',
   'Land hinzufügen':
     'Add country',
   'Land suchen':
@@ -570,6 +566,24 @@ export const proxyPages: Dictionary = {
   'Die Grenze gilt auch für diese Oberfläche.': 'The limit applies to this interface as well.',
 
   // Einzelheiten der Statistik
+  'aus {count} Ländern': 'from {count} countries',
+  'aus {count} Land': 'from {count} country',
+  '{share} erfolgreich': '{share} successful',
+  '{count} in {days} Tagen fällig': '{count} due in {days} days',
+  'in {count} Gruppen': 'in {count} groups',
+  'in {count} Gruppe': 'in {count} group',
+  'Serverfehler': 'Server error',
+  'Anfragefehler': 'Client error',
+  'Die neuesten {shown} von {total} Anfragen.': 'The latest {shown} of {total} requests.',
+  'Das Log reicht nur bis {time} zurück.': 'The log only goes back to {time}.',
+  'Aus dem Log. Die Zeitreihe zählt HAProxy selbst, einzelne Anfragen können abweichen.':
+    'From the log. HAProxy counts the time series itself, individual requests may differ.',
+  'Zugriffe je Minute': 'Requests per minute',
+  'Klicken hält fest, dann eine Zeile wählen': 'Click to pin, then choose a row',
+  'Rechenzentrum': 'Data center',
+  'Ausgang des Tor-Netzes': 'Exit of the Tor network',
+  'Netz eines bekannten VPN-Anbieters': 'Network of a known VPN provider',
+  'Ein Server oder Cloud-Dienst, kein privater Anschluss': 'A server or cloud service, not a private connection',
   'Land und Betreiber unbekannt': 'Country and operator unknown',
   'Land unbekannt': 'Country unknown',
   'Betreiber unbekannt': 'Operator unknown',

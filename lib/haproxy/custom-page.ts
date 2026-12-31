@@ -7,9 +7,7 @@
  * Was der Benutzer eingibt, ist die ganze Datei, und genau sie geht hinaus:
  * für jeden Status dieselbe, ohne Platzhalter, ohne Rahmen, ohne einen Titel
  * oder `noindex` von Strix. CSS steht, wenn gewünscht, in einem `<style>` der
- * Datei selbst. Eine frühere Fassung setzte Status und Texte über Platzhalter
- * ein und legte Doctype und Kopf um den Inhalt. Gewünscht war das Gegenteil:
- * wer eigenes HTML hinterlegt, will genau dieses ausgeliefert sehen.
+ * Datei selbst: wer eigenes HTML hinterlegt, will genau dieses ausgeliefert sehen.
  *
  * Den Zeichensatz nennt ohnehin der Kopf der Antwort, den Strix vor die Datei
  * schreibt (`Content-Type: text/html; charset=utf-8`), Umlaute stimmen also

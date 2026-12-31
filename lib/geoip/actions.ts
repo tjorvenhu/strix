@@ -12,6 +12,7 @@ import { ApiError } from '../api';
 import { msg } from '../i18n';
 import { logAudit } from '../audit';
 import { geoipOverview, refreshGeoip, setGeoipAutoRefresh } from './fetch';
+import { refreshNetworkKinds } from './network-kinds-store';
 import { readGeoipRefresh } from './store';
 
 export interface GeoipActor {
@@ -25,7 +26,7 @@ export interface GeoipActor {
  * 24-Stunden-Sperre des Schedulers. Wartet, bis der Abruf durch ist.
  */
 export async function refreshGeoipNow(actor: GeoipActor) {
-  const result = await refreshGeoip({ actor: actor.userEmail });
+  const [result, kindsError] = await Promise.all([refreshGeoip({ actor: actor.userEmail }), refreshNetworkKinds()]);
   if (result.changed) {
     await logAudit({
       ...actor,
@@ -37,6 +38,7 @@ export async function refreshGeoipNow(actor: GeoipActor) {
   }
   // 502: Strix selbst ist in Ordnung, die Gegenseite hat nicht geliefert.
   if (!result.ok) throw new ApiError(result.error ?? msg('Der Abruf ist gescheitert.'), 502);
+  if (kindsError) throw new ApiError(kindsError, 502);
 
   return { ...(await geoipOverview()), changed: result.changed };
 }

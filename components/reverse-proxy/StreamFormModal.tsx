@@ -318,9 +318,7 @@ export default function StreamFormModal({
   }
 
   return (
-    <Overlay
-      onClick={(e) => e.target === e.currentTarget && !saving && onClose()}
-    >
+    <Overlay onDismiss={() => !saving && onClose()}>
       <div className="modal modal-form">
         {/* Derselbe Kopf wie der Dialog der Ziele (`form-wizard-*`): Symbol,
             Titel, ein Satz. Schritte hat dieser Dialog keine, er passt auf eine Seite. */}

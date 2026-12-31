@@ -64,6 +64,7 @@ import { cookies } from 'next/headers';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { createDocument, deleteDocument, listDocuments, updateDocument, Query, type WithMeta } from './db';
 import { isSecureRequest } from './auth/config';
+import { sessionsChanged } from './auth/session-cache';
 import { secrets } from './secrets';
 import { decryptTOTPSecret, encryptTOTPSecret, matchTOTPStep } from './totp';
 import { findRecoveryCode, generateRecoveryCodes, hashRecoveryCode } from './recovery-codes';
@@ -73,7 +74,7 @@ import { assertDataWritable } from './sync/role';
 const COOKIE_NAME = 'strix_2fa';
 
 /**
- * 24 Stunden, bewusst kürzer als die Sitzung (eine Woche, bei Nutzung länger).
+ * 24 Stunden, bewusst kürzer als die Sitzung (eine Woche).
  * Die Sitzung sagt, wer da ist. Der zweite Faktor sagt: gerade eben, an diesem
  * Gerät. Eine Woche alt wäre das keine Aussage mehr.
  */
@@ -114,21 +115,6 @@ export async function has2FAEnabled(userId: string): Promise<boolean> {
   return (await get2FAConfig(userId))?.enabled === true;
 }
 
-/**
- * Das entschlüsselte Geheimnis, oder `null`. Wirft nicht: ein Geheimnis, das
- * sich nicht öffnen lässt, ist ein abgelehnter Code. Der Grund steht im Log.
- */
-export async function get2FASecret(userId: string): Promise<string | null> {
-  const config = await get2FAConfig(userId);
-  if (!config?.secret) return null;
-  try {
-    return decryptTOTPSecret(config.secret);
-  } catch (err) {
-    console.error('[two-factor] TOTP-Geheimnis nicht entschlüsselbar:', err);
-    return null;
-  }
-}
-
 /** Ein neues Geheimnis ablegen. Es gilt erst nach `enable2FA`. */
 export async function store2FASecret(userId: string, secret: string): Promise<void> {
   await assertDataWritable('accounts');
@@ -167,6 +153,7 @@ export async function enable2FA(config: WithMeta<TwoFactorConfig>, usedStep: num
       enabled: true,
       lastTotpStep: usedStep,
     });
+    sessionsChanged();
     return codes;
   });
 }
@@ -244,7 +231,9 @@ export async function consumeRecoveryCode(userId: string, input: string): Promis
   });
 }
 
-const queues = new Map<string, Promise<unknown>>();
+// Am Prozess und nicht im Modul: lädt Next es zweimal, gäbe es sonst zwei Schlangen.
+const g = globalThis as typeof globalThis & { __strixTwoFactorQueues?: Map<string, Promise<unknown>> };
+const queues = (g.__strixTwoFactorQueues ??= new Map());
 
 /** Führt `task` erst aus, wenn alles davor für dieses Konto fertig ist. Siehe Kopf. */
 async function exclusive<T>(userId: string, task: () => Promise<T>): Promise<T> {
@@ -266,6 +255,7 @@ export async function remove2FA(userId: string): Promise<boolean> {
     Query.limit(100),
   ]);
   for (const row of rows) await deleteDocument(COLLECTIONS.TWO_FACTOR, row.$id);
+  sessionsChanged();
   return rows.length > 0;
 }
 
@@ -325,11 +315,13 @@ export async function set2FACookie(userId: string, sessionToken: string): Promis
     path: '/',
     maxAge: TOKEN_EXPIRY_MS / 1000,
   });
+  sessionsChanged();
 }
 
 /** Beim Abmelden und vor jeder neuen Anmeldung. */
 export async function clear2FACookie(): Promise<void> {
   (await cookies()).delete(COOKIE_NAME);
+  sessionsChanged();
 }
 
 export async function check2FAVerified(userId: string, sessionToken: string): Promise<boolean> {

@@ -1,7 +1,7 @@
 /**
  * Die Phasen des abgekoppelt laufenden Vorgangs, an einer Stelle.
  *
- * Die Pille unten rechts zeigt dieselben Wörter wie das Overlay, das sie öffnet,
+ * Die Karte unten rechts zeigt dieselben Wörter wie das Fenster, das sie öffnet,
  * und die Logs-Seite dieselben wie beide: driften dürfen sie also nicht.
  *
  * Nur mit `lib/i18n/translate` als Import, damit Server- und Client-Komponenten

@@ -67,7 +67,7 @@ export async function POST(request: Request) {
       details: created
         ? `${zone.name} bei ${dnsProviderLabel(provider)} eingerichtet (Zone ${zone.zoneId})`
         : `Zugang zu ${zone.name} ersetzt (${dnsProviderLabel(provider)}, Zone ${zone.zoneId})`,
-      ip: getClientIP(request) ?? undefined,
+      ip: getClientIP(request),
     });
 
     // `created` und `delegated` gehen mit zurück, damit die Seite sagen kann,

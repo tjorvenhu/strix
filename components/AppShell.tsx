@@ -32,15 +32,20 @@ function SessionLocale() {
 }
 
 /**
- * Das Gerüst ist `ToolShell` (`ui/tool/ToolShell.tsx`): Sitzung laden, ohne
- * Sitzung zur Anmeldung, Meldungen und Bestätigungen, Rahmen.
- *
- * Kein `gate`: der zweite Faktor ist in Strix freiwillig und wird auf der
- * Kontoseite eingerichtet, nicht vor dem ersten Blick auf die Oberfläche.
+ * Das Gerüst ist `ToolShell` (`ui/tool/ToolShell.tsx`): ohne Sitzung zur
+ * Anmeldung, Meldungen und Bestätigungen, Rahmen.
  */
-export default function AppShell({ children }: { children: ReactNode }) {
+export default function AppShell({
+  initialSession,
+  children,
+}: {
+  /** Die Sitzung aus dem Layout. `undefined`: nicht zu lesen, dann fragt der Rahmen. */
+  initialSession?: SessionData | null;
+  children: ReactNode;
+}) {
   return (
     <ToolShell<SessionData>
+      initialSession={initialSession}
       sidebar={({ session, apiFetch }) => (
         <Sidebar
           userName={session.name}

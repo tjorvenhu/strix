@@ -18,7 +18,7 @@ import { startUpdateWhenFree, type UpdateActor } from './apply';
 import { BUNDLED_COMPONENTS } from './bundle';
 import { BUNDLE_TRIGGER } from './plan';
 
-export function bundleActor(): UpdateActor {
+function bundleActor(): UpdateActor {
   return { userId: 'system', userEmail: BUNDLE_TRIGGER };
 }
 

@@ -28,7 +28,7 @@ export interface TcpConnection {
   localPort: number;
 }
 
-export interface ConnectionTarget {
+interface ConnectionTarget {
   backend: string;
   /** Wie lange die älteste Anfrage dorthin schon läuft. */
   seconds: number;

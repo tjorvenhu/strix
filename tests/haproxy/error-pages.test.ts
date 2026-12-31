@@ -20,8 +20,8 @@ import {
   errorPageWriteCommand,
   errorPageRestoreCommand,
   errorPageBackups,
-  ERROR_FILE_MAX_BYTES,
 } from '@/lib/haproxy/error-pages';
+import { PAGE_MAX_BYTES } from '@/lib/haproxy/page-design';
 
 /**
  * Die Fehlerseiten des Reverse-Proxys.
@@ -144,7 +144,7 @@ describe('renderErrorFile', () => {
 
   it('passt in HAProxys Puffer', () => {
     for (const { content } of errorFiles()) {
-      expect(Buffer.byteLength(content, 'utf8')).toBeLessThan(ERROR_FILE_MAX_BYTES);
+      expect(Buffer.byteLength(content, 'utf8')).toBeLessThan(PAGE_MAX_BYTES);
     }
   });
 

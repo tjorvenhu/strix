@@ -12,3 +12,5 @@ allowBuilds:
 # benutzt nur den Server. Angehoben, damit die Prüfung auf Lücken nichts meldet.
 overrides:
   cross-spawn: ">=7.1.1 <8"
+  # Kommt über ESLint, nur beim Entwickeln. Aus demselben Grund angehoben.
+  "minimatch@^11": ">=11.0.11 <12"

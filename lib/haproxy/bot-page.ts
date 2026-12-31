@@ -23,7 +23,7 @@ const TASK = '@@TASK@@';
 const SLOT = '@@SLOT@@';
 
 /** `%` verdoppeln, danach die beiden Werte einsetzen, die HAProxy füllt. */
-export function escapeLogFormat(html: string): string {
+function escapeLogFormat(html: string): string {
   return html
     .replace(/%/g, '%%')
     .replace(TASK, '%[var(txn.strix_bot_key)]')

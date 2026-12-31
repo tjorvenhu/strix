@@ -3,10 +3,8 @@
  * „Benachrichtigungen" und „Updates" tun, die interne API
  * (`/api/internal/settings`) und der MCP-Server.
  *
- * Die Logik stand vorher in `app/api/settings/route.ts` und
- * `app/api/settings/certificates/route.ts`. Sie ist hier, damit jeder Weg
- * dieselbe Prüfung der Form, dieselbe Zeile im Protokoll und denselben
- * Nachlauf (Konto bei Strix) hat.
+ * Sie steht hier, damit jeder Weg dieselbe Prüfung der Form, dieselbe Zeile im
+ * Protokoll und denselben Nachlauf (Konto bei der Zertifizierungsstelle) hat.
  *
  * ── Was ein Token nicht ändern darf ──
  *
@@ -191,13 +189,13 @@ function describeChanges(before: Settings, after: Settings, fields: (keyof Setti
 
 export interface SettingsChangeResult {
   settings: SettingsView;
-  /** Ob Strix die neue E-Mail angenommen hat. `null`: sie hat sich nicht geändert. */
+  /** Ob die Zertifizierungsstelle die neue E-Mail angenommen hat. `null`: sie hat sich nicht geändert. */
   acme: { ok: boolean; detail: string } | null;
   /** Der Lauf, der experimentelle Funktionen aus HAProxy nimmt oder zurückbringt. `null`: keiner nötig. */
   runId: string | null;
 }
 
-/** Speichern, Strix nachziehen, protokollieren. Was gespeichert ist, steht im Protokoll, auch wenn danach etwas scheitert. */
+/** Speichern, das Konto bei der Zertifizierungsstelle nachziehen, protokollieren. Was gespeichert ist, steht im Protokoll, auch wenn danach etwas scheitert. */
 export async function changeSettings(input: SettingsInput, actor: SettingsActor): Promise<SettingsChangeResult> {
   const before = await getSettings();
   const { experimental, ...rest } = input;
@@ -228,7 +226,7 @@ export async function changeSettings(input: SettingsInput, actor: SettingsActor)
   // `updateSettings` hat sie gelöscht: an die alte Domain gebunden, melden sie niemanden mehr an.
   if (passkeysDroppedBy(before, after)) changes.push('alle Passkeys gelöscht');
 
-  // Strix führt die Adresse selbst, im Konto bei der Zertifizierungsstelle. Dort muss sie ankommen.
+  // Die Adresse steht auch im Konto bei der Zertifizierungsstelle. Dort muss sie ankommen.
   let acme: { ok: boolean; detail: string } | null = null;
   if (before.acmeEmail !== after.acmeEmail) {
     acme = await ensureAcme(after.acmeEmail, effectiveAcmeServer(after.acmeDirectory, process.env.STRIX_ACME_SERVER)).catch((err) => ({

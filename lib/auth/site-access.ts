@@ -9,7 +9,7 @@
 
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import fs from 'node:fs/promises';
-import { readAccountRows } from '../db/account-rows';
+import { readAccountRows, readPasswordHash } from '../db/account-rows';
 import { HAPROXY_CFG, ownsDomain, parseHaproxyConfig, type HaproxyService } from '../haproxy/config';
 import {
   ACCESS_COOKIE,
@@ -56,9 +56,10 @@ function seal(key: string, subject: string, until: number, serviceId: string): s
 /** Der Cookie, mit dem HAProxy dieses Konto zu diesem Ziel durchlässt. `null`: es darf nicht. */
 export async function issueAccess(service: HaproxyService, userId: string, now = Date.now()): Promise<string | null> {
   const lock = service.userLock;
-  const generation = (await generations()).get(userId);
-  if (!lock || !generation || !lock.users.includes(userId)) return null;
-  const subject = `${userId}.${generation}`;
+  if (!lock || !lock.users.includes(userId)) return null;
+  const hash = await readPasswordHash(userId);
+  if (!hash) return null;
+  const subject = `${userId}.${generationOf(hash)}`;
   const until = Math.floor(now / 1000) + ACCESS_SECONDS;
   const value = `${subject}|${until}|${seal(lock.key, subject, until, service.id)}`;
   return `${ACCESS_COOKIE}=${value}; Path=/; Max-Age=${ACCESS_SECONDS}; HttpOnly; Secure; SameSite=Lax`;

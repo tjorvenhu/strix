@@ -31,8 +31,8 @@
 import { ApiError } from '../api';
 import { msg, msgid } from '../i18n/translate';
 import { logAudit } from '../audit';
-import { createDocument, getDocument, updateDocument } from '../db';
-import { COLLECTIONS, type AddressMoveStage, type AddressMoveStageKey, type AddressMoveState, type CertificateSource, type Exposure, type HaproxyRun } from '../types';
+import { getDocument, updateDocument, upsertDocument } from '../db';
+import { COLLECTIONS, type AddressMoveStage, type AddressMoveStageKey, type AddressMoveState, type CertificateSource, type Exposure } from '../types';
 import { localServer } from '../helpers';
 import { challengeFor, getSettings, passkeysDroppedBy, updateSettings } from '../settings';
 import { checkDomainAddress, recordAddresses, type AddressCheck } from '../setup/address';
@@ -41,7 +41,6 @@ import { needsDnsChallenge, type ChallengeChoice } from '../haproxy/challenge';
 import { findCertificateFor } from '../haproxy/certs';
 import { uploadedCoverage } from '../haproxy/cert-upload';
 import {
-  HaproxyConfigError,
   assignServiceId,
   findScope,
   parseScopes,
@@ -59,15 +58,13 @@ import {
   readCertificateInventory,
 } from '../haproxy/provision';
 import { surfaceHost, surfaceTarget } from '../haproxy/protected';
-import { parseSteps, startHaproxyRun, waitForRun, type HaproxyActor } from '../haproxy/runner';
+import { startHaproxyRun, type HaproxyActor } from '../haproxy/runner';
 import { zoneForDomain } from '../dns/store';
 import { hookForDnsProvider, providerOf, type DnsProviderId } from '../dns/zones';
+import { ensureCertificate, finished, prechecked, runStages, type RunContext } from '../setup/stages';
 import { checkGate, movePlan, newMoveStages, offerRecord, type CheckGate, type Issuance } from './rules';
 
 const MOVE_ID = 'current';
-
-/** Ein Zertifikat darf fünf Minuten brauchen, dazu Prüfung und Neuladen. */
-const RUN_TIMEOUT_MS = 8 * 60_000;
 
 /**
  * Wie lange das alte Ziel auf das Fenster wartet. Danach geht es auch, wenn
@@ -238,36 +235,9 @@ async function challengeOf(domain: string, dnsHooks: string[]): Promise<Challeng
  * Ausführen
  * ══════════════════════════════════════════════════════════════════════ */
 
-interface StageContext {
+interface StageContext extends RunContext {
   domain: string;
   previousUrl: string | null;
-  challenge: ChallengeChoice;
-  actor: HaproxyActor;
-  attachRun: (runId: string) => Promise<void>;
-}
-
-function failureOf(run: HaproxyRun): string {
-  if (run.status === 'running') {
-    return msgid('Der Vorgang lief nach acht Minuten noch. Sein Ergebnis steht im Protokoll des Reverse-Proxys.');
-  }
-  if (run.error) return run.error;
-  const failed = parseSteps(run.steps).find((step) => !step.ok);
-  return failed ? [failed.label, failed.detail].filter(Boolean).join(': ') : msgid('Der Vorgang nennt keinen Grund.');
-}
-
-async function finished(run: HaproxyRun, context: StageContext): Promise<void> {
-  await context.attachRun(run.$id);
-  const done = await waitForRun(run.$id, RUN_TIMEOUT_MS);
-  if (done.status !== 'success') throw new ApiError(failureOf(done));
-}
-
-async function prechecked<T>(check: () => Promise<T>): Promise<T> {
-  try {
-    return await check();
-  } catch (err) {
-    if (err instanceof HaproxyConfigError) throw new ApiError(err, 409);
-    throw err;
-  }
 }
 
 /**
@@ -296,34 +266,7 @@ function newServiceInput(
 }
 
 const STAGES: Record<AddressMoveStageKey, (context: StageContext) => Promise<string>> = {
-  async certificate(context) {
-    const server = localServer();
-    const domains = [context.domain];
-    const inventory = await readCertificateInventory(server);
-    const existing = findCertificateFor(
-      [...inventory.acme, ...uploadedCoverage(inventory.uploaded, Date.now())],
-      domains
-    );
-    if (existing) return `Schon vorhanden: ${existing.domains.join(', ')}.`;
-    if (context.challenge.source === 'upload') {
-      throw new ApiError(
-        msg('Für {domains} ist kein Zertifikat hochgeladen. Strix stellt in dieser Installation keins selbst aus.', {
-          domains: domains.join(', '),
-        })
-      );
-    }
-    await precheckCertificate(server, domains, context.challenge);
-    const run = await startHaproxyRun({
-      server,
-      action: 'certificate',
-      serviceId: context.domain,
-      certificateDomains: domains,
-      challenge: context.challenge,
-      actor: context.actor,
-    });
-    await finished(run, context);
-    return `Ausgestellt für ${context.domain}.`;
-  },
+  certificate: (context) => ensureCertificate([context.domain], context),
 
   async service(context) {
     const server = localServer();
@@ -508,43 +451,18 @@ async function beginAddressMove(
     stages: newMoveStages(movePlan(previousUrl !== null)),
   };
 
-  g.__strix_move_alive = true;
   g.__strix_move_seen = false;
-  try {
-    const exists = await readMove();
-    if (exists) await updateDocument<AddressMoveState>(COLLECTIONS.ADDRESS_MOVE, MOVE_ID, row);
-    else await createDocument<AddressMoveState>(COLLECTIONS.ADDRESS_MOVE, row, MOVE_ID);
-  } catch (err) {
-    g.__strix_move_alive = false;
-    throw err;
-  }
+  await upsertDocument<AddressMoveState>(COLLECTIONS.ADDRESS_MOVE, MOVE_ID, row);
 
-  let stages: AddressMoveStage[] = row.stages;
-  const save = async (index: number, patch: Partial<AddressMoveStage>) => {
-    stages = stages.map((stage, i) => (i === index ? { ...stage, ...patch } : stage));
-    // Die Datenbank ist für das, was an HAProxy geschieht, nicht zuständig.
+  // Die Datenbank ist für das, was an HAProxy geschieht, nicht zuständig.
+  const save = async (stages: AddressMoveStage[]) => {
     await updateDocument<AddressMoveState>(COLLECTIONS.ADDRESS_MOVE, MOVE_ID, { stages }).catch(() => {});
   };
 
   const work = (async () => {
-    let failure: string | null = null;
-    for (const [index, stage] of stages.entries()) {
-      await save(index, { status: 'running' });
-      try {
-        const detail = await STAGES[stage.key]({
-          domain,
-          previousUrl,
-          challenge,
-          actor,
-          attachRun: (runId) => save(index, { runId }),
-        });
-        await save(index, { status: 'ok', detail });
-      } catch (err) {
-        failure = err instanceof Error ? err.message : msgid('Der Schritt ist fehlgeschlagen.');
-        await save(index, { status: 'error', detail: failure });
-        break;
-      }
-    }
+    const failure = await runStages(row.stages, save, (stage, attachRun) =>
+      STAGES[stage.key]({ domain, previousUrl, challenge, actor, attachRun })
+    );
 
     await updateDocument<AddressMoveState>(COLLECTIONS.ADDRESS_MOVE, MOVE_ID, { running: false }).catch(() => {});
     await logAudit({

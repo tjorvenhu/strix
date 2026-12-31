@@ -6,7 +6,7 @@ import { useApp } from '@/components/AppShell';
 import { useToast } from '@/components/Toast';
 import { errorText } from '@/components/errorText';
 import { useConfirm } from '@/components/ConfirmDialog';
-import { startRun } from '@/components/runs/runs';
+import { startRun, subscribeRunFinished, subscribeRunUpdates } from '@/components/runs/runs';
 import { KEEP_PASSWORD, toCreateInput, type HaproxyService, type ServiceKind } from '@/lib/haproxy/config';
 import { NO_EXCEPTIONS } from '@/lib/haproxy/lock-exceptions';
 import type { HaproxyStream } from '@/lib/haproxy/streams';
@@ -15,11 +15,13 @@ import LockDialog, { type LockChoice } from './LockDialog';
 import ServiceFormModal from './ServiceFormModal';
 import StreamFormModal from './StreamFormModal';
 import TargetKindDialog, { type TargetKind } from './TargetKindDialog';
-import { addPendingRun, applyRunSnapshot, removePendingRuns, type PendingRun, type RunSnapshot } from './pendingRuns';
+import { addPendingRun, applyRunSnapshot, removePendingRuns, type PendingRun } from './pendingRuns';
 import { newGroupName, writableGroups, type ProxyRow } from './types';
 
 /** So viele Abfragen eines Laufs dürfen in Folge scheitern, bevor die Seite ihn aufgibt. */
 const MAX_UNREAD_POLLS = 5;
+/** So lange wartet „Entfernen“ auf den DNS-Anbieter: etwas länger als das eigene Zeitlimit der Anbieter (`lib/dns/`). */
+const DNS_WAIT_MS = 20_000;
 
 export interface TargetActions {
   /** Die eigenen Vorgänge, solange sie laufen, für die Karten und Zeilen. */
@@ -91,12 +93,11 @@ export function useTargetActions(proxies: ProxyRow[], load: (quiet?: boolean) =>
    * wer mehrere Ziele kurz nacheinander anlegt, hat mehrere unterwegs, und jeder
    * braucht seine Karte und seine Meldung (siehe `pendingRuns.ts`).
    *
-   * Anlegen, Ändern und Löschen laufen abgekoppelt (lib/haproxy/runner.ts): der
-   * Dialog schließt sich sofort, und was passiert, steht im Fenster des Laufs
-   * und danach in der Pille unten rechts. Diese Seite behält trotzdem einen Faden zu jedem eigenen Vorgang,
-   * um die Liste in dem Moment nachzuladen, in dem er fertig ist. Ohne das
-   * stünde die neue Domain bis zum nächsten Takt nicht da, und das sähe aus,
-   * als wäre nichts passiert.
+   * Anlegen, Ändern und Entfernen laufen abgekoppelt (lib/haproxy/runner.ts): der
+   * Dialog schließt sich sofort, und was passiert, steht auf der Karte unten
+   * rechts. Diese Seite merkt sich ihre Vorgänge trotzdem, um die Liste in dem
+   * Moment nachzuladen, in dem einer fertig ist. Sonst stünde die neue Domain bis
+   * zum nächsten Takt nicht da.
    */
   const [pendingRuns, setPendingRuns] = useState<PendingRun[]>([]);
 
@@ -163,102 +164,43 @@ export function useTargetActions(proxies: ProxyRow[], load: (quiet?: boolean) =>
   /** Was der letzte eigene Vorgang geschrieben hat. Seine Karte leuchtet einmal auf. */
   const [fresh, setFresh] = useState<ReadonlySet<string>>(new Set());
 
-  /*
-   * Die eigenen Vorgänge verfolgen, bis sie fertig sind, und dann nachladen.
-   *
-   * EIN Intervall für alle, solange überhaupt einer läuft, und nicht eines je
-   * Lauf: es fragt jeden ab, zieht Phase und Schritte nach und behandelt die
-   * fertigen gemeinsam. Die Liste liest es aus einer Ref, sonst begänne das
-   * Intervall bei jeder neuen Phase von vorn.
-   */
+  // Was die Karte unten rechts liest, zieht auch hier die Phase nach: „Zertifikat“ dauert am
+  // längsten, und ein Spinner ohne Wort sagt nicht, worauf man wartet.
+  useEffect(
+    () =>
+      subscribeRunUpdates((ref, view) => {
+        if (ref.kind !== 'haproxy' || view.status !== 'running') return;
+        setPendingRuns((current) => applyRunSnapshot(current, ref.id, view));
+      }),
+    []
+  );
+
   const pendingRunsRef = useRef(pendingRuns);
   useEffect(() => {
     pendingRunsRef.current = pendingRuns;
   }, [pendingRuns]);
-  const tracking = pendingRuns.length > 0;
-
-  useEffect(() => {
-    if (!tracking) return;
-    let cancelled = false;
-    // Ein Takt mit Nachladen dauert länger als zwei Sekunden. Der nächste
-    // wartet, sonst meldete er denselben fertigen Lauf ein zweites Mal.
-    let busy = false;
-    // Je Lauf, wie oft er sich in Folge nicht abfragen ließ. Nach
-    // `MAX_UNREAD_POLLS` gibt die Seite ihn auf, sonst drehte seine Karte für
-    // immer, weil eine Antwort ausbleibt.
-    const unread = new Map<string, number>();
-
-    const poll = async () => {
-      if (busy) return;
-      busy = true;
-      try {
-        const runs = pendingRunsRef.current;
-        const snapshots = await Promise.all(
-          runs.map((run) =>
-            apiFetch(`/api/haproxy/runs/${run.id}`)
-              .then((r) => r.json())
-              .then((data) => (data?.success ? (data.data as RunSnapshot) : null))
-              .catch(() => null)
-          )
-        );
-        if (cancelled) return;
-
-        const running: [string, RunSnapshot][] = [];
-        const finished: { run: PendingRun; ok: boolean }[] = [];
-        const lost: PendingRun[] = [];
-        runs.forEach((run, index) => {
-          const snapshot = snapshots[index];
-          if (!snapshot) {
-            const misses = (unread.get(run.id) ?? 0) + 1;
-            unread.set(run.id, misses);
-            if (misses >= MAX_UNREAD_POLLS) lost.push(run);
-            return;
+  useEffect(
+    () =>
+      subscribeRunFinished((ref, status) => {
+        const run = pendingRunsRef.current.find((entry) => entry.id === ref.id);
+        if (!run) return;
+        void (async () => {
+          // Erst nachladen, dann den Platzhalter abräumen: andersherum wäre ein neuer Eintrag eine
+          // Runde Kommandos lang weder Platzhalter noch Karte.
+          await load(true);
+          setPendingRuns((current) => removePendingRuns(current, new Set([run.id])));
+          if (status === 'success' && run.kind === 'write') setFresh(new Set([run.serviceId]));
+          if (status === null) {
+            notify({
+              variant: 'error',
+              title: run.label,
+              message: t('Der Stand des Vorgangs ließ sich nicht abfragen. Die Schritte stehen in den Logs.'),
+            });
           }
-          unread.delete(run.id);
-          if (snapshot.status === 'running') running.push([run.id, snapshot]);
-          else finished.push({ run, ok: snapshot.status === 'success' });
-        });
-        // Die Phase auf der Karte mitziehen: „Zertifikat" dauert am längsten,
-        // und ein Spinner ohne Wort sagt nicht, worauf man wartet. Als
-        // Funktion von `current`: ein Lauf, der während der Abfrage gestartet
-        // wurde, steht noch nicht in `runs` und darf nicht verloren gehen.
-        setPendingRuns((current) =>
-          running.reduce((acc, [id, snapshot]) => applyRunSnapshot(acc, id, snapshot), current)
-        );
-        if (finished.length === 0 && lost.length === 0) return;
-
-        /* ERST nachladen, dann Platzhalter abräumen und melden.
-         *
-         * Andersherum stand die Erfolgsmeldung da, während die Karte noch den
-         * alten Zustand zeigte, und ein neuer Eintrag war ein bis drei Sekunden
-         * lang weder Platzhalter noch Karte: zwischen „Lauf fertig" und „Liste
-         * aktuell" liegt eine Runde Kommandos. Die Meldung meint jetzt beides:
-         * der Vorgang ist durch UND die Liste zeigt es. */
-        await load(true);
-        if (cancelled) return;
-        const done = new Set([...finished.map(({ run }) => run.id), ...lost.map((run) => run.id)]);
-        for (const id of done) unread.delete(id);
-        setPendingRuns((current) => removePendingRuns(current, done));
-        const written = finished.filter(({ run, ok }) => ok && run.kind === 'write').map(({ run }) => run.serviceId);
-        if (written.length > 0) setFresh(new Set(written));
-        for (const run of lost) {
-          notify({
-            variant: 'error',
-            title: run.label,
-            message: t('Der Stand des Vorgangs ließ sich nicht abfragen. Die Schritte stehen in den Logs.'),
-          });
-        }
-      } finally {
-        busy = false;
-      }
-    };
-
-    const interval = setInterval(poll, 700);
-    return () => {
-      cancelled = true;
-      clearInterval(interval);
-    };
-  }, [tracking, apiFetch, load, notify, t]);
+        })();
+      }),
+    [load, notify, t]
+  );
 
   /**
    * Die Sperre umlegen, ohne den Dialog zu öffnen.
@@ -392,39 +334,38 @@ export function useTargetActions(proxies: ProxyRow[], load: (quiet?: boolean) =>
     }
   }
 
-  /** Solange die Frage nach dem DNS-Eintrag läuft, ist der Dialog noch nicht
-   *  offen. Ein zweiter Klick öffnete sonst einen zweiten, und das Versprechen
-   *  des ersten löste sich nie auf. */
-  const [preparingDelete, setPreparingDelete] = useState(false);
-
-  async function handleDelete(proxy: ProxyRow, service: HaproxyService) {
-    if (preparingDelete) return;
-    setPreparingDelete(true);
-    /* ── Gibt es überhaupt einen eigenen DNS-Eintrag? ──
-     *
-     * Gefragt wird vor dem Dialog und nicht darin: der Schalter soll nur da
-     * sein, wenn es etwas zu entscheiden gibt. Ein Häkchen „DNS-Eintrag
-     * mitlöschen" an einer Domain, für die keine Zone eingerichtet ist, wäre
-     * eine Frage ohne Wirkung — und beim nächsten Mal glaubt man ihr nicht mehr.
-     *
-     * Ein Fehlschlag hier lässt den Löschvorgang unangetastet: dann steht der
-     * Schalter eben nicht da, und der Lauf fasst DNS nicht an.
-     */
-    const managed = await apiFetch(
-      `/api/dns/match?domains=${encodeURIComponent(service.domains.join(','))}`
-    )
+  /**
+   * Die Domains mit einem DNS-Eintrag, den Strix gesetzt hat. Leer auch, wenn der Anbieter nicht
+   * rechtzeitig antwortet: dann fasst der Lauf DNS nicht an.
+   */
+  async function managedRecords(domains: string[]): Promise<string[]> {
+    const answer = apiFetch(`/api/dns/match?domains=${encodeURIComponent(domains.join(','))}`)
       .then((res) => res.json())
       .then((data) =>
         data.success
           ? (data.data as { domain: string; existing: { managed: boolean } | null }[])
-              .filter((m) => m.existing?.managed)
-              .map((m) => m.domain)
+              .filter((match) => match.existing?.managed)
+              .map((match) => match.domain)
           : []
       )
-      .catch(() => [] as string[])
-      .finally(() => setPreparingDelete(false));
+      .catch(() => []);
+    return Promise.race([answer, new Promise<string[]>((resolve) => setTimeout(() => resolve([]), DNS_WAIT_MS))]);
+  }
 
+  async function handleDelete(proxy: ProxyRow, service: HaproxyService) {
+    let managed: string[] = [];
     await confirm({
+      // Der Schalter kommt nur, wenn es etwas zu entscheiden gibt, und dann eingeschaltet: ein CNAME auf
+      // ein entferntes Ziel ist eine Karteileiche. Einen Eintrag von Hand lässt Strix stehen (`lib/dns/sync.ts`).
+      pending: {
+        text: t('Nach DNS-Einträgen wird gesucht…'),
+        result: managedRecords(service.domains).then((domains) => {
+          managed = domains;
+          return domains.length > 0
+            ? { checkboxLabel: t('DNS-Einträge ebenfalls entfernen'), checkboxHint: domains.join(', ') }
+            : {};
+        }),
+      },
       title: t('Reverse-Proxy-Ziel entfernen?'),
       message: [
         t(
@@ -438,16 +379,9 @@ export function useTargetActions(proxies: ProxyRow[], load: (quiet?: boolean) =>
               { paths: service.routes.map((r) => r.paths.join(' ')).join(', ') }
             )
           : null,
-        t('Die Domains sind danach nicht mehr erreichbar.'),
       ]
         .filter(Boolean)
         .join(' '),
-      // Nur, wenn es einen gibt — und dann standardmäßig an: ein CNAME, der auf
-      // einen gelöschten Dienst zeigt, ist eine Karteileiche. Angeboten wird
-      // ausschließlich, was dieses Werkzeug selbst gesetzt hat; ein A-Eintrag
-      // von Hand bleibt ohnehin stehen (lib/dns/sync.ts).
-      checkboxLabel: managed.length > 0 ? t('DNS-Einträge ebenfalls entfernen') : undefined,
-      checkboxHint: managed.join(', '),
       checkboxDefault: true,
       requireText: service.id,
       requireTextLabel: t('Zum Bestätigen die Dienst-ID abtippen:'),
@@ -458,9 +392,7 @@ export function useTargetActions(proxies: ProxyRow[], load: (quiet?: boolean) =>
         const res = await apiFetch(`/api/haproxy/services/${encodeURIComponent(service.id)}`, {
           method: 'DELETE',
           headers: { 'Content-Type': 'application/json' },
-          // Ohne Eintrag gibt es keinen Schalter und nichts zu entfernen — dann
-          // steht hier `false` und nicht der Zustand eines Häkchens, das der
-          // Dialog gar nicht gezeigt hat.
+          // Ohne Eintrag stand kein Schalter da: dann `false` und nicht seine Vorgabe.
           body: JSON.stringify({
             serverId: proxy.$id,
             removeDns: managed.length > 0 && removeDns,

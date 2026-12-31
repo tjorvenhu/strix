@@ -1,0 +1,34 @@
+/**
+ * Was jeder braucht, der `haproxy.cfg` zeilenweise liest oder schreibt. Rein und ohne Import:
+ * `config.ts`, `shield.ts` und `lock-exceptions.ts` bauen aufeinander auf und nehmen es von hier.
+ */
+
+export function clean(line: string): string {
+  return line.replace(/\r$/, '').trim();
+}
+
+/** Wo ein Konfigurationsabschnitt endet: jedes dieser Wörter beginnt einen neuen. */
+export const SECTION_KEYWORDS =
+  /^(global|defaults|frontend|backend|listen|resolvers|peers|userlist|mailers|cache|ring|http-errors|program)\b/;
+
+/** Ein Block unter einem Marker: bis zur nächsten Leerzeile, dem nächsten Kommentar oder Abschnitt. */
+export function blockRange(lines: readonly string[], marker: string): { start: number; end: number } | null {
+  const start = lines.findIndex((line) => clean(line) === marker);
+  if (start === -1) return null;
+  let end = start + 1;
+  while (end < lines.length) {
+    const line = clean(lines[end]);
+    if (line === '' || line.startsWith('#') || SECTION_KEYWORDS.test(line)) break;
+    end++;
+  }
+  return { start, end };
+}
+
+/** HAProxy liest höchstens 64 Wörter je Zeile. Lange Listen gehen auf mehrere, die es verodert. */
+export const VALUES_PER_LINE = 40;
+
+export function chunks<T>(list: readonly T[], size = VALUES_PER_LINE): T[][] {
+  const out: T[][] = [];
+  for (let i = 0; i < list.length; i += size) out.push(list.slice(i, i + size));
+  return out;
+}

@@ -45,7 +45,7 @@ export async function isReplica(): Promise<boolean> {
   return (await getSyncRole()) === 'replica';
 }
 
-export function replicaRefusal(): ApiError {
+function replicaRefusal(): ApiError {
   return new ApiError(
     msg(
       'Dieser Knoten ist ein Folgeknoten. Ziele, Zertifikate, Fehlerseiten und Einstellungen des Proxys kommen vom Hauptknoten und werden dort geändert.'
@@ -66,7 +66,7 @@ export async function assertProxyWritable(): Promise<void> {
  */
 export type SyncedData = 'accounts' | 'settings' | 'dns' | 'tokens';
 
-export function replicaDataRefusal(what: SyncedData): ApiError {
+function replicaDataRefusal(what: SyncedData): ApiError {
   switch (what) {
     case 'accounts':
       return new ApiError(

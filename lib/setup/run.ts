@@ -14,7 +14,7 @@
  * dieselbe Folge noch einmal gestartet. Was beim ersten Mal durchkam (die
  * Gruppe, das Zertifikat), wird dabei vorgefunden und nicht wiederholt. Gefragt
  * wird die Maschine, nicht die eigene Zeile: die Wahrheit über Gruppe, Ziel und
- * Zertifikat steht in `haproxy.cfg` und bei seinem Zertifikat.
+ * Zertifikat steht in `haproxy.cfg` und in der Liste der Zertifikate.
  *
  * ── Im Prozess ──
  *
@@ -28,30 +28,21 @@ import { msg, msgid } from '../i18n/translate';
 import { logAudit } from '../audit';
 import { localServer } from '../helpers';
 import { challengeFor, getSettings, updateSettings } from '../settings';
-import { findCertificateFor } from '../haproxy/certs';
-import { uploadedCoverage } from '../haproxy/cert-upload';
 import { planChallenge, type ChallengeChoice } from '../haproxy/challenge';
 import {
-  HaproxyConfigError,
   findScope,
   parseScopes,
-
   validateCreateInput,
-
 } from '../haproxy/config';
 import {
-  precheckCertificate,
   precheckCreate,
   precheckScope,
   precheckUpdate,
   probeProxy,
-  readCertificateInventory,
-
-
 } from '../haproxy/provision';
 import { WITHOUT_SURFACE_PROTECTION } from '../haproxy/protected';
-import { parseSteps, startHaproxyRun, waitForRun, type HaproxyActor } from '../haproxy/runner';
-import type { HaproxyRun, SetupExecution, SetupStageKey } from '../types';
+import { startHaproxyRun, type HaproxyActor } from '../haproxy/runner';
+import type { SetupExecution, SetupStageKey } from '../types';
 import {
   SETUP_SCOPE,
   SETUP_SERVICE_ID,
@@ -65,10 +56,8 @@ import {
   surfaceRestricted,
   type SetupChoices,
 } from './rules';
+import { ensureCertificate, finished, prechecked, runStages, type RunContext } from './stages';
 import { getSetupState, setDnsAccess, updateSetupState } from './store';
-
-/** Ein Zertifikat darf fünf Minuten brauchen, dazu Prüfung und Neuladen. */
-const RUN_TIMEOUT_MS = 8 * 60_000;
 
 const g = globalThis as typeof globalThis & { __strix_setup_alive?: boolean };
 
@@ -90,44 +79,8 @@ export async function assertSetupOpen(): Promise<void> {
   if (setupExecutionAlive()) throw new ApiError(msg('Die Einrichtung läuft bereits.'), 409);
 }
 
-interface StageContext {
+interface StageContext extends RunContext {
   state: SetupChoices;
-  challenge: ChallengeChoice;
-  actor: HaproxyActor;
-  /** Den Lauf an den Schritt hängen, sobald er gestartet ist. */
-  attachRun: (runId: string) => Promise<void>;
-}
-
-/**
- * Was ein gescheiterter Lauf als Grund nennt.
- *
- * Was ein Schritt zurückgibt oder wirft, steht als `detail` in der Zeile, auf
- * Deutsch. Die Seite schlägt es mit `t()` nach: ein Satz ohne eingesetzte Werte
- * (`msgid`) wird übersetzt, einer mit Domain oder Grund aus dem Lauf bleibt deutsch.
- */
-function failureOf(run: HaproxyRun): string {
-  if (run.status === 'running') {
-    return msgid('Der Vorgang lief nach acht Minuten noch. Sein Ergebnis steht im Protokoll des Reverse-Proxys.');
-  }
-  if (run.error) return run.error;
-  const failed = parseSteps(run.steps).find((step) => !step.ok);
-  return failed ? [failed.label, failed.detail].filter(Boolean).join(': ') : msgid('Der Vorgang nennt keinen Grund.');
-}
-
-async function finished(run: HaproxyRun, context: StageContext): Promise<void> {
-  await context.attachRun(run.$id);
-  const done = await waitForRun(run.$id, RUN_TIMEOUT_MS);
-  if (done.status !== 'success') throw new ApiError(failureOf(done));
-}
-
-/** Ein Konflikt aus der Vorabprüfung ist eine Auskunft und bleibt eine Meldung. */
-async function prechecked<T>(check: () => Promise<T>): Promise<T> {
-  try {
-    return await check();
-  } catch (err) {
-    if (err instanceof HaproxyConfigError) throw new ApiError(err, 409);
-    throw err;
-  }
 }
 
 const STAGES: Record<SetupStageKey, (context: StageContext) => Promise<string>> = {
@@ -157,35 +110,7 @@ const STAGES: Record<SetupStageKey, (context: StageContext) => Promise<string>> 
     return msgid('Angelegt.');
   },
 
-  async certificate(context) {
-    const server = localServer();
-    const domains = certificateDomains(context.state);
-    const inventory = await readCertificateInventory(server);
-    const existing = findCertificateFor(
-      [...inventory.acme, ...uploadedCoverage(inventory.uploaded, Date.now())],
-      domains
-    );
-    if (existing) return `Schon vorhanden: ${existing.domains.join(', ')}.`;
-    if (context.challenge.source === 'upload') {
-      throw new ApiError(
-        msg('Für {domains} ist kein Zertifikat hochgeladen. Strix stellt in dieser Installation keins selbst aus.', {
-          domains: domains.join(', '),
-        })
-      );
-    }
-
-    await precheckCertificate(server, domains, context.challenge);
-    const run = await startHaproxyRun({
-      server,
-      action: 'certificate',
-      serviceId: domains[0],
-      certificateDomains: domains,
-      challenge: context.challenge,
-      actor: context.actor,
-    });
-    await finished(run, context);
-    return `Ausgestellt für ${domains.join(', ')}.`;
-  },
+  certificate: (context) => ensureCertificate(certificateDomains(context.state), context),
 
   async service(context) {
     const server = localServer();
@@ -282,34 +207,16 @@ export async function startSetupExecution(actor: HaproxyActor): Promise<SetupExe
     throw err;
   }
 
-  const save = async (index: number, patch: Partial<SetupExecution['stages'][number]>) => {
-    execution = {
-      ...execution,
-      stages: execution.stages.map((stage, i) => (i === index ? { ...stage, ...patch } : stage)),
-    };
+  const save = async (stages: SetupExecution['stages']) => {
+    execution = { ...execution, stages };
     // Die Datenbank ist für das, was an HAProxy geschieht, nicht zuständig.
     await updateSetupState({ execution }).catch(() => {});
   };
 
   const work = (async () => {
-    let failure: string | null = null;
-
-    for (const [index, stage] of execution.stages.entries()) {
-      await save(index, { status: 'running' });
-      try {
-        const detail = await STAGES[stage.key]({
-          state,
-          challenge,
-          actor,
-          attachRun: (runId) => save(index, { runId }),
-        });
-        await save(index, { status: 'ok', detail });
-      } catch (err) {
-        failure = err instanceof Error ? err.message : msgid('Der Schritt ist fehlgeschlagen.');
-        await save(index, { status: 'error', detail: failure });
-        break;
-      }
-    }
+    const failure = await runStages(execution.stages, save, (stage, attachRun) =>
+      STAGES[stage.key]({ state, challenge, actor, attachRun })
+    );
 
     execution = { ...execution, running: false };
     await updateSetupState({ execution }).catch(() => {});

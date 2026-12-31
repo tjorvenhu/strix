@@ -12,7 +12,7 @@
  * Rein: Zeile rein, Zeile raus. `tests/haproxy/config-secrets.test.ts`.
  */
 
-export const SECRET_MASK = '***';
+const SECRET_MASK = '***';
 
 /** Ein Argument, wie HAProxy es liest: Anführungszeichen und `\ ` gehören dazu. */
 const WORD = String.raw`(?:"(?:\\.|[^"\\])*"?|'[^']*'?|\\.|[^\s"'\\])+`;

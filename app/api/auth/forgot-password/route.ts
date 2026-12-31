@@ -2,9 +2,9 @@ import { auth } from '@/lib/auth/config';
 import { mailConfigured } from '@/lib/mail';
 import { getSettings } from '@/lib/settings';
 import { logAudit, getClientIP } from '@/lib/audit';
-import { rateLimit } from '@/lib/rate-limit';
+import { rateKey, rateLimit } from '@/lib/rate-limit';
 import { validateEmail } from '@/lib/validation';
-import { ok, handleError, jsonBody, ApiError } from '@/lib/api';
+import { ok, handleError, publicJsonBody, ApiError } from '@/lib/api';
 import { msg } from '@/lib/i18n';
 import { assertDataWritable } from '@/lib/sync/role';
 
@@ -33,13 +33,13 @@ export async function POST(request: Request) {
   try {
     const ip = getClientIP(request);
     if (ip !== 'unknown') {
-      const rl = rateLimit(`forgot-password:${ip}`, 3, WINDOW_MS);
+      const rl = rateLimit(`forgot-password:${rateKey(ip)}`, 3, WINDOW_MS);
       if (!rl.success) throw new ApiError(TOO_MANY, 429);
     }
     // Ein Passwort, das hier neu gesetzt würde, nähme der nächste Abgleich zurück.
     await assertDataWritable('accounts');
 
-    const { email } = await jsonBody<{ email?: unknown }>(request);
+    const { email } = await publicJsonBody<{ email?: unknown }>(request);
     if (typeof email !== 'string' || !validateEmail(email.trim())) {
       throw new ApiError(msg('Bitte geben Sie eine gültige E-Mail-Adresse ein.'));
     }

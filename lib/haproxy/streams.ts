@@ -40,10 +40,9 @@
  */
 
 import { msg, msgid, type Message } from '../i18n/translate';
+import { clean, SECTION_KEYWORDS } from './blocks';
 import {
   HaproxyConfigError,
-  SECTION_KEYWORDS,
-  clean,
   escapeRegExp,
   firstFreeId,
   insertBeforeScopeMarker,
@@ -51,6 +50,7 @@ import {
   isValidBackendTarget,
   isValidServiceId,
   isValidSourceAddress,
+  isReservedSection,
   isValidWeight,
   wordsOverLimit,
   readServerParams,
@@ -154,7 +154,7 @@ export interface HaproxyStream {
   editable: boolean;
 }
 
-export interface StreamServerInput {
+interface StreamServerInput {
   /** Leer heißt: `server1`, `server2`, … nach Position. */
   name: string;
   target: string;
@@ -190,7 +190,7 @@ const LOG_LINE = 'option tcplog';
 /** Die Sperre auf die erlaubten Absender. `connection` und nicht `content`: die
  *  Entscheidung hängt allein an der Quell-IP, und dann soll sie fallen, bevor
  *  ein einziges Byte gelesen wird. */
-export function sourceRuleFor(sources: string[]): string {
+function sourceRuleFor(sources: string[]): string {
   return `tcp-request connection reject if !{ src ${sources.join(' ')} }`;
 }
 
@@ -561,10 +561,6 @@ export function parseStreams(text: string): HaproxyStream[] {
   return streams;
 }
 
-export function findStream(streams: HaproxyStream[], id: string): HaproxyStream | undefined {
-  return streams.find((stream) => stream.id === id);
-}
-
 /* ── Schreiben ── */
 
 /**
@@ -613,8 +609,18 @@ export function renderStreamBlock(input: CreateStreamInput): string[] {
  * keine Sockets und sieht daran nichts Falsches.
  */
 export function addStream(text: string, input: CreateStreamInput): string {
+  return insertStream(text, input, null);
+}
+
+/** `kept`: der Name, den der Abschnitt vor der Änderung schon trug. */
+function insertStream(text: string, input: CreateStreamInput, kept: string | null): string {
   const invalid = validateStreamInput(input);
   if (invalid) throw new HaproxyConfigError(invalid);
+  if (isReservedSection(input.id) && input.id !== kept) {
+    throw new HaproxyConfigError(
+      msg('Den Namen „{name}“ benutzt Strix selbst. Bitte einen anderen wählen.', { name: input.id })
+    );
+  }
 
   const lines = text.split('\n');
 
@@ -665,21 +671,9 @@ function sectionNamed(lines: string[], id: string): string | undefined {
 }
 
 /**
- * Die Kennung zu einem Port: `tcp_5432`, und ist sie vergeben, mit Zähler.
- *
- * Der Port ist, was eine TCP-Weiterleitung eindeutig macht: zwei auf demselben
- * lehnt `addStream` ab. Ein Feld für den Namen war eine Frage, auf die der
- * Port schon die Antwort ist.
- */
-export function streamIdFor(port: number, taken: Iterable<string> = []): string {
-  const used = new Set([...taken].map((id) => id.toLowerCase()));
-  return firstFreeId(`tcp_${port}`, (id) => used.has(id));
-}
-
-/**
- * Die Kennung für eine neue Weiterleitung, frei in DIESER Konfiguration.
- * `reserved` wie bei `assignServiceId`: vergeben, aber noch nicht
- * geschrieben.
+ * Die Kennung für eine neue Weiterleitung, frei in DIESER Konfiguration: `tcp_5432`, und ist sie
+ * vergeben, mit Zähler. Der Port ist, was sie eindeutig macht: zwei auf demselben lehnt `addStream`
+ * ab. `reserved` wie bei `assignServiceId`: vergeben, aber noch nicht geschrieben.
  */
 export function assignStreamId(
   text: string,
@@ -763,7 +757,7 @@ export function removeStream(text: string, id: string): string {
  * beiden kein Reload liegt, in dem der Port nicht bedient wird.
  */
 export function replaceStream(text: string, oldId: string, input: CreateStreamInput): string {
-  return addStream(removeStream(text, oldId), input);
+  return insertStream(removeStream(text, oldId), input, oldId);
 }
 
 /**
@@ -823,18 +817,4 @@ export function readStreamInput(body: unknown): CreateStreamInput {
       ? raw.allowedSources.map((entry) => String(entry).trim()).filter(Boolean)
       : [],
   };
-}
-
-/** Passt eine Weiterleitung zur Suche? Kennung, Port und Ziele — alles, was auf
- *  der Karte steht und wonach man sucht. */
-export function matchesStreamSearch(stream: HaproxyStream, term: string): boolean {
-  const needle = term.trim().toLowerCase();
-  if (!needle) return true;
-  return (
-    stream.id.toLowerCase().includes(needle) ||
-    String(stream.port ?? '').includes(needle) ||
-    stream.servers.some(
-      (s) => s.target.toLowerCase().includes(needle) || s.name.toLowerCase().includes(needle)
-    )
-  );
 }

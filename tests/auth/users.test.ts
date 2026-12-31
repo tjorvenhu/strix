@@ -162,7 +162,8 @@ suite('Konten', () => {
     await twoFactor.store2FASecret(firstId, 'JBSWY3DPEHPK3PXP');
     expect((await users.getUser(firstId))?.totpEnabled).toBe(false);
     await twoFactor.enable2FA((await twoFactor.get2FAConfig(firstId))!);
-    expect(await twoFactor.get2FASecret(firstId)).toBe('JBSWY3DPEHPK3PXP');
+    const { decryptTOTPSecret } = await import('@/lib/totp');
+    expect(decryptTOTPSecret((await twoFactor.get2FAConfig(firstId))!.secret)).toBe('JBSWY3DPEHPK3PXP');
 
     const [listed] = await users.listUsers();
     expect(listed.$id).toBe(firstId);
@@ -239,7 +240,15 @@ suite('Konten', () => {
       expect(await guard.loginLocked(account)).toBe(true);
     };
     const login = async (password: string) =>
-      (await POST(new Request('http://strix.test/api/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) }))).status;
+      (
+        await POST(
+          new Request('http://strix.test/api/auth/login', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ email, password }),
+          })
+        )
+      ).status;
 
     // Eine richtige Anmeldung am Dienst fasst den Zugang nicht an: sonst höbe sie die Sperre auf.
     await guess();
@@ -296,6 +305,26 @@ suite('Konten', () => {
     await users.setRole(guest.$id, firstId, 'website');
     await users.deleteUser(guest.$id, firstId);
     expect([...(await roles.websiteUsers())]).toEqual([]);
+  });
+
+  it('lässt von einem Konto nichts übrig, dessen Einschränkung sich nicht schreiben ließ', async () => {
+    // Ohne Rollenzeile verwaltete es Strix, und „Passwort vergessen“ gäbe ihm ein Passwort.
+    const { sql } = await import('@/lib/db/postgres-driver');
+    await users.listUsers();
+    await sql()`alter table user_roles rename to user_roles_weg`;
+    try {
+      await expect(
+        users.createUser({ email: 'halb@example.com', name: 'Halb', password: PASSWORD, role: 'website' })
+      ).rejects.toThrow();
+    } finally {
+      await sql()`alter table user_roles_weg rename to user_roles`;
+    }
+    expect(await users.findUserByEmail('halb@example.com')).toBeNull();
+  });
+
+  it('liest ein einzelnes Konto so, wie es in der Liste steht', async () => {
+    for (const listed of await users.listUsers()) expect(await users.getUser(listed.$id)).toEqual(listed);
+    expect(await users.getUser('gibt-es-nicht')).toBeNull();
   });
 
   it('stellt den Cookie für eine Website nur Erlaubten aus und hängt ihn ans Passwort', async () => {

@@ -17,7 +17,7 @@ import { msgid } from '../i18n';
 import type { AddressVerdict } from '../setup/rules';
 
 /** Die Eintragsart, die dieses Werkzeug für ein Proxy-Ziel setzt. */
-export const PROXY_RECORD_TYPE = 'CNAME';
+const PROXY_RECORD_TYPE = 'CNAME';
 
 /**
  * Die Anbieter, bei denen Strix Zonen verwaltet. `rfc2136` ist ein eigener
@@ -77,10 +77,6 @@ export function providerOf(zone: { provider?: string | null }): DnsProviderId {
  */
 export function normalizeDomain(value: string): string {
   return value.trim().toLowerCase().replace(/\.+$/, '');
-}
-
-export function isWildcardDomain(domain: string): boolean {
-  return normalizeDomain(domain).startsWith('*.');
 }
 
 /**
@@ -144,31 +140,15 @@ export function recordName(domain: string, zoneName: string): string {
   return value.endsWith(`.${zone}`) ? value.slice(0, -(zone.length + 1)) : value;
 }
 
-/** Der volle Name aus einem Eintragsnamen: `@` → die Zone, sonst `name.zone`. */
-export function recordFqdn(name: string, zoneName: string): string {
-  const value = normalizeDomain(name);
-  const zone = normalizeDomain(zoneName);
-  if (value === '' || value === '@' || value === zone) return zone;
-  return value.endsWith(`.${zone}`) ? value : `${value}.${zone}`;
-}
-
 /** Der Eintrag, den ein Reverse-Proxy-Ziel in seiner Zone braucht. */
 export interface ProxyRecordPlan {
   type: typeof PROXY_RECORD_TYPE;
-  /** Der Name innerhalb der Zone, z. B. `app` oder `*`. */
-  name: string;
-  /** Der volle Name, für Anzeige und Vergleich. */
+  /** Der volle Name. */
   fqdn: string;
   /** Worauf er zeigt: die Zone selbst. */
   content: string;
   /** Zählt nur bei Cloudflare. Ein anderer Anbieter kennt das Feld nicht. */
   proxied: boolean;
-  /**
-   * Cloudflare: 1 heißt „automatisch". Wer den Eintrag schreibt, nimmt die
-   * Vorgabe seines Anbieters (`PROVIDER_RULES` in `records.ts`) und nicht
-   * diesen Wert.
-   */
-  ttl: number;
 }
 
 /**
@@ -195,11 +175,9 @@ export function proxyRecordPlan(domain: string, zoneName: string): ProxyRecordPl
   if (!zoneCovers(zone, value) || isZoneApex(value, zone)) return null;
   return {
     type: PROXY_RECORD_TYPE,
-    name: recordName(value, zone),
     fqdn: value,
     content: zone,
     proxied: false,
-    ttl: 1,
   };
 }
 

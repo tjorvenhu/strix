@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import RefreshButton from '@/components/RefreshButton';
 import ErrorNote from '@/components/ErrorNote';
 import { FileText, Search } from 'lucide-react';
@@ -25,6 +25,7 @@ import {
   type LogFilter,
   type LogLevel,
 } from '@/lib/haproxy/log-view';
+import { logKeys } from './logKeys';
 
 /**
  * Der Reiter „HAProxy-Log": die letzten Zeilen, die HAProxy selbst
@@ -202,6 +203,8 @@ function LogBody({
   const { t, plural, locale } = useT();
   const nameOf = useTargetNames();
   const [opening, setOpening] = useState<TrafficOpening | null>(null);
+  const today = formatDate(locale, new Date());
+  const keys = useMemo(() => logKeys(log.entries), [log.entries]);
   const open = useCallback(
     (dim: Dimension, value: string, backend?: string) =>
       setOpening({ tab: dim, pin: { dim, value, ...(backend ? { backend } : {}) }, ...(dim === 'ip' ? { pinTab: 'requests' as const } : {}) }),
@@ -299,7 +302,7 @@ function LogBody({
               </thead>
               <tbody>
                 {log.entries.map((entry, index) => (
-                  <LogRow key={`${entry.time ?? ''}-${index}`} entry={entry} nameOf={nameOf} onOpen={open} />
+                  <LogRow key={keys[index]} entry={entry} today={today} nameOf={nameOf} onOpen={open} />
                 ))}
               </tbody>
             </table>
@@ -319,7 +322,7 @@ function LogBody({
   );
 }
 
-function TimeCell({ time }: { time: string | null }) {
+function TimeCell({ time, today }: { time: string | null; today: string }) {
   const { t, locale } = useT();
   if (!time) {
     return (
@@ -328,31 +331,45 @@ function TimeCell({ time }: { time: string | null }) {
       </td>
     );
   }
-  const today = formatDate(locale, new Date()) === formatDate(locale, time);
+  const day = formatDate(locale, time);
   return (
     <td data-label={t('Zeit')}>
       <span className="logs-tip" data-tooltip={formatDateTime(locale, time)}>
         {formatTime(locale, time, true)}
       </span>
-      {!today && <div className="detail-sub">{formatDate(locale, time)}</div>}
+      {day !== today && <div className="detail-sub">{day}</div>}
     </td>
   );
 }
 
-function LogRow({
-  entry,
-  nameOf,
-  onOpen,
-}: {
+/** Ein Eintrag kommt mit jedem Takt als neues Objekt. Sein Schlüssel trägt schon die ganze Zeile. */
+const sameRow = (before: LogRowProps, after: LogRowProps) =>
+  before.entry.time === after.entry.time &&
+  before.entry.text === after.entry.text &&
+  before.today === after.today &&
+  before.nameOf === after.nameOf &&
+  before.onOpen === after.onOpen;
+
+interface LogRowProps {
   entry: LogEntry;
+  /** Der heutige Tag, wie er dasteht: an Zeilen von heute fehlt das Datum. */
+  today: string;
   nameOf: (backend: string) => string;
   onOpen: (dim: Dimension, value: string, backend?: string) => void;
-}) {
+}
+
+/** Memoisiert: mit jedem Takt kommt die ganze Liste neu, die meisten Zeilen darin sind die alten. */
+const LogRow = memo(function LogRow({
+  entry,
+  today,
+  nameOf,
+  onOpen,
+}: LogRowProps) {
   const { t, locale } = useT();
   if (entry.kind === 'system' || entry.kind === 'raw') {
     return (
       <tr>
-        <TimeCell time={entry.time} />
+        <TimeCell time={entry.time} today={today} />
         <td colSpan={5} data-label={t('Meldung')}>
           <div className="logs-message">
             <span className={`badge-status ${entry.kind === 'system' ? LEVEL_CLASS[entry.level] : 'badge-neutral'}`}>
@@ -375,7 +392,7 @@ function LogRow({
 
   return (
     <tr>
-      <TimeCell time={entry.time} />
+      <TimeCell time={entry.time} today={today} />
       <td data-label={t('Client')}>
         <AddressButton ip={entry.clientIp} onOpen={(ip) => onOpen('ip', ip)} />
       </td>
@@ -437,4 +454,4 @@ function LogRow({
       </td>
     </tr>
   );
-}
+}, sameRow);

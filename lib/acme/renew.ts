@@ -10,9 +10,9 @@
 import { X509Certificate } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { HAPROXY_CERT_DIR, HAPROXY_CFG, isWildcardDomain, parseHaproxyConfig } from '../haproxy/config';
+import { HAPROXY_CERT_DIR, HAPROXY_CFG, isWildcardDomain, parseHaproxyConfig, type HaproxyService } from '../haproxy/config';
 import { trialPorts } from '../haproxy/trial-ports';
-import { pemFileName } from '../haproxy/certs';
+import { certificateUsers, pemFileName } from '../haproxy/certs';
 import { hookWaits, DEFAULT_DNS_WAIT } from '../haproxy/challenge';
 import { deployRenewed } from '../haproxy/provision';
 import { localServer } from '../helpers';
@@ -26,14 +26,29 @@ import {
   type StoredCertificate,
 } from './store';
 
-/** Ob HAProxy unter diesem Namen ein anderes Zertifikat lädt als das zuletzt ausgestellte. */
+const placedFile = (cert: StoredCertificate) =>
+  path.join(/*turbopackIgnore: true*/ HAPROXY_CERT_DIR, pemFileName(cert.mainDomain));
+
+/** Die Ziele aus `haproxy.cfg`. `null`: nicht lesbar. */
+function routedServices(): HaproxyService[] | null {
+  try {
+    return parseHaproxyConfig(fs.readFileSync(/*turbopackIgnore: true*/ HAPROXY_CFG, 'utf8'));
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Ob HAProxy unter diesem Namen ein anderes Zertifikat lädt als das zuletzt ausgestellte, oder
+ * keines, obwohl ein Ziel es braucht.
+ */
 function outdatedInPlace(cert: StoredCertificate): boolean {
   if (cert.createdAt === null) return false;
+  if (!fs.existsSync(placedFile(cert))) return certificateUsers(cert, routedServices() ?? []).length > 0;
   try {
-    const placed = new X509Certificate(fs.readFileSync(path.join(/*turbopackIgnore: true*/ HAPROXY_CERT_DIR, pemFileName(cert.mainDomain))));
+    const placed = new X509Certificate(fs.readFileSync(placedFile(cert)));
     return placed.fingerprint256 !== new X509Certificate(certificateBundle(cert)).fingerprint256;
   } catch {
-    // Es liegt keines dort: dann braucht es auch kein Ziel.
     return false;
   }
 }
@@ -58,9 +73,15 @@ function shortLived(cert: StoredCertificate): boolean {
   return lifetime !== null && lifetime <= SHORT_LIVED_MS;
 }
 
-/** Ob ein kurz gültiges Zertifikat fällig ist. Gefragt wird stündlich, ohne etwas zu beantragen. */
+/** Ob ein kurz gültiges Zertifikat fällig ist oder ausgestellt und nicht eingesetzt. Gefragt wird stündlich. */
 export function shortLivedDue(): boolean {
-  return listCertificates().some((cert) => shortLived(cert) && renewalDue(cert));
+  const newest = newestCertificates();
+  return listCertificates().some((cert) => shortLived(cert) && (renewalDue(cert) || waiting(cert, newest)));
+}
+
+/** Das neueste zu seinem Namen, und HAProxy lädt es nicht: das Einsetzen scheiterte. */
+function waiting(cert: StoredCertificate, newest: ReadonlyMap<string, StoredCertificate>): boolean {
+  return newest.get(cert.mainDomain.toLowerCase())?.dir === cert.dir && outdatedInPlace(cert);
 }
 
 /**
@@ -68,13 +89,9 @@ export function shortLivedDue(): boolean {
  * erste bleibt immer, nach ihm heißt das Zertifikat, und eine Wildcard ist oft auf Vorrat da.
  */
 function stillUsed(domains: readonly string[]): string[] | null {
-  let used: Set<string>;
-  try {
-    const services = parseHaproxyConfig(fs.readFileSync(/*turbopackIgnore: true*/ HAPROXY_CFG, 'utf8'));
-    used = new Set(services.flatMap((service) => service.domains.map((domain) => domain.toLowerCase())));
-  } catch {
-    return null;
-  }
+  const services = routedServices();
+  if (!services) return null;
+  const used = new Set(services.flatMap((service) => service.domains.map((domain) => domain.toLowerCase())));
   const kept = domains.filter((domain, index) => index === 0 || isWildcardDomain(domain) || used.has(domain.toLowerCase()));
   return kept.length < domains.length ? kept : null;
 }
@@ -99,8 +116,7 @@ async function renew(onlyShort: boolean): Promise<Renewal> {
   for (const cert of listCertificates()) {
     if (onlyShort && !shortLived(cert)) continue;
     if (!renewalDue(cert)) {
-      // Neulich erneuert, aber HAProxy nahm es nicht an: noch ein Versuch.
-      if (newest.get(cert.mainDomain.toLowerCase())?.dir === cert.dir && outdatedInPlace(cert)) renewed.push(cert.mainDomain);
+      if (waiting(cert, newest)) renewed.push(cert.mainDomain);
       continue;
     }
     const { mainDomain, domains, server, hook, keyLength } = cert;

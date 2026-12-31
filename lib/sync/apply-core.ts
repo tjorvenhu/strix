@@ -52,7 +52,7 @@ export interface ApplyResult {
 
 const HAPROXY_CFG_KEY = 'haproxy:haproxy.cfg';
 
-function sizeLabel(bytes: number): string {
+export function sizeLabel(bytes: number): string {
   if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
   return `${(bytes / 1024 / 1024).toFixed(1).replace('.', ',')} MB`;
 }

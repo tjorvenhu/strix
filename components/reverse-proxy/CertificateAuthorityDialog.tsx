@@ -88,7 +88,7 @@ export default function CertificateAuthorityDialog({ replace, onSave, onError, o
   }
 
   return (
-    <Overlay onClick={(e) => e.target === e.currentTarget && !saving && onClose()}>
+    <Overlay onDismiss={() => !saving && onClose()}>
       <form className="modal" onSubmit={submit}>
         <div className="modal-header">
           <h2 className="modal-title">

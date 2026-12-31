@@ -15,7 +15,7 @@ import { msgid } from '../i18n/translate';
  * `replica`: nimmt den Stand eines Hauptknotens an und ändert selbst nichts
  * daran.
  */
-export const SYNC_ROLES = ['single', 'primary', 'replica'] as const;
+const SYNC_ROLES = ['single', 'primary', 'replica'] as const;
 export type SyncRole = (typeof SYNC_ROLES)[number];
 
 export function isSyncRole(value: unknown): value is SyncRole {

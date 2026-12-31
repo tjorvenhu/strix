@@ -1,12 +1,13 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname, useRouter } from 'next/navigation';
+import { usePathname } from 'next/navigation';
 import {
   LayoutDashboard, Network, Activity, ShieldCheck, ScrollText, ClipboardList, Globe, SlidersHorizontal,
   Plug, Shield, PackageCheck, DatabaseBackup, Bell, Settings, Users, UserCog, FileWarning, Palette, ArrowLeftRight, Lock, type LucideIcon,
 } from 'lucide-react';
 import { useState, useEffect, useMemo } from 'react';
+import LanguageMenu from '@/components/LanguageMenu';
 import { ShellSidebar, ShellStatus, type ShellNavArea, type ShellNavGroup } from '@/ui/shell/ShellSidebar';
 import { ShellProfileMenu } from '@/ui/shell/ShellProfileMenu';
 import { msgid } from '@/lib/i18n/translate';
@@ -192,7 +193,6 @@ interface SidebarProps {
  */
 export default function Sidebar({ userName, userEmail, apiFetch, onSearch, features = {} }: SidebarProps) {
   const pathname = usePathname();
-  const router = useRouter();
   const { t } = useT();
   const { sync, branding, experimental } = features;
   const navigation = useMemo(() => buildNavigation(t, { sync, branding, experimental }), [t, sync, branding, experimental]);
@@ -213,7 +213,9 @@ export default function Sidebar({ userName, userEmail, apiFetch, onSearch, featu
 
   const handleLogout = async () => {
     await apiFetch('/api/auth/logout', { method: 'POST' }).catch(() => undefined);
-    router.push('/login');
+    // Ganz neu laden, damit nichts von dieser Sitzung im Speicher des Browsers bleibt.
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+    window.location.assign('/login');
   };
 
   const running = (value: boolean | null | undefined) =>
@@ -232,14 +234,12 @@ export default function Sidebar({ userName, userEmail, apiFetch, onSearch, featu
       onSearch={onSearch}
       version={state.version ? `Strix ${state.version}` : undefined}
       status={
-        state.proxy && (
-          <>
-            <ShellStatus label="HAProxy" {...running(state.proxy.running)} />
-          </>
-        )
+        state.proxy && <ShellStatus label="HAProxy" {...running(state.proxy.running)} />
       }
       profile={
-        <ShellProfileMenu name={userName} email={userEmail} onLogout={handleLogout}>
+        <>
+          <LanguageMenu />
+          <ShellProfileMenu name={userName} email={userEmail} onLogout={handleLogout}>
           {(close) => (
             <Link
               href={ACCOUNT_PAGE.href}
@@ -252,7 +252,8 @@ export default function Sidebar({ userName, userEmail, apiFetch, onSearch, featu
               {t(ACCOUNT_PAGE.label)}
             </Link>
           )}
-        </ShellProfileMenu>
+          </ShellProfileMenu>
+        </>
       }
     />
   );

@@ -109,7 +109,7 @@ export function designPageHtml(page: DesignPage, design: PageDesign, brand: Page
   return file.slice(file.indexOf('\r\n\r\n') + 4);
 }
 
-export function byteLength(text: string): number {
+function byteLength(text: string): number {
   return new TextEncoder().encode(text).length;
 }
 

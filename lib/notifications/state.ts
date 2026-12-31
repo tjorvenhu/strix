@@ -8,7 +8,7 @@
  */
 
 import { createHash } from 'node:crypto';
-import { createDocument, deleteDocument, deleteWhere, getDocument, updateDocument, NotFoundError, Query } from '../db';
+import { deleteDocument, deleteWhere, findDocument, NotFoundError, Query, updateDocument, upsertDocument } from '../db';
 import {
   COLLECTIONS,
   NOTIFICATION_DELIVERY_ID,
@@ -32,29 +32,15 @@ export function stateId(type: NotificationEventType, subject: string): string {
   return `n_${createHash('sha256').update(`${type}\n${subject}`).digest('hex').slice(0, 40)}`;
 }
 
-async function upsert<T>(id: string, data: Partial<T>): Promise<void> {
-  try {
-    await updateDocument<T>(COLLECTIONS.NOTIFICATION_STATE, id, data);
-  } catch (err) {
-    if (!(err instanceof NotFoundError)) throw err;
-    await createDocument<T>(COLLECTIONS.NOTIFICATION_STATE, data, id);
-  }
-}
-
 /** `null` heißt: zu dieser Sache ging noch nichts raus. Ein Fehler der Datenbank wird geworfen. */
 export async function readState(type: NotificationEventType, subject: string): Promise<SentState | null> {
-  try {
-    return await getDocument<SentState>(COLLECTIONS.NOTIFICATION_STATE, stateId(type, subject));
-  } catch (err) {
-    if (err instanceof NotFoundError) return null;
-    throw err;
-  }
+  return findDocument<SentState>(COLLECTIONS.NOTIFICATION_STATE, stateId(type, subject));
 }
 
 export async function recordSent(type: NotificationEventType, subject: string, at: string): Promise<void> {
   const previous = await readState(type, subject);
   const firstSentAt = previous && !previous.resolvedAt ? (previous.firstSentAt ?? previous.lastSentAt) : at;
-  await upsert<StateData>(stateId(type, subject), { type, subject, firstSentAt, lastSentAt: at, resolvedAt: null });
+  await upsertDocument<StateData>(COLLECTIONS.NOTIFICATION_STATE, stateId(type, subject), { type, subject, firstSentAt, lastSentAt: at, resolvedAt: null });
 }
 
 /**
@@ -73,16 +59,11 @@ export async function resolveState(
 }
 
 export async function recordDelivery(delivery: DeliveryData): Promise<void> {
-  await upsert<DeliveryData>(NOTIFICATION_DELIVERY_ID, delivery);
+  await upsertDocument<DeliveryData>(COLLECTIONS.NOTIFICATION_STATE, NOTIFICATION_DELIVERY_ID, delivery);
 }
 
 export async function lastDelivery(): Promise<NotificationDelivery | null> {
-  try {
-    return await getDocument<NotificationDelivery>(COLLECTIONS.NOTIFICATION_STATE, NOTIFICATION_DELIVERY_ID);
-  } catch (err) {
-    if (err instanceof NotFoundError) return null;
-    throw err;
-  }
+  return findDocument<NotificationDelivery>(COLLECTIONS.NOTIFICATION_STATE, NOTIFICATION_DELIVERY_ID);
 }
 
 /* ── Zustand je Kanal ── */
@@ -96,19 +77,14 @@ function channelDeliveryId(channelId: string): string {
 /** Ein Fehlschlag lässt stehen, wann zuletzt etwas ankam. */
 export async function recordChannelDelivery(channelId: string, delivery: Omit<ChannelDeliveryData, 'sentAt'>): Promise<void> {
   const previous = delivery.ok ? null : await readChannelDelivery(channelId);
-  await upsert<ChannelDeliveryData>(channelDeliveryId(channelId), {
+  await upsertDocument<ChannelDeliveryData>(COLLECTIONS.NOTIFICATION_STATE, channelDeliveryId(channelId), {
     ...delivery,
     sentAt: delivery.ok ? delivery.at : (previous?.sentAt ?? null),
   });
 }
 
 export async function readChannelDelivery(channelId: string): Promise<ChannelDelivery | null> {
-  try {
-    return await getDocument<ChannelDelivery>(COLLECTIONS.NOTIFICATION_STATE, channelDeliveryId(channelId));
-  } catch (err) {
-    if (err instanceof NotFoundError) return null;
-    throw err;
-  }
+  return findDocument<ChannelDelivery>(COLLECTIONS.NOTIFICATION_STATE, channelDeliveryId(channelId));
 }
 
 export async function clearChannelDelivery(channelId: string): Promise<void> {

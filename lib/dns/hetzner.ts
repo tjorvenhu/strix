@@ -410,22 +410,18 @@ async function updateRecord(
 ): Promise<DnsRecord> {
   const key = keyOf(current);
   const next = target(input, zone);
-  const moved = key.name !== next.name || key.type !== next.type;
 
-  const existing = await readRRSet(token, zone, next);
-  // Der Satz kommt frisch von Hetzner und nicht aus der Liste, die die Seite
-  // vor einer Minute gelesen hat: an ihm hängen die TTL, die mitgeschickt
-  // werden muss, und die Frage, ob der Wert überhaupt noch dasteht.
-  if (!moved && !hasValue(existing, key.value)) {
+  // Frisch gelesen: am Satz hängen die TTL, die mitgeschickt werden muss, und die
+  // Frage, ob der Wert überhaupt noch dasteht.
+  const existing = await readRRSet(token, zone, key);
+  if (!existing || !hasValue(existing, key.value)) {
     throw new ApiError(msg('Diesen Eintrag gibt es in der Zone nicht (mehr).'), 404);
   }
   const conflict = writeConflict(next, existing, key);
   if (conflict) throw new ApiError(conflict, 409);
 
-  const steps = planUpdate(key, next, existing);
-  await run(token, zone, steps);
-  const ttl = existing && !steps.some((step) => step.action === 'change_ttl') ? existing.ttl : next.ttl;
-  return asRecord(next, ttl, zone);
+  await run(token, zone, planUpdate(key, next, existing));
+  return asRecord(next, next.ttl, zone);
 }
 
 async function deleteRecord(token: string, zone: ZoneRef, current: DnsRecord): Promise<void> {

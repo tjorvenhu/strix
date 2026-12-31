@@ -88,7 +88,7 @@ services:
     # geprüft vor jeder Veröffentlichung von Strix. Ein neues Abbild von Strix
     # bringt eine neue mit und gleicht den Container an.
     # Ein eigenes Abbild (HAPROXY_IMAGE in .env) lässt Strix stehen.
-    image: ${HAPROXY_IMAGE:-haproxy:3.4.9}
+    image: ${HAPROXY_IMAGE:-haproxy:3.4.11}
     container_name: strix-haproxy
     restart: unless-stopped
     network_mode: host

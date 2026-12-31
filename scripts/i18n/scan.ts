@@ -13,7 +13,7 @@ import { join, relative, sep } from 'node:path';
 import ts from 'typescript';
 
 /** Wo Texte der Oberfläche stehen können. */
-export const SOURCE_DIRS = ['app', 'components', 'lib', 'ui'];
+const SOURCE_DIRS = ['app', 'components', 'lib', 'ui'];
 
 /** Das Wörterbuch selbst ist kein Aufruf von `t()`. */
 const SKIP = [`lib${sep}i18n${sep}en${sep}`];
@@ -33,7 +33,7 @@ export interface DynamicKey {
   text: string;
 }
 
-export function sourceFiles(root: string): string[] {
+function sourceFiles(root: string): string[] {
   const out: string[] = [];
   const walk = (dir: string) => {
     for (const entry of readdirSync(dir)) {
@@ -127,7 +127,7 @@ const GERMAN_WORDS =
   /\b(der|die|das|und|nicht|ist|ein|eine|einen|einem|mit|für|wird|werden|kein|keine|bitte|sie|ihr|ihre|zu|im|auf|von|den|dem|des|noch|schon|oder|wenn|nur|gibt|sind|bei|nach|über|wurde|kann|lässt|sich|hier|alle|neue?n?|zur|zum|als|aus|steht|fehlt|ungültig)\b/i;
 
 /** Sieht der Text aus wie ein deutscher Satz oder eine Beschriftung? Grob, mit Absicht. */
-export function looksGerman(text: string): boolean {
+function looksGerman(text: string): boolean {
   const value = text.trim();
   if (value.length < 2 || !/[a-zäöüß]/i.test(value)) return false;
   if (/^[\w.-]+$/.test(value) && !/[äöüÄÖÜß]/.test(value)) return false; // Kennung, Klasse, Pfad
@@ -193,7 +193,7 @@ function messageKind(node: ts.Node): Untranslated['kind'] {
 }
 
 /** Die Texte einer Datei, die deutsch aussehen und nicht über `t()`/`msg()` laufen. */
-export function untranslatedIn(root: string, file: string): Untranslated[] {
+function untranslatedIn(root: string, file: string): Untranslated[] {
   const source = parse(file);
   const out: Untranslated[] = [];
   const add = (node: ts.Node, text: string) => {

@@ -53,7 +53,7 @@ describe('Vorgeholte Antworten', () => {
   it('wirft alles weg, wenn ein Vorgang endet', async () => {
     const { emitRunFinished } = await import('@/components/runs/runs');
     warm.warmPage('/dns', load);
-    emitRunFinished({ kind: 'haproxy', id: 'lauf' });
+    emitRunFinished({ kind: 'haproxy', id: 'lauf' }, 'success');
     expect(await warm.takeWarm('/api/dns/zones')).toBeNull();
   });
 

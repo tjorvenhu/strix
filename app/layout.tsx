@@ -27,7 +27,7 @@ const inter = Inter({
  * Kein `title` hier. Die App-Seiten bekommen ihn von `DocumentTitle`
  * (`app/(app)/layout.tsx`), Anmeldung und Einrichtung setzen ihn über ihr
  * eigenes `metadata`. Ein fester Titel an dieser Stelle überschriebe den der
- * App-Seiten nach jedem Laden wieder (Begründung in `ui/tool/DocumentTitle.tsx`).
+ * App-Seiten nach jedem Laden wieder.
  */
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await getRequestLocale();

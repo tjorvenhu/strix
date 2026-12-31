@@ -9,7 +9,7 @@
  * „Was es bewusst nicht gibt").
  */
 
-import { getDocument } from '../db';
+import { findDocument } from '../db';
 import { ApiError } from '../api';
 import { msg } from '../i18n';
 import { logAudit } from '../audit';
@@ -131,12 +131,8 @@ export async function startBackupRun(actor: BackupActor): Promise<{ runId: strin
 
 /** Ein Lauf der Sicherung, in der Form von `getRun`. */
 export async function getBackupRun(id: string, t: (text: string) => string) {
-  let run: BackupRun;
-  try {
-    run = await getDocument<BackupRun>(BACKUP_RUNS, id);
-  } catch {
-    throw new ApiError(msg('Sicherungslauf nicht gefunden.'), 404);
-  }
+  const run = await findDocument<BackupRun>(BACKUP_RUNS, id);
+  if (!run) throw new ApiError(msg('Sicherungslauf nicht gefunden.'), 404);
   const steps = parseSteps(run.steps);
   return {
     id: run.$id,

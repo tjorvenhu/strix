@@ -12,6 +12,7 @@
  * Namen zu kennen.
  */
 
+import { ipv6Bytes } from './dns-wire';
 import type { DnsProviderId } from './zones';
 
 /** Cloudflare: 1 heißt „automatisch", sonst mindestens 60 Sekunden. */
@@ -64,27 +65,6 @@ export interface DnsRecord {
   locked: boolean;
 }
 
-/** Eine IPv6-Adresse in ihren acht Gruppen ohne führende Nullen, oder `null`. */
-function ipv6Groups(address: string): string | null {
-  let value = address;
-  const mapped = /^(.*:)(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(value);
-  if (mapped) {
-    const [, head, a, b, c, d] = mapped;
-    const high = ((Number(a) << 8) | Number(b)).toString(16);
-    const low = ((Number(c) << 8) | Number(d)).toString(16);
-    value = `${head}${high}:${low}`;
-  }
-  const halves = value.split('::');
-  if (halves.length > 2) return null;
-  const head = halves[0] ? halves[0].split(':') : [];
-  const tail = halves[1] ? halves[1].split(':') : [];
-  const gap = 8 - head.length - tail.length;
-  if (halves.length === 1 ? gap !== 0 : gap < 1) return null;
-  const groups = [...head, ...Array<string>(halves.length === 2 ? gap : 0).fill('0'), ...tail];
-  if (groups.some((group) => !/^[0-9a-f]{1,4}$/.test(group))) return null;
-  return groups.map((group) => parseInt(group, 16).toString(16)).join(':');
-}
-
 /**
  * Ob zwei Schreibweisen dieselbe Adresse meinen.
  *
@@ -97,6 +77,6 @@ export function sameAddress(a: string, b: string): boolean {
   const left = a.trim().toLowerCase();
   const right = b.trim().toLowerCase();
   if (left === right) return true;
-  const groups = ipv6Groups(left);
-  return groups !== null && groups === ipv6Groups(right);
+  const bytes = ipv6Bytes(left);
+  return bytes !== null && (ipv6Bytes(right)?.equals(bytes) ?? false);
 }

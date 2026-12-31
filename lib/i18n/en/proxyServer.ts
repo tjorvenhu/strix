@@ -69,7 +69,10 @@ export const proxyServer: Dictionary = {
   // lib/haproxy/provision.ts und Nachbarn, bootstrap
   'Der Name "{id}" wird gerade von einem laufenden Vorgang angelegt. Die Dienst-ID ist vergeben.':
     'The name "{id}" is being created by a running task. The service ID is taken.',
-  'Server "{name}" hat die Rolle "Reverse-Proxy" nicht.': 'Server "{name}" does not have the reverse proxy role.',
+  'Den Namen „{name}“ benutzt Strix selbst. Bitte einen anderen wählen.':
+    'Strix uses the name “{name}” itself. Please choose another one.',
+  'Sperre einer Wildcard gilt auch hier': 'Lock on a wildcard applies here too',
+  'Update von Strix': 'Strix update',
   'Auf diesem Server ("{server}") lauscht bereits ein anderer Dienst auf Port {port}. HAProxy könnte ihn beim Neuladen nicht binden, und das fällt der Konfigurationsprüfung nicht auf.':
     'Another service is already listening on port {port} on this server ("{server}"). HAProxy could not bind it on reload, and the configuration check does not notice that.',
   'Die Zugangsdaten ließen sich nicht ablegen: {detail}': 'The credentials could not be stored: {detail}',
@@ -143,6 +146,9 @@ export const proxyServer: Dictionary = {
   'läuft': 'running',
   'war gestoppt und wurde gestartet.': 'was stopped and has been started.',
   'hing in einer Neustartschleife und wurde neu gestartet.': 'was stuck in a restart loop and has been restarted.',
+  'Ein Update ist mitten im Tausch abgebrochen. Der bisherige Container läuft wieder.': 'An update was interrupted while replacing the container. The previous container is running again.',
+  'Ein Update ist mitten im Tausch abgebrochen, und der bisherige Container ließ sich nicht starten.':
+    'An update was interrupted while replacing the container, and the previous container could not be started.',
   'Verzeichnisse': 'Directories',
   // lib/haproxy/import.ts, import-run.ts, Routen des Imports
   'Die Konfiguration ist größer als {size} MB.': 'The configuration is larger than {size} MB.',

@@ -167,7 +167,7 @@ export default function LiveTraffic({
   return (
     <section className="live-kpis sys-block">
       {head}
-      <div className="live-kpi-grid">
+      <div className="kpi-six-grid">
         <LiveKpi
           {...target('anfragen')}
           icon={<Activity size={16} />}

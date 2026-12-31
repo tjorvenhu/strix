@@ -27,7 +27,6 @@ import {
 import { readServiceRequest } from '@/lib/haproxy/password-lock';
 import {
   assignStreamId,
-  streamIdFor,
   validateNewStream,
   validateStreamInput,
   type CreateStreamInput,
@@ -597,8 +596,7 @@ describe('Das Ziel der Einrichtung', () => {
 
 describe('Die Kennung einer TCP-Weiterleitung', () => {
   it('ergibt sich aus dem Port, mit Zähler bei Dopplung', () => {
-    expect(streamIdFor(5432)).toBe('tcp_5432');
-    expect(streamIdFor(5432, ['tcp_5432'])).toBe('tcp_5432_2');
+    expect(assignStreamId(BASE, 5432)).toBe('tcp_5432');
     const text = BASE.replace(
       /^backend nichts/m,
       'backend tcp_5432\n    server x 10.0.0.1:80\n\nbackend nichts'

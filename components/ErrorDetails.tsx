@@ -60,8 +60,8 @@ export default function ErrorDetails() {
   const text = detail.state === 'found' ? (detail.entry.stack ?? detail.entry.message) : '';
 
   return (
-    <Overlay onClick={(event) => event.target === event.currentTarget && setCode(null)}>
-      <div className="modal" style={{ maxWidth: 720 }} role="dialog" aria-modal="true">
+    <Overlay onDismiss={() => setCode(null)}>
+      <div className="modal" style={{ maxWidth: 720 }}>
         <div className="modal-header">
           <h2 className="modal-title">
             {t('Unbekannter Fehler')}

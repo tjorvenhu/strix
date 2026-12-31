@@ -24,7 +24,7 @@ export const SCAN_LINES = 500_000;
 const KEEP_LINES = 20_000;
 const MAX_GROUPS = 200;
 const HOUR_MS = 3_600_000;
-export const REJECTION_HOURS = 24;
+const REJECTION_HOURS = 24;
 /** Übersicht, Seite und mehrere Fenster fragen im Takt: einmal lesen genügt allen. */
 const CACHE_MS = 10_000;
 

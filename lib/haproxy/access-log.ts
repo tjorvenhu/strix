@@ -108,8 +108,8 @@ export function parseDiscovery(stdout: string): LogSource {
  * ══════════════════════════════════════════════════════════════════════ */
 
 /** Wie viele Zeilen ein Lauf höchstens ansieht. */
-export const DEFAULT_LINE_LIMIT = 200_000;
-export const MAX_LINE_LIMIT = 2_000_000;
+const DEFAULT_LINE_LIMIT = 200_000;
+const MAX_LINE_LIMIT = 2_000_000;
 
 /**
  * Die letzten `lines` Zeilen des Logs, über die Rotation hinweg: was der eben begonnenen
@@ -156,7 +156,11 @@ const MARK_PATHS = '__STRIX_PATHS__';
 const MARK_LINES = '__STRIX_LINES__';
 
 /** Wie viele der neuesten Anfragen eine Einzelansicht im Wortlaut mitbringt. */
-export const DETAIL_ENTRIES = 50;
+const DETAIL_ENTRIES = 50;
+/** Zu einem Zeitraum mehr: wer 251 Fehler anklickt, will sie sehen. */
+const WINDOW_ENTRIES = 500;
+/** Bis zu dieser Länge zählt ein Zeitraum je Minute und nicht je Stunde. */
+const BY_MINUTE_MS = 3 * 3_600_000;
 
 /**
  * Das awk-Programm.
@@ -223,7 +227,17 @@ BEGIN {
   wantPath = ENVIRON["STRIX_PATH"] ""
   picking = ENVIRON["STRIX_PICK"] == "1"
   detail = ENVIRON["STRIX_DETAIL"] == "1"
+  after = ENVIRON["STRIX_AFTER"] ""
+  until = ENVIRON["STRIX_UNTIL"] ""
+  digits = ENVIRON["STRIX_MINUTES"] == "1" ? 16 : 13
+  wantClass = wantStatus ~ /^([2-5]xx|other)$/ ? substr(wantStatus, 1, 1) : ""
   if (picking) while ((getline picked < (tmp "/pick")) > 0) pick[picked] = 1
+}
+NR == 1 && $1 ~ /^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T/ { printf "G %s\n", $1 }
+until != "" {
+  stamp = substr($0, 1, 20)
+  if (stamp !~ /^[0-9][0-9][0-9][0-9]-/ || stamp <= after) next
+  if (stamp > until) exit
 }
 {
   total++
@@ -249,7 +263,9 @@ BEGIN {
   if (gsub(/\//, "/", tm) != 4) next
   st = $(ci + 4)
   if (st !~ /^(-1|[1-5][0-9][0-9])$/) next
-  if (wantStatus != "" && st "" != wantStatus) next
+  cls = substr(st, 1, 1)
+  if (cls !~ /[2-5]/) cls = "o"
+  if (wantClass != "" ? cls != wantClass : (wantStatus != "" && st "" != wantStatus)) next
 
   method = ""
   path = ""
@@ -269,7 +285,7 @@ BEGIN {
   if (by !~ /^[0-9]+$/) by = 0
 
   if ($1 ~ /^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:/) {
-    when = substr($1, 1, 13)
+    when = substr($1, 1, digits)
     sk = when
   } else {
     when = substr($ci, 2, 14)
@@ -291,7 +307,6 @@ BEGIN {
   hours[when]++
   codes[st]++
 
-  cls = substr(st, 1, 1)
   if (cls == "2") c2[be]++
   else if (cls == "3") c3[be]++
   else if (cls == "4") c4[be]++
@@ -341,10 +356,27 @@ export interface TrafficFilter {
   ip?: string;
   /** Zwei Buchstaben, oder `NO_COUNTRY` für Adressen ohne Land. */
   country?: string;
+  /** Ein Code, eine Klasse (`4xx`) oder `other`: alles außerhalb von 2xx bis 5xx. */
   status?: string;
   method?: string;
   /** Ohne Abfrageteil, wie in der Rangliste. */
   path?: string;
+  /** Ein Zeitraum aus einem Diagramm, siehe `timeFilter`. */
+  time?: string;
+}
+
+/**
+ * Ein Zeitraum in ms, `to` gehört nicht mehr dazu. `rounds`: ein Punkt der Zeitreihe. Die zählt in
+ * Runden des Sammlers, und eine Runde meldet, was seit der vorigen war: welche Zeilen des Logs
+ * dazugehören, weiß erst die Datenbank. `log`: ein Punkt aus dem Log selbst.
+ */
+export function timeFilter(source: 'rounds' | 'log', from: number, to: number): string {
+  return `${source}/${from}/${to}`;
+}
+
+export function readTimeFilter(value: string): { source: 'rounds' | 'log'; from: number; to: number } {
+  const [source, from, to] = value.split('/');
+  return { source: source === 'rounds' ? 'rounds' : 'log', from: Number(from), to: Number(to) };
 }
 
 /** Adressen, zu denen die Tabelle kein Land kennt, etwa die im eigenen Netz. */
@@ -354,9 +386,10 @@ const FILTER_FORMS: Record<keyof TrafficFilter, RegExp> = {
   backend: /^[^\s/]{1,200}$|^\(ohne Backend\)$/,
   ip: /^[0-9a-fA-F:.]{2,45}$/,
   country: /^(?:[A-Z]{2}|none)$/,
-  status: /^(?:-1|[1-5]\d\d)$/,
+  status: /^(?:-1|[1-5]\d\d|[2-5]xx|other)$/,
   method: /^\S{1,40}$/,
   path: /^\S{1,4000}$/,
+  time: /^(?:rounds|log)\/\d{13}\/\d{13}$/,
 };
 
 /** Der Filter aus der Adresse der Route. `null`: etwas darin kann es nicht geben. */
@@ -378,11 +411,22 @@ export interface AnalyseOptions {
   backend?: string;
   lines?: number;
   /** Weitere Filter. Das Land kennt awk nicht, es kommt als `ips`. */
-  filter?: Omit<TrafficFilter, 'backend' | 'country'>;
+  filter?: Omit<TrafficFilter, 'backend' | 'country' | 'time'>;
+  /** Nur Zeilen nach `after` bis einschließlich `until`, in ms. Gelesen wird dann so weit zurück wie nötig. */
+  window?: { after: number; until: number };
   /** Nur diese Adressen. Eine leere Liste heißt: keine. */
   ips?: string[];
   /** Für die Einzelansicht: Pfade mit ihrem Ziel und die neuesten Zeilen dazu. */
   detail?: boolean;
+}
+
+/** Der Zeitpunkt, wie Strix ihn vor jede Zeile des Logs schreibt: auf die Sekunde. */
+function logStamp(ms: number): string {
+  return `${new Date(ms).toISOString().slice(0, 19)}Z`;
+}
+
+export function byMinute(window: { after: number; until: number }): boolean {
+  return window.until - window.after <= BY_MINUTE_MS;
 }
 
 /**
@@ -399,17 +443,17 @@ export function analyseCommand(options: AnalyseOptions): string {
     throw new Error(msgid('Es ist keine Log-Quelle bekannt.'));
   }
 
+  const { filter = {}, ips, window } = options;
   const limit = Math.min(
     MAX_LINE_LIMIT,
-    Math.max(1000, Math.floor(options.lines ?? DEFAULT_LINE_LIMIT))
+    Math.max(1000, Math.floor(options.lines ?? (options.window ? MAX_LINE_LIMIT : DEFAULT_LINE_LIMIT)))
   );
 
   const reader =
     options.source.kind === 'file'
-      ? logTail(options.source.path, limit)
+      ? logTail(options.source.path, limit, window && logStamp(window.after))
       : `journalctl -u haproxy -n ${limit} --no-pager -q -o cat 2>/dev/null`;
 
-  const { filter = {}, ips } = options;
   const awk = awkCommand(
     {
       STRIX_BACKEND: options.backend ?? '',
@@ -419,8 +463,11 @@ export function analyseCommand(options: AnalyseOptions): string {
       STRIX_PATH: filter.path ?? '',
       STRIX_PICK: ips ? '1' : '',
       STRIX_DETAIL: options.detail ? '1' : '',
+      STRIX_AFTER: window ? logStamp(window.after) : '',
+      STRIX_UNTIL: window ? logStamp(window.until) : '',
+      STRIX_MINUTES: window && byMinute(window) ? '1' : '',
     },
-    ['-v', `keep=${DETAIL_ENTRIES}`, AWK_PROGRAM]
+    ['-v', `keep=${window ? WINDOW_ENTRIES : DETAIL_ENTRIES}`, AWK_PROGRAM]
   );
 
   // Ein Verzeichnis je Lauf und `trap`, damit auch ein Abbruch nichts liegen
@@ -481,7 +528,7 @@ export interface AccessLogStats {
   paths: Counted[];
   statusCodes: Counted[];
   methods: Counted[];
-  /** Anfragen je Stunde, aufsteigend. Der Schlüssel ist ISO. */
+  /** Anfragen je Stunde, in einem kurzen Zeitraum je Minute, aufsteigend. Der Schlüssel ist ISO. */
   hours: { hour: string; count: number }[];
   /** Mittlere Gesamtdauer in ms. `null`: keine Anfrage trug eine. */
   avgMs: number | null;
@@ -490,6 +537,8 @@ export interface AccessLogStats {
   lastSeen: string | null;
   /** Nur mit `detail`: die neuesten passenden Zeilen im Wortlaut, älteste zuerst. */
   rawLines: string[];
+  /** Wann die erste gelesene Zeile geschrieben wurde. `null`: sie trägt keinen Zeitpunkt. */
+  logStart: string | null;
 }
 
 const EMPTY: AccessLogStats = {
@@ -510,6 +559,7 @@ const EMPTY: AccessLogStats = {
   firstSeen: null,
   lastSeen: null,
   rawLines: [],
+  logStart: null,
 };
 
 const MONTHS: Record<string, string> = {
@@ -529,6 +579,7 @@ const MONTHS: Record<string, string> = {
 export function toIsoHour(stamp: string): string | null {
   // Aus dem Kopf der Zeile, den Strix schreibt: das ist UTC und sagt es auch.
   if (/^\d{4}-\d{2}-\d{2}T\d{2}$/.test(stamp)) return `${stamp}:00:00Z`;
+  if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(stamp)) return `${stamp}:00Z`;
   const match = /^(\d{2})\/([A-Za-z]{3})\/(\d{4}):(\d{2})$/.exec(stamp);
   if (!match) return null;
   const month = MONTHS[match[2]];
@@ -564,6 +615,8 @@ export function parseAnalysis(stdout: string): AccessLogStats {
       stats.lines = safe(lines);
       stats.parsed = safe(parsed);
       stats.bytes = safe(bytes);
+    } else if (tag === 'G') {
+      stats.logStart = body.trim();
     } else if (tag === 'F') {
       stats.from = toIsoHour(body.trim());
     } else if (tag === 'L') {

@@ -42,7 +42,7 @@ function escapeEntities(text: string): string {
 
 /* ── Slack ── */
 
-export const escapeSlack = escapeEntities;
+const escapeSlack = escapeEntities;
 
 export function slackPayload(message: ChannelMessage): Record<string, unknown> {
   const plain = (text: string, max: number) => ({ type: 'plain_text', text: fit(text, max, escapeSlack), emoji: false });
@@ -162,7 +162,7 @@ export function teamsPayload(message: ChannelMessage): Record<string, unknown> {
 /* ── Telegram ── */
 
 /** Text in HTML und in einem Attribut in Anführungszeichen. */
-export function escapeTelegram(text: string): string {
+function escapeTelegram(text: string): string {
   return escapeEntities(text).replace(/"/g, '&quot;');
 }
 
@@ -194,16 +194,16 @@ export function webhookPayload(message: ChannelMessage): Record<string, unknown>
   };
 }
 
-export const TIMESTAMP_HEADER = 'X-Strix-Timestamp';
-export const SIGNATURE_HEADER = 'X-Strix-Signature';
-export const ID_HEADER = 'X-Strix-Id';
+const TIMESTAMP_HEADER = 'X-Strix-Timestamp';
+const SIGNATURE_HEADER = 'X-Strix-Signature';
+const ID_HEADER = 'X-Strix-Id';
 
 /**
  * HMAC-SHA256 über `<Zeitstempel>.<Rumpf>`. Der Zeitstempel ist mit
  * unterschrieben: wer eine mitgelesene Anfrage später noch einmal schickt, kann
  * ihn nicht erneuern, und der Empfänger lehnt eine alte ab.
  */
-export function signature(secret: string, timestamp: number, body: string): string {
+function signature(secret: string, timestamp: number, body: string): string {
   return `sha256=${createHmac('sha256', secret).update(`${timestamp}.${body}`, 'utf8').digest('hex')}`;
 }
 

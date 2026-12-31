@@ -8,8 +8,10 @@ import { AuthCard } from '@/ui/auth/AuthCard';
 import AuthFormSkeleton from '@/ui/auth/AuthFormSkeleton';
 import PasskeyLoginButton from '@/components/PasskeyLoginButton';
 import { useToast } from '@/components/Toast';
+import { errorText } from '@/components/errorText';
 import { msgid } from '@/lib/i18n/translate';
 import { useT } from '@/lib/i18n/react';
+import { returnPathFrom } from '@/ui/tool/returnPath';
 
 type LoginStep = 'checking' | 'credentials' | 'twoFactor';
 
@@ -19,6 +21,9 @@ const HEADING: Record<LoginStep, { title: string; subtitle: string }> = {
   credentials: { title: '', subtitle: '' },
   twoFactor: { title: msgid('Anmeldung bestätigen'), subtitle: msgid('Code aus der Authenticator-App') },
 };
+
+/** Dorthin, wo die Sitzung endete, sonst auf die Übersicht. */
+const afterLogin = () => returnPathFrom(window.location.search, '/dashboard');
 
 export default function LoginPage() {
   const router = useRouter();
@@ -41,21 +46,19 @@ export default function LoginPage() {
     let cancelled = false;
 
     async function check() {
-      const setup = await fetch('/api/setup').then((r) => r.json());
+      const [setup, options, me] = await Promise.all([
+        fetch('/api/setup').then((r) => r.json()),
+        fetch('/api/auth/options')
+          .then((r) => r.json())
+          .catch(() => null),
+        fetch('/api/auth/me'),
+      ]);
       if (cancelled) return;
       if (setup.data?.needsSetup) {
         router.replace('/setup');
         return;
       }
-
-      const options = await fetch('/api/auth/options')
-        .then((r) => r.json())
-        .catch(() => null);
-      if (cancelled) return;
       setPasskeys(options?.data?.passkeys === true);
-
-      const me = await fetch('/api/auth/me');
-      if (cancelled) return;
       if (!me.ok) {
         setStep('credentials');
         return;
@@ -67,7 +70,7 @@ export default function LoginPage() {
         setCsrfToken(session.csrfToken ?? '');
         setStep('twoFactor');
       } else {
-        router.replace('/dashboard');
+        router.replace(afterLogin());
       }
     }
 
@@ -100,13 +103,13 @@ export default function LoginPage() {
         setPassword('');
         setStep('twoFactor');
       } else {
-        router.push('/dashboard');
+        router.push(afterLogin());
       }
     } catch (err: unknown) {
       notify({
         variant: 'error',
         title: t('Anmeldung fehlgeschlagen'),
-        message: err instanceof Error ? err.message : t('Die Anmeldung ist fehlgeschlagen.'),
+        message: errorText(err, t('Die Anmeldung ist fehlgeschlagen.')),
       });
     } finally {
       setLoading(false);
@@ -126,12 +129,12 @@ export default function LoginPage() {
       if (!res.ok) throw new Error(data.error || t('Der Code ließ sich nicht prüfen.'));
       // Nach einem Wiederherstellungscode auf die Kontoseite: dort steht, wie
       // viele noch übrig sind, und dort entstehen neue.
-      router.push(useRecovery ? '/konto?bereich=zweiter-faktor' : '/dashboard');
+      router.push(useRecovery ? '/konto?bereich=zweiter-faktor' : afterLogin());
     } catch (err: unknown) {
       notify({
         variant: 'error',
         title: t('Verifizierung fehlgeschlagen'),
-        message: err instanceof Error ? err.message : t('Der Code ließ sich nicht prüfen.'),
+        message: errorText(err, t('Der Code ließ sich nicht prüfen.')),
       });
       setCode('');
     } finally {
@@ -204,7 +207,7 @@ export default function LoginPage() {
             </button>
           </form>
           {/* Ersetzt Passwort und Code in einem Schritt. */}
-          {passkeys && <PasskeyLoginButton onSuccess={() => router.push('/dashboard')} onError={(message) => {
+          {passkeys && <PasskeyLoginButton onSuccess={() => router.push(afterLogin())} onError={(message) => {
                 if (message) notify({ variant: 'error', title: t('Anmeldung fehlgeschlagen'), message });
               }}
             />}

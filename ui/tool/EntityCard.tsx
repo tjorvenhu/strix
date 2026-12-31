@@ -27,26 +27,6 @@ interface EntityCardProps {
   children?: ReactNode;
   /** Buttons for the footer row. Omit for a card without actions. */
   actions?: ReactNode;
-  /**
-   * Tints the card. The one case so far is a row that is on its way out — the
-   * delete is running and the card is about to disappear. Not for warnings: a
-   * card that merely needs attention says so with a badge, and a tinted card
-   * among twenty plain ones reads as broken rather than busy.
-   *
-   * `system`: an entry Strix set up for itself (the group of its own surface).
-   * It stays tinted for good, because it behaves differently for good: it
-   * cannot be removed.
-   */
-  tone?: 'danger' | 'system';
-  /**
-   * Sprungziel für einen Verweis von einer anderen Seite.
-   *
-   * Führt ein Name auf einer anderen Seite zu dieser Karte, landet man ohne
-   * Kennung auf einer Seite mit zwölf Karten und sucht die richtige selbst.
-   */
-  anchorId?: string;
-  /** Kurz hervorgehoben, weil gerade hierher verwiesen wurde. */
-  highlighted?: boolean;
 }
 
 export default function EntityCard({
@@ -56,26 +36,13 @@ export default function EntityCard({
   badge,
   children,
   actions,
-  tone,
-  anchorId,
-  highlighted,
 }: EntityCardProps) {
   return (
-    <div
-      id={anchorId}
-      className={[
-        'entity-card',
-        tone === 'danger' ? 'is-danger' : '',
-        tone === 'system' ? 'is-system' : '',
-        highlighted ? 'is-highlighted' : '',
-      ]
-        .filter(Boolean)
-        .join(' ')}
-    >
+    <div className="entity-card">
       <div className="entity-card-head">
         <span className="entity-card-icon">{icon}</span>
-        {/* Eigene Zeile für Überschrift und Pille: wird es eng, rutscht die
-            Pille unter den Namen, statt ihn auf Wortbreite zusammenzudrücken. */}
+        {/* Eigene Zeile für Überschrift und Marke: wird es eng, rutscht die
+            Marke unter den Namen, statt ihn auf Wortbreite zusammenzudrücken. */}
         <div className="entity-card-title">
           <span className="entity-card-heading">
             <span className="entity-card-name">{name}</span>
@@ -90,78 +57,23 @@ export default function EntityCard({
   );
 }
 
-/**
- * `align="start"` lets a card grow (an inline-expanded edit form) without
- * stretching its row neighbours to match. Default `stretch` keeps equal-height
- * cards for the usual read-only lists.
- */
+const GRID_CLASS = {
+  regular: 'entity-grid',
+  compact: 'entity-grid is-compact',
+  three: 'entity-grid is-three',
+} as const;
+
+/** Das Raster der Karten. Jede Reihe ist so hoch wie ihre höchste Karte. */
 export function EntityGrid({
   children,
-  align = 'stretch',
   size = 'regular',
 }: {
   children: ReactNode;
-  align?: 'stretch' | 'start';
   /** `compact`: schmalere Spalten, mehr Karten je Reihe (die Karten der Ziele). `three`: genau
    *  drei Karten, nebeneinander oder untereinander, nie zwei und eine. */
   size?: 'regular' | 'compact' | 'three';
 }) {
-  const classes = ['entity-grid', align === 'start' ? 'align-start' : '', size === 'compact' ? 'is-compact' : '', size === 'three' ? 'is-three' : '']
-    .filter(Boolean)
-    .join(' ');
-  return <div className={classes}>{children}</div>;
-}
-
-/**
- * A wrap row of pill tags. The clean, dense alternative to a stack of labelled
- * `EntityField`s: categorical facts (source, repository, scope) read faster as
- * tags than as label-over-value blocks, and they never push the layout around
- * when one of them wraps. Use for the two or three defining attributes of a card.
- */
-export function EntityTags({ children }: { children: ReactNode }) {
-  return <div className="entity-card-tags">{children}</div>;
-}
-
-/**
- * One pill inside `EntityTags`. `mono` for addresses and paths (IP, host, repo
- * path); `danger` tints a broken reference (deleted server).
- */
-export function EntityTag({
-  icon,
-  children,
-  tooltip,
-  mono = false,
-  danger = false,
-}: {
-  icon?: ReactNode;
-  children: ReactNode;
-  tooltip?: string;
-  mono?: boolean;
-  danger?: boolean;
-}) {
-  return (
-    <span
-      className={`entity-card-tag${mono ? ' mono' : ''}${danger ? ' danger' : ''}`}
-      data-tooltip={tooltip}
-    >
-      {icon}
-      {children}
-    </span>
-  );
-}
-
-/**
- * A compact inline row: a lead element (cron pill, status badge) followed by a
- * muted note (the human phrase, a date). Replaces the "Letzter Lauf" / "Zeitplan"
- * field blocks where a label adds nothing the value doesn't already say.
- */
-export function EntityMeta({ children }: { children: ReactNode }) {
-  return <div className="entity-card-meta">{children}</div>;
-}
-
-/** Muted trailing text inside an `EntityMeta` (a schedule phrase, a timestamp). */
-export function EntityNote({ children }: { children: ReactNode }) {
-  return <span className="entity-card-note">{children}</span>;
+  return <div className={GRID_CLASS[size]}>{children}</div>;
 }
 
 /** A labelled value inside a card. Long values wrap; use `mono` for paths and IDs. */

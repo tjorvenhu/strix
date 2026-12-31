@@ -131,7 +131,7 @@ services:
       start_period: 20s
 
   haproxy:
-    image: ${HAPROXY_IMAGE:-haproxy:3.4.9}
+    image: ${HAPROXY_IMAGE:-haproxy:3.4.11}
     container_name: strix-haproxy
     restart: unless-stopped
     network_mode: host
@@ -246,7 +246,7 @@ needs HTTPS (TCP 443) to these hosts:
   the API of the DNS provider (`api.cloudflare.com` or
   `api.hetzner.cloud`). With your own name server (RFC 2136) port 53 (TCP and
   UDP) to it instead, with Infoblox port 443 to the appliance
-- **Countries:** `download.db-ip.com`
+- **Origin of addresses:** `download.db-ip.com` (countries, network operators), `raw.githubusercontent.com` (VPN, data centers), `check.torproject.org` (Tor)
 - **Public blocklists**, only if you switch them on under "Protection rules":
   `www.spamhaus.org`, `lists.blocklist.de`, `check.torproject.org`
 
@@ -298,11 +298,11 @@ After a change: `docker compose up -d`.
 | Variable | Default | Meaning |
 |---|---|---|
 | `STRIX_PORT` | `7080` | Port of the web interface |
-| `STRIX_BIND` | `0.0.0.0` | Address the web interface listens on. With `127.0.0.1` it is only reachable through its domain |
+| `STRIX_BIND` | `0.0.0.0` | Address the web interface listens on. With `127.0.0.1` it is only reachable through its domain. With another address of the server it is only reachable there and no longer through its domain, because the target of the web interface points to `127.0.0.1` |
 | `STRIX_STORAGE` | `./data` | Folder for all data on the server |
 | `TZ` | `Europe/Berlin` | Time zone for display and scheduled updates |
 | `STRIX_ACME_SERVER` | `letsencrypt` | Default certificate authority: `letsencrypt`, `letsencrypt_test`, `zerossl` or the URL of an ACME directory. An ACME server set under "General" takes precedence |
-| `HAPROXY_IMAGE` | `haproxy:3.4.9` | HAProxy image. Strix never replaces an image from another repository |
+| `HAPROXY_IMAGE` | `haproxy:3.4.11` | HAProxy image. Strix never replaces an image from another repository |
 | `STRIX_IMAGE` | `ghcr.io/tjorvenhu/strix:latest` | Strix image |
 
 Everything else is configured in the web interface, under "Settings" and

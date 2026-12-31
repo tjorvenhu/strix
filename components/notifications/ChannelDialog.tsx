@@ -115,10 +115,10 @@ export default function ChannelDialog({ channel, onClose, onSaved }: Props) {
   }
 
   return (
-    <Overlay onClick={(event) => event.target === event.currentTarget && !saving && onClose()}>
-      <div className="modal modal-form" role="dialog" aria-modal="true" aria-labelledby="channel-title">
+    <Overlay onDismiss={() => !saving && onClose()}>
+      <div className="modal modal-form">
         <div className="modal-header">
-          <h2 className="modal-title" id="channel-title">{channel ? t('Kanal bearbeiten') : t('Kanal anlegen')}</h2>
+          <h2 className="modal-title">{channel ? t('Kanal bearbeiten') : t('Kanal anlegen')}</h2>
           <button type="button" className="modal-close" onClick={onClose} disabled={saving} aria-label={t('Dialog schließen')}>
             <X size={18} />
           </button>

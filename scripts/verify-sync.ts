@@ -45,7 +45,7 @@ import {
   type CreateServiceInput,
 } from '../lib/haproxy/config';
 import { applyUnpacked, type ApplyDeps, type ApplyResult } from '../lib/sync/apply-core';
-import { collect, pack, unpack, type RootName } from '../lib/sync/bundle';
+import { collect, describeState, pack, unpack, type RootName } from '../lib/sync/bundle';
 import { bundledVersion } from '../lib/updates/bundle';
 
 const PREFIX = process.env.STRIX_VERIFY_PREFIX || 'strix-verify-sync';
@@ -242,11 +242,11 @@ async function main(): Promise<void> {
     check('und kennt das Zertifikat des Hauptknotens nicht', (await get('shop.example.org')).status === 0);
 
     const deps: ApplyDeps = { dirs: replica, check: haproxyCheck, reload: masterReload };
-    const bundleOf = () => unpack(pack({ seq: Date.now(), sender: SENDER }, collect(primary)).bundle);
+    const bundleOf = async () => unpack((await pack(Date.now(), describeState(SENDER, collect(primary)))).bundle);
     const show = (result: ApplyResult) => result.steps.map((step) => `${step.ok ? 'ok' : 'FEHLER'} ${step.label}${step.detail ? ` (${step.detail})` : ''}`).join(' | ');
 
     console.log('\nDer erste Abgleich');
-    const first = await applyUnpacked(bundleOf(), deps);
+    const first = await applyUnpacked(await bundleOf(), deps);
     check('der Stand des Hauptknotens wird übernommen', first.ok && first.changed, show(first));
     await sleep(1000);
     const after = await get('shop.example.org');
@@ -259,14 +259,14 @@ async function main(): Promise<void> {
     check('nichts vom Tausch bleibt liegen', !Object.keys(afterFirst).some((name) => name.startsWith('.strix-sync')));
 
     console.log('\nDerselbe Stand noch einmal');
-    const again = await applyUnpacked(bundleOf(), deps);
+    const again = await applyUnpacked(await bundleOf(), deps);
     check('wird erkannt, HAProxy lädt nicht neu', again.ok && !again.changed, show(again));
 
     console.log('\nEin Stand, den HAProxy ablehnt');
     const good = readFileSync(join(primary.haproxy, 'haproxy.cfg'), 'utf8');
     writeFileSync(join(primary.haproxy, 'haproxy.cfg'), `${good}\nfrontend kaputt\n    kein-schluesselwort-von-haproxy\n`);
     writeFileSync(join(primary.haproxy, 'errors', '503.http'), errorFile(503, 'kaputt'));
-    const rejected = await applyUnpacked(bundleOf(), deps);
+    const rejected = await applyUnpacked(await bundleOf(), deps);
     check('wird nicht übernommen', !rejected.ok, show(rejected));
     check('die Meldung von HAProxy steht im Schritt', rejected.steps.some((step) => !step.ok && /kein-schluesselwort-von-haproxy/.test(step.detail ?? '')), show(rejected));
     check('danach liegt Datei für Datei der alte Stand da', same(snapshot(replica.haproxy), afterFirst));
@@ -276,7 +276,7 @@ async function main(): Promise<void> {
     console.log('\nEin Stand, den haproxy -c annimmt, mit dem HAProxy aber nicht neu lädt');
     // Eine Adresse, die es auf dem Knoten nicht gibt: die Prüfung bindet nicht, das Neuladen schon.
     writeFileSync(join(primary.haproxy, 'haproxy.cfg'), `${good}\nfrontend fremde_adresse\n    mode http\n    bind 192.0.2.77:8099\n`);
-    const unloadable = await applyUnpacked(bundleOf(), deps);
+    const unloadable = await applyUnpacked(await bundleOf(), deps);
     const reloadFailed = unloadable.steps.some((step) => step.label === 'HAProxy neu laden' && !step.ok);
     check('scheitert am Neuladen, nicht an der Prüfung', !unloadable.ok && reloadFailed, show(unloadable));
     check('der alte Stand ist zurück und wieder geladen', unloadable.steps.at(-1)?.ok === true && same(snapshot(replica.haproxy), afterFirst), show(unloadable));
@@ -287,7 +287,7 @@ async function main(): Promise<void> {
     console.log('\nWieder ein guter Stand');
     writeFileSync(join(primary.haproxy, 'haproxy.cfg'), good);
     writeFileSync(join(primary.haproxy, 'errors', '503.http'), errorFile(503, 'a2'));
-    const last = await applyUnpacked(bundleOf(), deps);
+    const last = await applyUnpacked(await bundleOf(), deps);
     check('wird übernommen', last.ok && last.changed, show(last));
     const cfg = readFileSync(join(replica.haproxy, 'haproxy.cfg'), 'utf8');
     check('das Ziel steht weiter darin', cfg.includes('backend shop'));

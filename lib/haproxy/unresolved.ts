@@ -5,14 +5,15 @@
  * bleibt aber abgeschaltet, bis neu geladen wird. Der übliche Fall ist ein Neustart des
  * Servers: HAProxy ist schneller oben als der DNS-Server im Netz. Der Scheduler fragt
  * deshalb jede Minute nach, und sobald ein solcher Name eine Adresse hat, lädt Strix neu.
+ *
+ * Bleibt ein Name danach trotzdem ohne Adresse, kann HAProxy mit ihr nichts anfangen (nur IPv6 auf
+ * einem Server ohne IPv6). Dann wird die Pause länger: jedes Neuladen leert die Sperren auf Zeit.
  */
 
 import { lookup } from 'node:dns/promises';
 import { isIP } from 'node:net';
 import { LOCAL_SERVER_ID, getSSHConfig, getServer } from '../helpers';
-import { sshExec } from '../ssh';
-import { buildCommand } from '../shell';
-import { probeProxy, withProxyLockLocal } from './provision';
+import { probeProxy, reloadProxy, withProxyLockLocal } from './provision';
 import type { BackendServerState } from './config';
 
 const UNRESOLVED = 'MAINT (resolution)';
@@ -33,17 +34,29 @@ export function unresolvedHosts(states: readonly BackendServerState[], config: s
   return [...hosts];
 }
 
+const FIRST_PAUSE_MS = 10 * 60_000;
+const MAX_PAUSE_MS = 6 * 60 * 60_000;
+/** Je Name, für den schon neu geladen wurde: wann es wieder sein darf und wie lang die Pause war. */
+const tried = new Map<string, { until: number; pause: number }>();
+
 /** Lädt HAProxy neu, wenn ein fehlender Name inzwischen eine Adresse hat. `true`, wenn neu geladen wurde. */
-export async function reloadWhenResolved(): Promise<boolean> {
+export async function reloadWhenResolved(now = Date.now()): Promise<boolean> {
   const server = await getServer(LOCAL_SERVER_ID);
   const probe = await probeProxy(server);
-  const hosts = probe.configReadable ? unresolvedHosts(probe.serverStates, probe.raw) : [];
-  if (hosts.length === 0) return false;
+  // Keine Antwort heißt nicht, dass alle Namen wieder da sind.
+  if (!probe.configReadable || probe.serverStates.length === 0) return false;
+  const missing = unresolvedHosts(probe.serverStates, probe.raw);
+  for (const host of tried.keys()) if (!missing.includes(host)) tried.delete(host);
+  const hosts = missing.filter((host) => (tried.get(host)?.until ?? 0) <= now);
   const found = await Promise.all(hosts.map((host) => lookup(host).then(() => host, () => null)));
-  const back = found.filter(Boolean);
+  const back = found.filter((host) => host !== null);
   if (back.length === 0) return false;
+  for (const host of back) {
+    const pause = Math.min((tried.get(host)?.pause ?? FIRST_PAUSE_MS / 2) * 2, MAX_PAUSE_MS);
+    tried.set(host, { until: now + pause, pause });
+  }
   const result = await withProxyLockLocal(LOCAL_SERVER_ID, async () =>
-    sshExec(await getSSHConfig(server), buildCommand(['strix-reload']), 90_000)
+    reloadProxy(await getSSHConfig(server))
   );
   console.log(`[haproxy] Wieder auflösbar: ${back.join(', ')}. ${result.code === 0 ? 'Neu geladen.' : 'Neuladen gescheitert.'}`);
   return result.code === 0;

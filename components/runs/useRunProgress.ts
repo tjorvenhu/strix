@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useApp } from '@/components/AppShell';
 import { loadRun, type LoadResult, type RunView } from './sources';
 import { runProgress, type RunProgress } from './progress';
-import type { RunRef } from './runs';
+import { emitRunUpdate, type RunRef } from './runs';
 
 /** Ein Vorgang am Proxy dauert oft nur eine Sekunde: seltener gefragt, sähe man nichts davon. */
 const FAST_MS = 450;
@@ -12,7 +12,7 @@ const SLOW_MS = 1500;
 /** So lange steht jeder Schritt mindestens da. Was schneller ist, liest niemand. */
 const DWELL_MS = 420;
 
-export interface LiveRun extends RunProgress {
+interface LiveRun extends RunProgress {
   view: RunView | null;
   state: LoadResult['state'] | null;
   /** Das Ende ist erreicht UND die Anzeige ist dort angekommen. */
@@ -25,9 +25,11 @@ export interface LiveRun extends RunProgress {
  * Gefragt wird, bis er fertig ist. Die Anzeige läuft den echten Schritten nach,
  * jeder steht mindestens `DWELL_MS`: ein Lauf von einer Sekunde spränge sonst vom
  * ersten zum letzten. `onFinished` kommt mit dem echten Ende, nicht mit der
- * Anzeige, damit die Liste dahinter schon stimmt, wenn das Häkchen erscheint.
+ * Anzeige, damit die Liste dahinter schon stimmt, wenn das Häkchen erscheint,
+ * und mit `null`, wenn es den Lauf nicht mehr gibt. Wer es angibt, ist die Karte:
+ * was sie liest, geht auch an die Seiten (`subscribeRunUpdates`).
  */
-export function useRunProgress(run: RunRef, onFinished?: (view: RunView, watched: boolean) => void): LiveRun {
+export function useRunProgress(run: RunRef, onFinished?: (view: RunView | null) => void): LiveRun {
   const { apiFetch } = useApp();
   const [view, setView] = useState<RunView | null>(null);
   const [state, setState] = useState<LoadResult['state'] | null>(null);
@@ -47,15 +49,19 @@ export function useRunProgress(run: RunRef, onFinished?: (view: RunView, watched
       const result = await loadRun(apiFetch, run);
       if (cancelled) return;
       setState(result.state);
-      if (result.state === 'missing') return;
+      if (result.state === 'missing') {
+        finishedRef.current?.(null);
+        return;
+      }
       if (result.state === 'ok') {
         const next = result.view;
         setView(next);
+        if (finishedRef.current) emitRunUpdate(run, next);
         if (next.phase) setSeen((prev) => (prev.has(next.phase!) ? prev : new Set(prev).add(next.phase!)));
         if (next.status !== 'running') {
           // Ein Lauf aus der Historie beginnt am Ende: ihn noch einmal vorzuspielen wäre Theater.
           if (!sawRunning && !run.fresh) setShown(Number.MAX_SAFE_INTEGER);
-          finishedRef.current?.(next, sawRunning || run.fresh === true);
+          finishedRef.current?.(next);
           return;
         }
         sawRunning = true;

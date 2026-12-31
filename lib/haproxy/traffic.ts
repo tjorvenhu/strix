@@ -1,15 +1,20 @@
 import { ApiError } from '../api';
+import { readRoundWindow } from '../db/metrics-query';
 import { getSSHConfig, localServer } from '../helpers';
 import { lookupCountry } from '../geoip/format';
+import { networkKinds } from '../geoip/network-kinds';
+import { kindTable } from '../geoip/network-kinds-store';
 import { lookupOperator } from '../geoip/operators';
 import { geoipTable, operatorTable } from '../geoip/store';
 import { msg, msgid } from '../i18n';
 import { sshExec } from '../ssh';
 import {
   analyseCommand,
+  byMinute,
   discoverCommand,
   parseAnalysis,
   parseDiscovery,
+  readTimeFilter,
   NO_COUNTRY,
   type AccessLogStats,
   type AnalyseOptions,
@@ -174,23 +179,38 @@ function byCountry(ips: readonly (Counted & { country: string | null })[]): Coun
  */
 const IPS_MS = 60_000;
 
-async function ipsOfCountry(backend: string | undefined, country: string): Promise<string[]> {
-  const [{ stats }, table] = await Promise.all([recentAnalysis(backend, IPS_MS), geoipTable()]);
+async function ipsOfCountry(backend: string | undefined, country: string, window?: LogWindow): Promise<string[]> {
+  const [{ stats }, table] = await Promise.all([
+    window ? analyseLog({ backend, window }) : recentAnalysis(backend, IPS_MS),
+    geoipTable(),
+  ]);
   return (stats?.ips ?? []).map((entry) => entry.key).filter((ip) => (lookupCountry(table, ip) ?? NO_COUNTRY) === country);
+}
+
+type LogWindow = NonNullable<AnalyseOptions['window']>;
+
+/** Welche Zeilen des Logs zu einem Punkt im Diagramm gehören. */
+async function logWindow(time: string): Promise<LogWindow> {
+  const { source, from, to } = readTimeFilter(time);
+  const rounds = source === 'rounds' ? await readRoundWindow(from, to) : null;
+  // Das Log rechnet in Sekunden: `from` gehört dazu, `to` nicht mehr.
+  return rounds ?? { after: from - 1000, until: to - 1000 };
 }
 
 /** Alles zu dem, was der Filter übrig lässt. Ein leerer Filter heißt: alle Zugriffe. */
 export async function readTrafficDetail(filter: TrafficFilter): Promise<TrafficDetail> {
-  const { backend, country, ...rest } = filter;
-  const ips = country ? await ipsOfCountry(backend, country) : undefined;
+  const { backend, country, time, ...rest } = filter;
+  const window = time ? await logWindow(time) : undefined;
+  const ips = country ? await ipsOfCountry(backend, country, window) : undefined;
   // Eine Adresse kommt auch aus der Liste der Abgewiesenen, und die reicht 24 Stunden zurück.
   const lines = filter.ip ? SCAN_LINES : undefined;
-  const { stats } = await analyseLog({ backend, filter: rest, ips, detail: true, lines });
+  const { stats } = await analyseLog({ backend, filter: rest, ips, detail: true, lines: window ? undefined : lines, window });
   if (!stats) throw new ApiError(msg(NO_LOG), 409);
 
-  const [table, operators, context] = await Promise.all([
+  const [table, operators, kinds, context] = await Promise.all([
     geoipTable(),
     filter.ip ? operatorTable() : null,
+    filter.ip ? kindTable() : {},
     rejectionContext(),
   ]);
   const { protection } = context;
@@ -219,6 +239,8 @@ export async function readTrafficDetail(filter: TrafficFilter): Promise<TrafficD
       httpOther: sum('httpOther'),
     },
     hours: stats.hours,
+    byMinute: window !== undefined && byMinute(window),
+    logStart: window && stats.logStart && Date.parse(stats.logStart) > window.after ? stats.logStart : null,
     uniqueIps: stats.uniqueIps,
     uniquePaths: stats.uniquePaths,
     ips: withCountry,
@@ -238,6 +260,12 @@ export async function readTrafficDetail(filter: TrafficFilter): Promise<TrafficD
       entry.kind === 'request' ? [{ ...entry, rejection: rejectionOf(entry, context) }] : []
     ),
     blockedBy: blockedBy ?? null,
-    origin: filter.ip ? { country: lookupCountry(table, filter.ip), operator: lookupOperator(operators, filter.ip) } : null,
+    origin: filter.ip
+      ? {
+          country: lookupCountry(table, filter.ip),
+          operator: lookupOperator(operators, filter.ip),
+          kinds: networkKinds(kinds, filter.ip),
+        }
+      : null,
   };
 }

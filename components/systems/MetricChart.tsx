@@ -11,8 +11,8 @@ import type { ChartPoint, ChartSeries } from '@/lib/systems/series';
  * (Zeitachse über `t`, eine Obergrenze für Prozente), damit die Aufrufer gleich
  * bleiben.
  *
- * Memoisiert: die Detailansicht rendert jede Sekunde neu (für „erfasst vor 11
- * Sekunden"). `format` und `series` müssen deshalb stabil sein, Modulkonstanten
+ * Memoisiert: die Seiten darum rendern mit jeder Uhr und jeder Abfrage neu, und
+ * ein Diagramm ist teuer. `format` und `series` müssen deshalb stabil sein, Modulkonstanten
  * oder `useMemo`, nie ein Pfeil im JSX.
  */
 
@@ -38,8 +38,10 @@ interface MetricChartProps {
   /** Anzahlen: nur ganze Zahlen an der Achse. Sonst steht bei kleinen Werten „1, 1, 2, 2" da. */
   integers?: boolean;
   height?: number;
-  /** Macht die Legende anklickbar (Container: der Name führt in die Detailansicht). */
-  onSelect?: (name: string) => void;
+  /** Füllt die Karte, `height` ist dann die Mindesthöhe. */
+  grow?: boolean;
+  /** Ein Klick auf eine Zeile des festgehaltenen Tooltips: der Zeitpunkt in ms und der Schlüssel der Reihe. */
+  onInspect?: (at: number, key: string) => void;
 }
 
 function MetricChart({
@@ -53,7 +55,8 @@ function MetricChart({
   max,
   integers = false,
   height = 190,
-  onSelect,
+  grow = false,
+  onInspect,
 }: MetricChartProps) {
   // Eine Reihe allein steht im Akzent, wie überall. Die Seiten geben ihr aus
   // Gewohnheit den ersten Platz der Palette mit.
@@ -61,7 +64,6 @@ function MetricChart({
     series.length === 1 && series[0]?.color === VIZ_COLORS[0]
       ? [{ ...series[0], color: undefined }]
       : series;
-  const nameByKey = new Map(series.map((s) => [s.key, s.name]));
 
   return (
     <TimeSeriesChart
@@ -76,8 +78,9 @@ function MetricChart({
       domain={max === undefined ? undefined : [0, max]}
       integers={integers}
       height={height}
+      grow={grow}
       dots={false}
-      onSelect={onSelect ? (key) => onSelect(nameByKey.get(key) ?? key) : undefined}
+      onInspect={onInspect ? (row, key) => onInspect(row.t, key) : undefined}
     />
   );
 }

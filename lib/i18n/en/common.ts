@@ -39,9 +39,10 @@ export const common: Dictionary = {
   // Meldungen, die jede Route geben kann (`lib/api.ts`)
   'Nicht authentifiziert': 'Not signed in',
   'Ungültiger CSRF-Token': 'Invalid CSRF token',
+  'Diesen API-Key gibt es nicht.': 'This API key does not exist.',
   '2FA-Verifizierung erforderlich': 'Second factor required',
-  'Unerwarteter Fehler': 'Unexpected error',
   'Ungültiger Request-Body': 'Invalid request body',
+  'Der Rumpf der Anfrage braucht Content-Type: application/json.': 'The request body needs Content-Type: application/json.',
   'Zu viele Versuche. Bitte warten Sie 15 Minuten.': 'Too many attempts. Please wait 15 minutes.',
   'Zu viele Versuche. Bitte warten Sie 5 Minuten.': 'Too many attempts. Please wait 5 minutes.',
   'Die Anfrage ist fehlgeschlagen.': 'The request failed.',

@@ -93,7 +93,7 @@ describe('der Endpunkt für andere Knoten', () => {
 
   it('prüft in der Reihenfolge, die schützt', () => {
     const order = [
-      'recentFailures(ip) >= FAILED_ATTEMPTS_LIMIT', // Fehlversuche, bevor irgendetwas gelesen wird
+      'failuresBlocked(failureKey', // Fehlversuche, bevor irgendetwas gelesen wird
       'parseHeader(', // Form der Kopfzeile
       'getSyncSettings()', // erst dann die Datenbank
       'verifyHeader(', // MAC und Zeit
@@ -115,7 +115,7 @@ describe('der Endpunkt für andere Knoten', () => {
 
   it('zählt jede Absage ohne gültigen Schlüssel als Fehlversuch', () => {
     // Vier Stellen: Kopfzeile unlesbar, kein Schlüssel gesetzt, falscher Schlüssel, Rumpf nicht zu öffnen.
-    const denials = [...handler.matchAll(/noteFailure\(ip\);\s*throw denied\(\);/g)];
+    const denials = [...handler.matchAll(/recordFailure\(failureKey\);\s*throw denied\(\);/g)];
     expect(denials).toHaveLength(4);
   });
 

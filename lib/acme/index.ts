@@ -19,7 +19,7 @@ import { httpSolver } from './http-challenge';
 import { httpsTransport, type AcmeTransport } from './http';
 import { anyAccountEmail, directoryUrl, ensureHome, homeReady, openAccount, readAccountConf, rememberRequest, saveCertificate } from './store';
 
-export { ACME_HOME, certificateExpired, forgetCertificate, listCertificates, newestCertificates } from './store';
+export { certificateExpired, forgetCertificate, listCertificates, newestCertificates } from './store';
 
 /**
  * Die Vorgabe für die Zertifizierungsstelle, wenn kein eigener ACME-Server eingestellt ist:
@@ -29,7 +29,7 @@ export { ACME_HOME, certificateExpired, forgetCertificate, listCertificates, new
  * Für einen Antrag gilt nicht diese Funktion, sondern `challengeFor` in `lib/settings.ts`:
  * dort steht die Einstellung vor der Umgebung.
  */
-export function acmeServer(): string {
+function acmeServer(): string {
   return process.env.STRIX_ACME_SERVER?.trim() || DEFAULT_ACME_SERVER;
 }
 
@@ -37,6 +37,11 @@ export interface AcmeStatus {
   ready: boolean;
   /** Die Adresse, unter der ein Konto angemeldet ist. */
   accountEmail: string | null;
+}
+
+/** Nur, ob beantragt werden kann. Für jede Runde an HAProxy: die Adresse des Kontos sucht einen ganzen Ordner ab. */
+export function acmeReady(): boolean {
+  return homeReady();
 }
 
 export function acmeStatus(): AcmeStatus {
@@ -128,7 +133,7 @@ function readCredentialFile(path: string): string | null {
   }
 }
 
-export function accessFor(hook: string): DnsAccess | null {
+function accessFor(hook: string): DnsAccess | null {
   return dnsAccess(hook, readAccountConf(), readCredentialFile);
 }
 

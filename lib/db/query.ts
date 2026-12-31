@@ -14,7 +14,7 @@
 
 export type QueryValue = string | number | boolean;
 
-export type WhereOp = 'eq' | 'ne' | 'lt' | 'lte' | 'gt' | 'gte' | 'isNull' | 'isNotNull';
+type WhereOp = 'eq' | 'ne' | 'lt' | 'lte' | 'gt' | 'gte' | 'isNull' | 'isNotNull';
 
 export type Predicate =
   | { kind: 'where'; op: WhereOp; field: string; value?: QueryValue | QueryValue[] }

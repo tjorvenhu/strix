@@ -57,7 +57,7 @@ export default function TargetInput({
   const listId = useId();
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
-  const [checked, setChecked] = useState<{ target: string; result: TargetCheck } | null>(null);
+  const [checked, setChecked] = useState<{ target: string; result: TargetCheck | null } | null>(null);
 
   const needle = value.trim().toLowerCase();
   const matches = open
@@ -79,12 +79,13 @@ export default function TargetInput({
           body: JSON.stringify({ target }),
         });
         const body = await res.json();
-        if (cancelled || !body.success) return;
-        const result = body.data as TargetCheck;
+        if (cancelled) return;
+        const result = body.success ? (body.data as TargetCheck) : null;
         setChecked({ target, result });
-        if (result.https) onHttps?.();
+        if (result?.https) onHttps?.();
       } catch {
         // Ohne Auskunft steht nichts da.
+        if (!cancelled) setChecked({ target, result: null });
       }
     }, TYPING_MS);
     return () => {
@@ -115,7 +116,8 @@ export default function TargetInput({
     }
   }
 
-  const result = target !== null && checked?.target === target ? checked.result : null;
+  const answered = target !== null && checked?.target === target;
+  const result = answered ? checked.result : null;
 
   return (
     <div className="target-input">
@@ -163,7 +165,7 @@ export default function TargetInput({
           </div>
         )}
       </div>
-      {target && (
+      {target && (!answered || result) && (
         <span className={`strix-dns-state ${result ? (result.reachable ? 'is-matches' : 'is-elsewhere') : 'is-checking'} target-input__state`} role="status">
           {!result ? <Loader2 size={14} className="spin" /> : result.reachable ? <CircleCheck size={14} /> : <CircleAlert size={14} />}
           {!result

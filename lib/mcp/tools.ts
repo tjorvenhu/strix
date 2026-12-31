@@ -497,8 +497,8 @@ export const TOOLS: ToolDefinition[] = [
     area: 'proxy',
     title: 'Get target',
     description:
-      'Returns one target with all its fields. Use it before update_service: the update takes the COMPLETE definition, ' +
-      'so read, change what you need, send everything back. editable=false means update_service will be refused (see extras). ' +
+      'Returns one target with all its fields. Use it before update_service to see the current values, then send only what should change. ' +
+      'editable=false means update_service will be refused (see extras). ' +
       'surface=true means Strix itself is reached through this target: it cannot be deleted and must keep the Strix domain.',
     input: { id: z.string().describe('Target ID (= backend name), e.g. "shop_example_com".') },
     annotations: READ_ONLY,
@@ -587,7 +587,7 @@ export const TOOLS: ToolDefinition[] = [
     name: 'get_stream',
     area: 'proxy',
     title: 'Get TCP forward',
-    description: 'Returns one TCP forward with all its fields. Use it before update_stream, which takes the complete definition.',
+    description: 'Returns one TCP forward with all its fields. Use it before update_stream to see the current values, then send only what should change.',
     input: { id: z.string().describe('Forward ID (= name of the listen section), e.g. "tcp_5432".') },
     annotations: READ_ONLY,
     run: (args) => getStream(args.id),
@@ -788,13 +788,7 @@ export const TOOLS: ToolDefinition[] = [
       'status "error" does not mean nothing happened: a DNS record or certificate may already exist, the steps say what got through. Nothing is rolled back.',
     input: {
       runId: z.string().describe('runId returned by a write tool.'),
-      waitSeconds: z
-        .number()
-        .int()
-        .min(0)
-        .max(MAX_WAIT_SECONDS)
-        .optional()
-        .describe(`Wait up to this many seconds for the run to finish. Default 0 (return at once).`),
+      waitSeconds: waitSecondsInput,
     },
     annotations: READ_ONLY,
     run: (args, ctx) => waitForRun(args.runId, args.waitSeconds ?? 0, ctx.t),
@@ -879,7 +873,7 @@ export const TOOLS: ToolDefinition[] = [
     area: 'proxy',
     title: 'List DNS zones',
     description:
-      'DNS zones connected to Strix (Cloudflare or Hetzner) and whether their access works right now; asks the provider live. ' +
+      'DNS zones connected to Strix (Cloudflare, Hetzner, an own nameserver via RFC 2136, or Infoblox) and whether their access works right now; asks the provider live. ' +
       'Domains inside these zones can get DNS records automatically (dnsDomains on create_service). ' +
       'Connecting a zone needs a provider token and is only possible in the Strix web interface.',
     input: {},
@@ -1064,7 +1058,7 @@ export const TOOLS: ToolDefinition[] = [
     description:
       'Settings of Strix itself: publicUrl (the Strix address), exposure ("internal": every certificate via DNS-01, "public": HTTP-01), ' +
       'certificateSource ("acme" or "upload"), acmeDirectory (null: Let\'s Encrypt), acmeHttpReachable, acmeEmail, dnsWait, ' +
-      'automatic HAProxy updates, the SMTP account (smtpPassSet instead of the password), notification recipients and events, mailLocale. ' +
+      'automatic updates of Strix (autoUpdate, autoUpdateTime; HAProxy comes with Strix), the SMTP account (smtpPassSet instead of the password), notification recipients and events, mailLocale. ' +
       'notifications tells whether mail is configured and how the last delivery went.',
     input: {},
     annotations: READ_ONLY,

@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { getTableConfig, PgDialect, type PgTable } from 'drizzle-orm/pg-core';
 import { is, SQL } from 'drizzle-orm';
-import { createAuthTables } from '@/lib/auth/core/schema';
+import { authAccounts, authPasskeys, authSessions, authTwoFactors, authUsers, authVerifications } from '@/lib/auth/core/schema';
 import { AUTH_TABLE_STATEMENTS } from '@/lib/db/auth-tables';
 import { TEST_DATABASE_URL, announceSkip, createTestSchema, dropTestSchema } from '../helpers/test-database';
 
@@ -57,7 +57,7 @@ function expectedStatements(table: PgTable): string[] {
   return [`create table if not exists "${config.name}" (${[...columns, ...uniques].join(', ')})`, ...indexes];
 }
 
-const tables = Object.values(createAuthTables()) as PgTable[];
+const tables: PgTable[] = [authUsers, authSessions, authAccounts, authVerifications, authTwoFactors, authPasskeys];
 
 describe('die Tabellen der Anmeldung', () => {
   it('stehen in auth-tables.ts so, wie der Kern sie definiert', () => {

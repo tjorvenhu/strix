@@ -54,8 +54,8 @@ export const LIVE_STALE_MS = 3 * HAPROXY_METRICS_INTERVAL_MS;
  * einem gesunden Proxy schon viel, fünf heißt: ein Ziel ist kaputt. Für 4xx
  * gibt es keine Schwelle, die meisten davon schicken Scanner.
  */
-export const ERROR_WARN_SHARE = 0.01;
-export const ERROR_DANGER_SHARE = 0.05;
+const ERROR_WARN_SHARE = 0.01;
+const ERROR_DANGER_SHARE = 0.05;
 
 export function errorTone(share: number | null): 'warning' | 'danger' | undefined {
   if (share === null) return undefined;

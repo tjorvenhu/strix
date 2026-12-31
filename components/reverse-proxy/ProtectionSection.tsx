@@ -203,7 +203,7 @@ export default function ProtectionSection({
         {countries.length === 0 ? (
           <div className="form-note">
             <Info size={14} />
-            <span>{t('Ohne Länder-Tabelle lässt sich kein Land sperren. Holen lässt sie sich im Reiter „Länder-Tabelle“.')}</span>
+            <span>{t('Ohne Länder-Tabelle lässt sich kein Land sperren. Holen lässt sie sich im Reiter „Herkunft von Adressen“.')}</span>
           </div>
         ) : (
           <Select<string>

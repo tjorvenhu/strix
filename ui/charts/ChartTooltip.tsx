@@ -1,4 +1,5 @@
 import type { ReactNode } from "react"
+import { ChevronRight } from "lucide-react"
 
 export interface ChartTooltipRow {
   key: string
@@ -6,6 +7,8 @@ export interface ChartTooltipRow {
   value: ReactNode
   /** Farbmarke vor dem Namen. Ohne steht die Zeile ohne Marke (Zusatzangabe). */
   color?: string
+  /** Macht die Zeile zum Knopf. Nur in einem festgehaltenen Kasten: der andere folgt dem Zeiger. */
+  onClick?: () => void
 }
 
 /**
@@ -29,13 +32,25 @@ export function ChartTooltipBox({
   return (
     <div className="viz-tooltip">
       {title !== undefined && title !== null && title !== "" && <div className="viz-tooltip-time">{title}</div>}
-      {rows.map((row) => (
-        <div className="viz-tooltip-row" key={row.key}>
-          {row.color && <span className="viz-swatch" style={{ background: row.color }} />}
-          <span className="viz-tooltip-name">{row.name}</span>
-          <span className="viz-tooltip-value">{row.value}</span>
-        </div>
-      ))}
+      {rows.map(({ key, name, value, color, onClick }) => {
+        const content = (
+          <>
+            {color && <span className="viz-swatch" style={{ background: color }} />}
+            <span className="viz-tooltip-name">{name}</span>
+            <span className="viz-tooltip-value">{value}</span>
+          </>
+        )
+        return onClick ? (
+          <button type="button" className="viz-tooltip-row is-clickable" key={key} onClick={onClick}>
+            {content}
+            <ChevronRight size={14} aria-hidden="true" />
+          </button>
+        ) : (
+          <div className="viz-tooltip-row" key={key}>
+            {content}
+          </div>
+        )
+      })}
       {total && (
         <div className="viz-tooltip-row viz-tooltip-total">
           <span className="viz-tooltip-name">{total.name}</span>

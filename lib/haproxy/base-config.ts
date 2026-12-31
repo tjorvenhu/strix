@@ -69,7 +69,7 @@ export function renderBaseConfig(options: BaseConfigOptions): string {
     '# HAProxy, verwaltet von Strix.',
     '#',
     '# Die Datei darf von Hand geändert werden. Strix schreibt nur zwischen seine',
-    '# Marker (BEGIN AUTO und END AUTO), in den Block der globalen Globale Einstellungen',
+    '# Marker (BEGIN AUTO und END AUTO), in den Block „Globale HTTPS-Settings“',
     '# und die Blöcke darunter. Alles andere bleibt, wie es ist.',
     '',
     'global',

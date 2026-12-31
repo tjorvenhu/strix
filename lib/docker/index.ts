@@ -82,6 +82,23 @@ export async function containerInfo(nameOrId: string): Promise<ContainerInfo | n
 }
 /* eslint-enable @typescript-eslint/no-explicit-any */
 
+/** Die einmaligen Container für Prüfung, Sicherung und Bereitlegen. Am Ende steht, wann sie entstanden. */
+const HELPER = /^\/strix-(?:backup|check|restore-stage)-(\d{13})$/;
+/** Länger als jede Frist, die ein Helfer hat. */
+const HELPER_MAX_AGE_MS = 60 * 60_000;
+
+/**
+ * Helfer wegräumen, deren Strix gestorben ist, bevor es das selbst tun konnte. Erst nach
+ * einer Stunde: auf demselben Docker kann noch ein anderes Strix laufen, das seinen braucht.
+ */
+export async function removeStaleHelpers(now = Date.now()): Promise<void> {
+  const all = (await engine.request('GET', '/containers/json', { query: { all: true } })) as { Id: string; Names?: string[] }[] | null;
+  for (const entry of all ?? []) {
+    const born = entry.Names?.map((name) => HELPER.exec(name)?.[1]).find(Boolean);
+    if (born && now - Number(born) > HELPER_MAX_AGE_MS) await engine.removeContainer(entry.Id, { force: true });
+  }
+}
+
 /** Die Architektur, wie Registries sie nennen. */
 export function registryArchitecture(): string {
   const arch = os.arch();

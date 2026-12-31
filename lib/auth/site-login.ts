@@ -15,7 +15,7 @@ import { pageTheme } from '../haproxy/page-theme';
 import type { HaproxyService } from '../haproxy/config';
 import { ACCESS_PATHS } from '../haproxy/user-lock';
 import { msgid } from '../i18n/translate';
-import { clearFailures, failuresBlocked, rateLimit, recordFailure } from '../rate-limit';
+import { clearFailures, failuresBlocked, rateKey, rateLimit, recordFailure } from '../rate-limit';
 import { normaliseRecoveryCode } from '../recovery-codes';
 import { consumeRecoveryCode, consumeTOTPCode, has2FAEnabled } from '../two-factor';
 import { FAILURE_WINDOW_MS, failureKeyFor, loginLocked } from './login-guard';
@@ -29,7 +29,7 @@ const PER_ACCOUNT = 20;
 /** Wie am zweiten Schritt der Oberfläche (`/api/auth/2fa/validate`), derselbe Topf. */
 const CODES = { burst: 5, burstMs: 5 * 60 * 1000, perDay: 15 } as const;
 
-export const PAGE_HEADERS = { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' } as const;
+const PAGE_HEADERS = { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' } as const;
 
 type Tone = 'error' | 'warning' | 'info';
 
@@ -116,7 +116,7 @@ function deniedPage(): Promise<Response> {
  * Ob das Formular von dieser Website selbst kommt. Ohne die Prüfung könnte eine fremde Seite
  * jemanden unter einem Konto anmelden, das ihr gehört.
  */
-export function sameOrigin(request: Request, host: string): boolean {
+function sameOrigin(request: Request, host: string): boolean {
   const site = request.headers.get('sec-fetch-site');
   if (site) return site === 'same-origin';
   const origin = request.headers.get('origin');
@@ -157,7 +157,7 @@ async function passwordStep(visitor: Visitor, email: string, password: string): 
   const account = email.trim().toLowerCase().slice(0, 254);
   const failureKey = failureKeyFor(account);
   const blocked =
-    (visitor.ip !== 'unknown' && !rateLimit(`site-login:${visitor.ip}`, PER_IP, WINDOW_MS).success) ||
+    (visitor.ip !== 'unknown' && !rateLimit(`site-login:${rateKey(visitor.ip)}`, PER_IP, WINDOW_MS).success) ||
     (await loginLocked(account)) ||
     !rateLimit(`site-login-account:${account}`, PER_ACCOUNT, WINDOW_MS).success;
   if (blocked) return passwordPage({ status: 429, note: TOO_MANY, email: account });
@@ -211,12 +211,40 @@ async function codeStep(visitor: Visitor, ticket: string, given: string): Promis
   return letIn(visitor, user.$id, user.email);
 }
 
+/** E-Mail, Passwort, Code und Zettel zusammen brauchen einen Bruchteil davon. */
+const MAX_FORM_BYTES = 16 * 1024;
+
+/**
+ * Das Formular lesen, höchstens `MAX_FORM_BYTES`. `null`: zu groß oder keins. Den Pfad erreicht jeder
+ * ohne Anmeldung, und `request.formData()` nähme beliebig viel in den Speicher. Die Kopfzeile allein
+ * reicht nicht: sie darf fehlen.
+ */
+async function readForm(request: Request): Promise<FormData | null> {
+  if (!request.body || Number(request.headers.get('content-length') ?? 0) > MAX_FORM_BYTES) return null;
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  const reader = request.body.getReader();
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > MAX_FORM_BYTES) {
+      await reader.cancel().catch(() => undefined);
+      return null;
+    }
+    chunks.push(value);
+  }
+  const type = request.headers.get('content-type') ?? '';
+  return new Response(Buffer.concat(chunks), { headers: { 'Content-Type': type } }).formData();
+}
+
 /** Das abgeschickte Formular, für beide Schritte. */
 export async function submitSiteLogin(request: Request, service: HaproxyService, host: string): Promise<Response> {
   if (!sameOrigin(request, host)) return passwordPage({ status: 403 });
-  const form = await request.formData().catch(() => null);
+  const form = await readForm(request).catch(() => null);
+  if (!form) return passwordPage({ status: 400 });
   const field = (name: string) => {
-    const value = form?.get(name);
+    const value = form.get(name);
     return typeof value === 'string' ? value.slice(0, 2000) : '';
   };
   const visitor: Visitor = {

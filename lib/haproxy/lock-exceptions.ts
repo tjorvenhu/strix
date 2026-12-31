@@ -23,6 +23,7 @@
  */
 
 import { msg, type Message } from '../i18n/translate';
+import { chunks } from './blocks';
 
 export interface LockExceptions {
   openPaths: string[];
@@ -43,7 +44,7 @@ export function hasExceptions(input: Partial<LockExceptions>): boolean {
 const LOCK_PATH = /^\/(?:[A-Za-z0-9._~@:+=,-]+\/)*(?:\*|[A-Za-z0-9._~@:+=,-]*)$/;
 
 /** Ein genauer Pfad (`/health`) oder ein Anfang bis zu einem Schrägstrich (`/api/*`). */
-export function isValidLockPath(path: string): boolean {
+function isValidLockPath(path: string): boolean {
   return LOCK_PATH.test(path) && !path.split('/').some((part) => part === '.' || part === '..');
 }
 
@@ -98,9 +99,9 @@ export function validateLockPaths(input: Partial<LockExceptions>): Message | nul
 const UNCLEAR =
   '[^A-Za-z0-9/._~!$&()*+,=:@%-]|//|/[.][.]?(/|$)|%(2[ef5]|5c|3b|[01].|7f|c[01]|[^0-9a-f]|.[^0-9a-f]|.?$)';
 /** Eine Kodierung, die HAProxy nicht auflöst, die es in UTF-8 nicht gibt, oder ein Nullbyte: dahinter sähen die Muster nichts mehr. */
-const BROKEN = '%([^0-9a-f]|.[^0-9a-f]|.?$|c[01])|%(25)*00';
+export const BROKEN = '%([^0-9a-f]|.[^0-9a-f]|.?$|c[01])|%(25)*00';
 /** Im aufgelösten Pfad: `.`-Teile, Steuerzeichen, Rückstrich. Vier Rückstriche, weil HAProxy zwei davon schon beim Lesen nimmt. */
-const TRICKS = String.raw`(^|/)[.][.]?(;[^/]*)?(/|$)|[[:cntrl:]]|[\\\\]`;
+export const TRICKS = String.raw`(^|/)[.][.]?(;[^/]*)?(/|$)|[[:cntrl:]]|[\\\\]`;
 
 const SLASHES = '(/(;[^/]*)?)+';
 const PARAMS = '(;[^/]*)?';
@@ -123,15 +124,6 @@ function pathOfPattern(pattern: string): string {
 }
 
 /* ── Die Regeln ── */
-
-/** HAProxy liest höchstens 64 Wörter je Zeile. */
-const PER_LINE = 40;
-
-function chunks(list: readonly string[]): string[][] {
-  const out: string[][] = [];
-  for (let i = 0; i < list.length; i += PER_LINE) out.push(list.slice(i, i + PER_LINE));
-  return out;
-}
 
 const passRule = (target: string, flag: string) => `http-request set-var(${flag}) bool(true) if ${target} `;
 const denyRule = (target: string, flag: string) =>

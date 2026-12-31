@@ -18,13 +18,13 @@ import { msg } from '@/lib/i18n';
 export async function GET() {
   try {
     const session = await requireVerifiedSession();
-    const user = await getUser(session.userId);
-    if (!user) throw new ApiError(msg('Dieses Konto gibt es nicht mehr.'), 404);
-    const [settings, passkeys, dismissed] = await Promise.all([
+    const [user, settings, passkeys, dismissed] = await Promise.all([
+      getUser(session.userId),
       getSettings(),
       passkeyStatus(),
       securityPromptDismissed(session.userId),
     ]);
+    if (!user) throw new ApiError(msg('Dieses Konto gibt es nicht mehr.'), 404);
     return ok({
       origin: publicOrigin(settings),
       totpEnabled: user.totpEnabled,

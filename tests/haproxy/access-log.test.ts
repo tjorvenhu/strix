@@ -10,6 +10,8 @@ import {
   parseAnalysis,
   parseDiscovery,
   parseTrafficFilter,
+  readTimeFilter,
+  timeFilter,
   toIsoHour,
   LOG_CANDIDATES,
   type AnalyseOptions,
@@ -125,6 +127,53 @@ describe('analyseCommand: Grenzfälle', () => {
     const stats = analyse(undefined, log, { filter: { ip: '203.0.113.7' } });
     // Gelesen sind alle drei, gemeint ist eine.
     expect([stats.lines, stats.parsed]).toEqual([3, 1]);
+  });
+});
+
+describe('analyseCommand: ein Zeitraum und eine Statusklasse', () => {
+  const at = (time: string, status: number, path = '/') =>
+    `2026-12-31T${time}Z haproxy: 203.0.113.7:54321 [31/Dec/2026:${time}.123] https~ shop/srv1 0/0/1/23/24 ${status} 10 - - ---- 1/1/0/0/0 0/0 "GET ${path} HTTP/1.1"`;
+  const log = [
+    at('10:00:00', 200, '/davor'),
+    at('10:00:01', 404, '/a'),
+    at('10:01:30', 403, '/b'),
+    at('10:01:40', 200, '/c'),
+    at('10:02:00', 502, '/d'),
+    at('10:02:01', 404, '/danach'),
+  ].join('\n');
+  const window = { after: Date.parse('2026-12-31T10:00:00Z'), until: Date.parse('2026-12-31T10:02:00Z') };
+
+  it('nimmt nur die Zeilen darin, das Ende eingeschlossen, und zählt je Minute', () => {
+    const stats = analyse(undefined, log, { window, detail: true });
+    expect(stats.parsed).toBe(4);
+    expect(stats.hours).toEqual([
+      { hour: '2026-12-31T10:00:00Z', count: 1 },
+      { hour: '2026-12-31T10:01:00Z', count: 2 },
+      { hour: '2026-12-31T10:02:00Z', count: 1 },
+    ]);
+    expect(stats.logStart).toBe('2026-12-31T10:00:00Z');
+  });
+
+  it('kennt die Klassen der Zeitreihe', () => {
+    const lines = [log, at('10:01:50', 101), at('10:01:55', 499)].join('\n').replace(at('10:02:01', 404, '/danach'), at('10:01:45', 404, '/e'));
+    const codes = (status: string) =>
+      analyse(undefined, lines, { window, detail: true, filter: { status } }).statusCodes.map((entry) => entry.key).sort();
+    expect(codes('4xx')).toEqual(['403', '404', '499']);
+    expect(codes('other')).toEqual(['101']);
+  });
+
+  it('bringt alle Zeilen mit, nicht nur fünfzig', () => {
+    const many = Array.from({ length: 251 }, (_, i) => at('10:01:00', 404, `/${i}`)).join('\n');
+    expect(analyse(undefined, many, { window, detail: true, filter: { status: '4xx' } }).rawLines).toHaveLength(251);
+  });
+
+  it('nimmt nur Filter an, die es geben kann', () => {
+    const read = (query: string) => parseTrafficFilter(new URLSearchParams(query));
+    const time = timeFilter('rounds', window.after, window.until);
+    expect(read(`time=${encodeURIComponent(time)}&status=4xx`)).toEqual({ time, status: '4xx' });
+    expect(readTimeFilter(time)).toEqual({ source: 'rounds', from: window.after, to: window.until });
+    expect(read('time=gestern')).toBeNull();
+    expect(read('status=9xx')).toBeNull();
   });
 });
 

@@ -3,8 +3,7 @@
  * Seiten „Einstellungen" und „Fehlerseiten" des Reverse-Proxys, die interne
  * API und der MCP-Server rufen dieselben Funktionen.
  *
- * Die Logik stand vorher in `app/api/haproxy/base-config/route.ts` und
- * `app/api/haproxy/error-pages/route.ts`. Beides ist synchron: kein
+ * Beides ist synchron: kein
  * Zertifikat, ein `haproxy -c`, ein Reload. Die Schritte kommen in der Antwort
  * zurück und stehen im Protokoll.
  *
@@ -17,8 +16,8 @@ import { ApiError } from '../api';
 import { msg } from '../i18n/translate';
 import type { Locale } from '../i18n';
 import { logAudit } from '../audit';
-import { LOCAL_SERVER_ID, localServer } from '../helpers';
-import { getProxyServer, readBaseConfigState, readErrorPages, updateBaseConfig } from './provision';
+import { getServer, LOCAL_SERVER_ID, localServer } from '../helpers';
+import { readBaseConfigState, readErrorPages, updateBaseConfig } from './provision';
 import { withConfigOrigin } from './config-version-store';
 import { applyPageDesign } from './page-design-apply';
 import { loadPageDesign } from './page-design-store';
@@ -67,17 +66,13 @@ function baseConfigAuditDetails(ids: string[], failed: string | null): string {
 
 /** Der Abgleich von `haproxy.cfg` mit der Grundkonfiguration, die Strix heute schriebe. */
 export async function readBaseConfigRows(t: Translate, locale: Locale): Promise<BaseConfigRow[]> {
-  const servers = [localServer()];
-  return Promise.all(
-    servers.map(async (server) => {
-      const base = { $id: server.$id, name: server.name };
-      try {
-        return { ...base, ...(await readBaseConfigState(server)), error: null };
-      } catch (err) {
-        return { ...base, diff: null, settings: [], error: rowError(err, t, locale) };
-      }
-    })
-  );
+  const server = localServer();
+  const base = { $id: server.$id, name: server.name };
+  try {
+    return [{ ...base, ...(await readBaseConfigState(server)), error: null }];
+  } catch (err) {
+    return [{ ...base, diff: null, settings: [], error: rowError(err, t, locale) }];
+  }
 }
 
 /**
@@ -91,7 +86,7 @@ export async function applyBaseConfig(body: { serverId?: unknown; ids?: unknown 
     throw new ApiError(msg('Es wurde keine Abweichung ausgewählt.'));
   }
 
-  const server = await getProxyServer((typeof body.serverId === 'string' && body.serverId) || LOCAL_SERVER_ID);
+  const server = await getServer((typeof body.serverId === 'string' && body.serverId) || LOCAL_SERVER_ID);
   const result = await withConfigOrigin(
     { cause: 'base-config', by: actor.userEmail, subject: null, runId: null },
     () => updateBaseConfig(server, { ids: ids as string[] })
@@ -118,7 +113,7 @@ export async function changeBaseSettings(body: { serverId?: unknown; values?: un
   if (refused) throw new ApiError(refused);
   const values = body.values as BaseSettingsInput;
 
-  const server = await getProxyServer((typeof body.serverId === 'string' && body.serverId) || LOCAL_SERVER_ID);
+  const server = await getServer((typeof body.serverId === 'string' && body.serverId) || LOCAL_SERVER_ID);
   const result = await withConfigOrigin(
     { cause: 'base-config', by: actor.userEmail, subject: null, runId: null },
     () => updateBaseConfig(server, { values })
@@ -152,21 +147,13 @@ export interface ErrorPagesRow {
 export async function readErrorPageRows(t: Translate, locale: Locale): Promise<ErrorPagesRow[]> {
   // Der Zustand einer Datei ist ein Vergleich mit dem gespeicherten Design.
   await loadPageDesign();
-  const servers = [localServer()];
-
-  const rows: ErrorPagesRow[] = await Promise.all(
-    servers.map(async (server) => {
-      const base = { $id: server.$id, name: server.name };
-      try {
-        return { ...base, entries: await readErrorPages(server), error: null };
-      } catch (err) {
-        return { ...base, entries: [], error: rowError(err, t, locale) };
-      }
-    })
-  );
-
-  rows.sort((a, b) => a.name.localeCompare(b.name, 'de'));
-  return rows;
+  const server = localServer();
+  const base = { $id: server.$id, name: server.name };
+  try {
+    return [{ ...base, entries: await readErrorPages(server), error: null }];
+  } catch (err) {
+    return [{ ...base, entries: [], error: rowError(err, t, locale) }];
+  }
 }
 
 /**
@@ -179,7 +166,7 @@ export async function readErrorPageRows(t: Translate, locale: Locale): Promise<E
  * anderes bestimmt hat.
  */
 export async function redeployErrorPages(body: { serverId?: unknown }, actor: MaintenanceActor) {
-  const server = await getProxyServer((typeof body.serverId === 'string' && body.serverId) || LOCAL_SERVER_ID);
+  const server = await getServer((typeof body.serverId === 'string' && body.serverId) || LOCAL_SERVER_ID);
 
   await loadPageDesign();
   const result = await applyPageDesign(server);

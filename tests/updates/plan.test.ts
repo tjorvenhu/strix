@@ -10,7 +10,8 @@ describe('UPDATE_PLAN', () => {
 
   it('nennt nur Schritte, die apply.ts unter diesem Namen schreibt', () => {
     for (const label of new Set(Object.values(UPDATE_PLAN).flat())) {
-      expect(source, label).toContain(`'${label}'`);
+      // Die Übergabe nimmt `apply.ts` als Konstante von hier.
+      expect(source, label).toContain(label === HANDOVER_STEP ? 'HANDOVER_STEP' : `'${label}'`);
     }
   });
 

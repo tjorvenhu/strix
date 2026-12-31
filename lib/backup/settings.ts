@@ -10,7 +10,7 @@ import { decrypt, encrypt } from '../crypto';
 import { msg, msgid, type Message } from '../i18n';
 import type { DbDoc } from '../types';
 
-export const BACKUP_SETTINGS = 'backup_settings';
+const BACKUP_SETTINGS = 'backup_settings';
 export const BACKUP_RUNS = 'backup_runs';
 const SETTINGS_ID = 'main';
 
@@ -82,8 +82,8 @@ export async function storePassphrase(passphrase: string | null): Promise<void> 
   });
 }
 
-export const BACKUP_KEEP_MIN = 1;
-export const BACKUP_KEEP_MAX = 365;
+const BACKUP_KEEP_MIN = 1;
+const BACKUP_KEEP_MAX = 365;
 
 /**
  * Ordner, in die keine Sicherung gehört: der Lauf räumt dort alte Archive weg

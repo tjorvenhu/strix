@@ -2,7 +2,7 @@ import { requireSession, requireCsrf } from '@/lib/session';
 import { ok, handleError, jsonBody, ApiError } from '@/lib/api';
 import { msg } from '@/lib/i18n';
 import { getT } from '@/lib/i18n/server';
-import { getProxyServer, probeProxy, readCoverage, checkStreamPort } from '@/lib/haproxy/provision';
+import { probeProxy, readCoverage, checkStreamPort } from '@/lib/haproxy/provision';
 import { challengeFor, getSettings } from '@/lib/settings';
 import { parseScopes } from '@/lib/haproxy/config';
 import { bindConflict } from '@/lib/haproxy/streams';
@@ -14,7 +14,7 @@ import {
   suggestScopeName,
   type ImportPreview,
 } from '@/lib/haproxy/import';
-import { LOCAL_SERVER_ID } from '@/lib/helpers';
+import { getServer, LOCAL_SERVER_ID } from '@/lib/helpers';
 
 /**
  * Die Vorschau eines Imports: was aus dem Text würde, gemessen an der Datei,
@@ -43,7 +43,7 @@ export async function POST(request: Request) {
     const invalid = importTextError(text);
     if (invalid) throw new ApiError(invalid, invalid.text.includes('MB') ? 413 : 400);
 
-    const server = await getProxyServer(LOCAL_SERVER_ID);
+    const server = await getServer(LOCAL_SERVER_ID);
     const [probe, settings] = await Promise.all([probeProxy(server), getSettings()]);
     const { exposure } = settings;
     if (!probe.configReadable) {

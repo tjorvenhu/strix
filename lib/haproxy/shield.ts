@@ -1,13 +1,14 @@
 /**
  * Schutzregeln, die HAProxy allein durchsetzt: Angriffsmuster, auffälliges Verhalten,
- * öffentliche Sperrlisten und die Bot-Prüfung. Kein weiterer Container, kein Lua, keine Verbindung nach
- * außen.
+ * öffentliche Sperrlisten und die Bot-Prüfung. Kein weiterer Container, kein Lua. Nach außen geht
+ * nur Strix, um eine eingeschaltete Sperrliste zu holen (`blocklist-fetch.ts`).
  *
  * Alles steht als EIN Block unter `# Schutzregeln` im HTTPS-Frontend, hinter dem
  * Zugriffsschutz, dazu bis zu drei Backends, die nur eine `stick-table` tragen: `strix_bans`
  * zählt die Treffer der Angriffsmuster, `strix_watch` gescheiterte Anmeldungen und Seiten,
- * die es nicht gibt, und in `strix_caught` steht, wer dabei zu weit ging. Gelesen wird wie überall aus der Datei: der Block zählt nur, wenn
- * er neu geschrieben Zeile für Zeile so dasteht (`parseShield`).
+ * die es nicht gibt, und in `strix_caught` steht, wer dabei zu weit ging. Gelesen wird wie
+ * überall aus der Datei: der Block zählt nur, wenn er neu geschrieben Zeile für Zeile so
+ * dasteht (`parseShield`).
  *
  * ── Pause ──
  *
@@ -35,6 +36,8 @@
  */
 
 import { msg, type Message } from '../i18n/translate';
+import { blockRange, clean, SECTION_KEYWORDS } from './blocks';
+import { BROKEN, TRICKS } from './lock-exceptions';
 import { isValidSourceAddress } from './source-address';
 
 export const SHIELD_MARKER = '# Schutzregeln';
@@ -56,18 +59,18 @@ export const BOT_COOKIE = 'strix_bot';
 /** Länge eines Zeitfensters. Gelöst gilt eine Aufgabe in ihrem und im nächsten Fenster. */
 export const BOT_SLOT_SECONDS = 4 * 60 * 60;
 
-export const PROBE_MODES = ['off', 'log', 'block'] as const;
+const PROBE_MODES = ['off', 'log', 'block'] as const;
 export type ProbeMode = (typeof PROBE_MODES)[number];
 
 /** `targets`: nur Ziele mit eigenem Schalter. `surge`: dazu alle, solange viel los ist. `always`: alle. */
-export const BOT_MODES = ['targets', 'surge', 'always'] as const;
+const BOT_MODES = ['targets', 'surge', 'always'] as const;
 export type BotMode = (typeof BOT_MODES)[number];
 
 /** Führende Nullen (hexadezimal): im Mittel 4096, 65 536 und 1 048 576 Versuche. */
 export const BOT_DIFFICULTY = { easy: '000', normal: '0000', hard: '00000' } as const;
 export type BotDifficulty = keyof typeof BOT_DIFFICULTY;
 
-export const BAN_DURATIONS = ['10m', '1h', '24h'] as const;
+const BAN_DURATIONS = ['10m', '1h', '24h'] as const;
 export type BanDuration = (typeof BAN_DURATIONS)[number];
 
 /** Öffentliche Sperrlisten, die Strix täglich holt (`blocklists.ts`). */
@@ -134,13 +137,9 @@ export const GUARD_DEFAULT: GuardSettings = { logins: 10, scans: 100, duration: 
 export const GUARD_LOGINS = { min: 3, max: 1000 } as const;
 export const GUARD_SCANS = { min: 10, max: 10_000 } as const;
 export const SURGE_RATE = { min: 10, max: 100_000 } as const;
-export const FREE_PATHS_MAX = 30;
+const FREE_PATHS_MAX = 30;
 /** Eine Zeile in HAProxy fasst 64 Wörter. */
-export const FREE_IPS_MAX = 50;
-
-const clean = (line: string) => line.replace(/\r$/, '').trim();
-const SECTION =
-  /^(global|defaults|frontend|backend|listen|resolvers|peers|userlist|mailers|cache|ring|http-errors|program)\b/;
+const FREE_IPS_MAX = 50;
 
 /** Die Zeile im Backend eines Ziels, das jeden Besucher prüft. Das Ergebnis rechnet das Frontend aus. */
 export const BOT_LINE =
@@ -161,14 +160,19 @@ function needsBot(state: ShieldState, targets: boolean): boolean {
   return state.bot !== 'targets' || targets;
 }
 
+/** Eine Fassung des Blocks bis 0.13.1: freie Pfade galten ungeprüft. */
+interface FormerShield {
+  /** Die ACL der gemeinsamen Adressliste (bis 0.11), deren Adressen von allem ausgenommen waren. */
+  admin: string | null;
+}
+
 /**
  * Die Zeilen des Blocks ohne Marker und Einrückung. Leer heißt: kein Block.
  *
- * `admin`: die ACL der gemeinsamen Adressliste, die es bis 0.11 gab und deren Adressen von
- * allem ausgenommen waren. Geschrieben wird immer ohne, mit ihr wird nur eine Datei von
- * damals wiedererkannt (`parseShield`).
+ * `former` ergibt die Zeilen einer älteren Fassung, nur zum Wiedererkennen (`parseShield`).
  */
-export function shieldLines(state: ShieldState, targets: boolean, admin: string | null = null): string[] {
+export function shieldLines(state: ShieldState, targets: boolean, former: FormerShield | null = null): string[] {
+  const admin = former?.admin ?? null;
   if (state.paused) return targets ? [PAUSED_LINE] : [];
   const bot = needsBot(state, targets);
   const { guard, lists } = state;
@@ -178,7 +182,20 @@ export function shieldLines(state: ShieldState, targets: boolean, admin: string 
 
   // Die ACL steht immer da: eine Bedingung auf eine unbekannte lehnt HAProxy ab.
   // Der erste Pfad gehört der Prüfung von Let's Encrypt und ähnlichen Diensten.
-  out.push(`acl strix_shield_free path_beg ${['/.well-known/', ...state.freePaths].join(' ')}`);
+  const free = ['/.well-known/', ...state.freePaths].join(' ');
+  if (former) out.push(`acl strix_shield_free path_beg ${free}`);
+  else {
+    out.push(
+      `acl strix_shield_path path_beg ${free}`,
+      // HAProxy vergleicht den Pfad roh, die Anwendung dahinter löst ihn oft auf: ohne diese
+      // Zeilen wäre mit `/.well-known/../login` jede Seite frei.
+      `acl strix_shield_unclear path -m reg -i -- ${BROKEN}`,
+      `acl strix_shield_unclear path,url_dec -m reg -i -- ${TRICKS}`,
+      `acl strix_shield_unclear path,url_dec,url_dec -m reg -i -- ${TRICKS}`,
+      'http-request set-var(txn.strix_free) bool(true) if strix_shield_path !strix_shield_unclear',
+      'acl strix_shield_free var(txn.strix_free) -m bool'
+    );
+  }
   if (state.freeIps.length > 0) out.push(`acl strix_shield_free src ${state.freeIps.join(' ')}`);
 
   const hit = `if strix_probe !strix_shield_free${unlessAdmin}`;
@@ -263,7 +280,7 @@ export function shieldLines(state: ShieldState, targets: boolean, admin: string 
         : []),
       // Der Abgleich zwischen Knoten, auf jedem Host: ein Folgeknoten hat seine eigene
       // Adresse, und dieselbe Datei gilt auf beiden.
-      'http-request set-var(txn.strix_bot_ok) bool(true) if { path_beg /api/sync/ }',
+      `http-request set-var(txn.strix_bot_ok) bool(true) if { path_beg /api/sync/ }${former ? '' : ' !strix_shield_unclear'}`,
       // IPv6 nach dem Netz: Geräte wechseln ihre Adresse darin von selbst.
       'http-request set-var(txn.strix_bot_net) src,ipmask(32,64)',
       `http-request set-var(txn.strix_bot_slot) date,div(${BOT_SLOT_SECONDS})`,
@@ -282,17 +299,8 @@ export function shieldLines(state: ShieldState, targets: boolean, admin: string 
   return out;
 }
 
-/** Marker und die Zeilen darunter bis zur nächsten Leerzeile, dem nächsten Kommentar oder Abschnitt. */
 export function shieldBlockRange(lines: string[]): { start: number; end: number } | null {
-  const start = lines.findIndex((line) => clean(line) === SHIELD_MARKER);
-  if (start === -1) return null;
-  let end = start + 1;
-  while (end < lines.length) {
-    const line = clean(lines[end]);
-    if (line === '' || line.startsWith('#') || SECTION.test(line)) break;
-    end++;
-  }
-  return { start, end };
+  return blockRange(lines, SHIELD_MARKER);
 }
 
 /**
@@ -314,12 +322,25 @@ export function parseShield(text: string, formerAdmin: string): ShieldState | nu
   const same = (expected: string[]) => expected.length === body.length && expected.every((line, i) => line === body[i]);
   // Mit Schlüssel gerechnet wird, wenn einer dasteht, egal warum.
   const targets = state.botKey !== null;
-  if (same(shieldLines(state, targets))) return state;
-  if (!same(shieldLines(state, targets, formerAdmin))) return null;
+  if (same(shieldLines(state, targets)) || same(shieldLines(state, targets, { admin: null }))) return state;
+  if (!same(shieldLines(state, targets, { admin: formerAdmin }))) return null;
   // Die Ausnahme der gemeinsamen Liste wird zu Adressen ohne Prüfung: dieselbe Wirkung auf
   // diesen Block, und man sieht sie auf der Seite. Mehr als dort Platz haben, fallen weg.
   const freeIps = [...new Set([...state.freeIps, ...formerAddresses(lines, formerAdmin)])].slice(0, FREE_IPS_MAX);
   return { ...state, freeIps };
+}
+
+/**
+ * Ob der Block von einer älteren Fassung von Strix stammt. Der nächste Vorgang schriebe ihn um,
+ * und `site-access-refresh.ts` wartet darauf nicht.
+ */
+export function shieldOutdated(text: string, formerAdmin: string): boolean {
+  const state = parseShield(text, formerAdmin);
+  const lines = text.split('\n');
+  const range = shieldBlockRange(lines);
+  if (!state || !range) return false;
+  const targets = state.paused || state.botKey !== null;
+  return shieldLines(state, targets).join('\n') !== lines.slice(range.start + 1, range.end).map(clean).join('\n');
 }
 
 /** Die Adressen der gemeinsamen Liste aus der Zeit bis 0.11. HAProxy verodert mehrere Zeilen. */
@@ -344,7 +365,7 @@ export function guessShield(text: string): ShieldState {
   const has = (needle: string) => body.some((line) => line.includes(needle));
   const find = (pattern: RegExp) => body.map((line) => pattern.exec(line)).find(Boolean) ?? null;
 
-  const free = find(/^acl strix_shield_free path_beg (.+)$/);
+  const free = find(/^acl strix_shield_(?:free|path) path_beg (.+)$/);
   state.freePaths = free ? free[1].split(/\s+/).slice(1) : [];
   state.freeIps = find(/^acl strix_shield_free src (.+)$/)?.[1].split(/\s+/) ?? [];
   if (has('acl strix_probe ')) {
@@ -394,7 +415,7 @@ function tableRange(lines: string[], marker: string): { start: number; end: numb
   const start = lines.findIndex((line) => clean(line) === marker);
   if (start === -1) return null;
   let end = start + 2;
-  while (end < lines.length && clean(lines[end]) !== '' && !SECTION.test(clean(lines[end]))) end++;
+  while (end < lines.length && clean(lines[end]) !== '' && !SECTION_KEYWORDS.test(clean(lines[end]))) end++;
   return { start, end };
 }
 
@@ -469,7 +490,12 @@ export function usesShieldFiles(text: string): boolean {
 
 /* ── Eingabe ── */
 
-const PATH = /^\/[A-Za-z0-9._~!$&'()*+,;=:@/-]*$/;
+/** Ohne Anführungszeichen: für HAProxy beginnt damit ein Text, der nirgends endet. */
+const PATH = /^\/[A-Za-z0-9._~!$&()*+,;=:@/-]*$/;
+
+export function isFreePath(path: string): boolean {
+  return PATH.test(path);
+}
 
 export function validateShield(settings: ShieldSettings): Message | null {
   if (!PROBE_MODES.includes(settings.probes)) return msg('Unbekannte Einstellung für die Angriffsmuster.');
@@ -508,7 +534,7 @@ export function validateShield(settings: ShieldSettings): Message | null {
   }
   const seen = new Set<string>();
   for (const path of settings.freePaths) {
-    if (!PATH.test(path)) {
+    if (!isFreePath(path)) {
       return msg('Kein gültiger Pfad: {path}. Erwartet wird der Anfang einer Adresse wie /api/webhook.', { path });
     }
     if (path === '/') return msg('Der Pfad / nimmt jede Anfrage von den Schutzregeln aus.');

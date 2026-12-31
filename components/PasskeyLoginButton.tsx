@@ -1,5 +1,6 @@
 'use client';
 
+import { errorText } from './errorText';
 import SharedPasskeyLoginButton from '@/ui/auth/PasskeyLoginButton';
 import { passkeyBrowserError } from '@/lib/auth/passkey-rules';
 import { useT } from '@/lib/i18n/react';
@@ -30,7 +31,7 @@ export default function PasskeyLoginButton({ onSuccess, onError }: Props) {
       }
       return { options: challenge.data.options as unknown };
     } catch (err: unknown) {
-      return { error: err instanceof Error ? err.message : t('Die Anmeldung mit Passkey ist fehlgeschlagen.') };
+      return { error: errorText(err, t('Die Anmeldung mit Passkey ist fehlgeschlagen.')) };
     }
   }
 
@@ -44,7 +45,7 @@ export default function PasskeyLoginButton({ onSuccess, onError }: Props) {
       const data = await res.json().catch(() => ({}));
       if (!res.ok) return { error: (data.error as string) || t('Die Anmeldung mit diesem Passkey war nicht möglich.') };
     } catch (err: unknown) {
-      return { error: err instanceof Error ? err.message : t('Die Anmeldung mit Passkey ist fehlgeschlagen.') };
+      return { error: errorText(err, t('Die Anmeldung mit Passkey ist fehlgeschlagen.')) };
     }
   }
 

@@ -11,13 +11,7 @@ interface Props {
   email: string
   /** Einträge über „Abmelden". `close` schließt das Menü nach einer Auswahl. */
   children?: (close: () => void) => ReactNode
-  /**
-   * Abmelden als Server-Action (Next): der Knopf steht dann in einem Formular
-   * und funktioniert auch ohne JavaScript.
-   */
-  logoutAction?: (formData: FormData) => void | Promise<void>
-  /** Abmelden per Aufruf an eine API-Route. So macht es Strix. */
-  onLogout?: () => void
+  onLogout: () => void
 }
 
 /** Höchstens zwei Buchstaben: Vor- und Nachname, sonst der Anfang der Adresse. */
@@ -33,15 +27,9 @@ function initials(value: string): string {
  * Profil in der Kopfzeile: der Name öffnet das Menü, die Adresse steht darin. Abmelden
  * steht immer darin, die übrigen Einträge gibt der Bereich herein.
  */
-export function ShellProfileMenu({ name, email, children, logoutAction, onLogout }: Props) {
+export function ShellProfileMenu({ name, email, children, onLogout }: Props) {
   const { t } = useT()
   const displayName = name || email
-  const logoutButton = (
-    <button type={logoutAction ? "submit" : "button"} role="menuitem" className="shell-menu__item" onClick={logoutAction ? undefined : onLogout}>
-      <LogOut size={16} aria-hidden="true" />
-      {t("Abmelden")}
-    </button>
-  )
 
   return (
     <div className="shell-profile">
@@ -69,7 +57,10 @@ export function ShellProfileMenu({ name, email, children, logoutAction, onLogout
                 <div className="shell-menu__sep" />
               </>
             )}
-            {logoutAction ? <form action={logoutAction}>{logoutButton}</form> : logoutButton}
+            <button type="button" role="menuitem" className="shell-menu__item" onClick={onLogout}>
+              <LogOut size={16} aria-hidden="true" />
+              {t("Abmelden")}
+            </button>
           </>
         )}
       </ShellMenu>

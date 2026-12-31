@@ -41,7 +41,7 @@ import { createTranslator, msgid, type Translator } from '../i18n/translate';
 import type { Server } from '../types';
 import { getSettings } from '../settings';
 
-export interface ImportItem {
+interface ImportItem {
   key: string;
   /** Wie der Eintrag in den Schritten heißt: Hauptdomain oder Port. */
   title: string;

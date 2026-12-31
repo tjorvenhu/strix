@@ -1,8 +1,7 @@
 /**
  * Der Container von HAProxy: Zustand, letzte Ausgabe, Neustart. Die Seite
  * „System", die interne API (`/api/internal/system/haproxy`) und der
- * MCP-Server rufen dieselben Funktionen; die Logik stand vorher in
- * `app/api/system/haproxy/route.ts`.
+ * MCP-Server rufen dieselben Funktionen.
  *
  * Ein Neustart ist kein Reload: offene Verbindungen brechen ab. Er ist für
  * den Fall, dass HAProxy steht oder hängt, nicht für eine geänderte
@@ -14,7 +13,7 @@ import { msg } from '../i18n';
 import { logAudit } from '../audit';
 import { containerInfo, engine, haproxyContainerName, DockerError } from '../docker';
 
-export const HAPROXY_LOG_LINES = 200;
+const HAPROXY_LOG_LINES = 200;
 
 /** Wie lange nach dem Start gewartet wird, bevor der Zustand gelesen wird. */
 const SETTLE_MS = 2000;
@@ -66,7 +65,7 @@ export async function restartHaproxy(actor: ContainerActor) {
 
   await logAudit({
     ...actor,
-    action: 'settings_updated',
+    action: 'haproxy_restarted',
     resource: 'haproxy',
     resourceId: name,
     details: `HAProxy ${wasRunning ? 'neu gestartet' : 'gestartet'}${container?.running ? '' : ', läuft danach nicht'}`,

@@ -11,8 +11,6 @@
 
 export type Theme = 'system' | 'light' | 'dark';
 
-export const THEMES: readonly Theme[] = ['system', 'light', 'dark'];
-
 /** Nicht `httpOnly`: der Umschalter setzt es im Browser. Geheim ist daran nichts. */
 export const THEME_COOKIE = 'strix-theme';
 

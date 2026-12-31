@@ -31,7 +31,7 @@ import type { Branding, BrandingImage } from '@/lib/branding/branding';
 import { readableAccent } from '@/lib/branding/color';
 import { designTheme, logoDataUri, PAGE_MAX_BYTES, type LogoMime, type PageDesign } from './page-design';
 
-export interface PageBrandImage {
+interface PageBrandImage {
   mime: LogoMime;
   /** Die Datei als Base64. */
   data: string;

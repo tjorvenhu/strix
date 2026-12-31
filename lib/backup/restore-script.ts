@@ -71,7 +71,7 @@ export const ROLLBACK_INCOMPLETE = msgid(
 
 export const NO_RESULT = msgid('Der Helfer endete ohne Ergebnis. Die Schritte zeigen, wie weit er kam.');
 
-export interface ProgressLine {
+interface ProgressLine {
   step: RestoreStep | string;
   ok: boolean;
   detail: string;

@@ -21,7 +21,7 @@ export function validateHostname(host: string): boolean {
   );
 }
 
-/** Validate a display name (server, repository, group, plan). */
+/** Der Name eines API-Keys. */
 export function validateName(name: string): boolean {
   if (!name || name.length > 255) return false;
   return /^[a-zA-Z0-9äöüÄÖÜß\s\-_.]+$/.test(name);
@@ -33,8 +33,8 @@ export function validateEmail(email: string): boolean {
 }
 
 /**
- * Die Kontaktadresse des ACME-Kontos. Strenger als `validateEmail`: Let's Encrypt
- * schreibt sie als `CA_EMAIL='…'` in eine Datei, die es später als Shell liest.
+ * Die Kontaktadresse des ACME-Kontos. Strenger als `validateEmail`: sie steht als
+ * `CA_EMAIL='…'` in einer Datei im Format von acme.sh, und acme.sh liest die als Shell.
  * Ein Apostroph oder `$` darin machte die Datei kaputt oder zu einem Kommando.
  * Erlaubt ist deshalb nur, was in einer üblichen Adresse vorkommt (wie bei den
  * Zugangsdaten der DNS-Anbieter, `lib/haproxy/dns-credentials.ts`).
@@ -56,23 +56,4 @@ export function validatePassword(password: string): string | null {
   if (!/[a-z]/.test(password)) return msgid('Das Passwort muss mindestens einen Kleinbuchstaben enthalten.');
   if (!/[0-9]/.test(password)) return msgid('Das Passwort muss mindestens eine Zahl enthalten.');
   return null;
-}
-
-/** Validate an IPv4/IPv6 address. */
-export function validateIP(ip: string): boolean {
-  if (!ip || ip.length > 45) return false;
-  if (/^\d{1,3}(\.\d{1,3}){3}$/.test(ip)) {
-    return ip.split('.').every((o) => Number(o) <= 255);
-  }
-  return /^[a-fA-F0-9:]+$/.test(ip) && (ip.match(/:/g) || []).length >= 2;
-}
-
-/** Validate a CIDR range. */
-export function validateIPRange(range: string): boolean {
-  const [addr, bits] = range.split('/');
-  if (!addr || !bits) return false;
-  const prefix = Number(bits);
-  if (!Number.isInteger(prefix) || prefix < 0) return false;
-  if (addr.includes(':')) return prefix <= 128 && validateIP(addr);
-  return prefix <= 32 && validateIP(addr);
 }

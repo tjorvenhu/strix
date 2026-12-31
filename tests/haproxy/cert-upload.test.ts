@@ -9,7 +9,7 @@ import {
   certListingCommand,
   inspectUpload,
   isPemFileName,
-  parseCertListing,
+  parsePemListing,
   servedFiles,
   uploadedCertificates,
   uploadedCoverage,
@@ -133,7 +133,7 @@ describe('auf der Platte', () => {
       writeFileSync(join(dir, 'notiz.txt'), 'kein Zertifikat');
       const out = execFileSync('bash', ['-c', certListingCommand(dir)], { encoding: 'utf8' });
       expect(out).not.toContain('PRIVATE KEY');
-      const listing = parseCertListing(out);
+      const listing = parsePemListing(out);
       expect(listing.map((entry) => entry.file)).toEqual(['app.example.org.pem']);
       expect(listing[0].pem.match(/BEGIN CERTIFICATE/g)).toHaveLength(1);
     } finally {
@@ -144,7 +144,7 @@ describe('auf der Platte', () => {
   it('ein leeres Verzeichnis ergibt eine leere Liste, keinen Fehler', () => {
     const dir = mkdtempSync(join(tmpdir(), 'strix-certs-'));
     try {
-      expect(parseCertListing(execFileSync('bash', ['-c', certListingCommand(dir)], { encoding: 'utf8' }))).toEqual([]);
+      expect(parsePemListing(execFileSync('bash', ['-c', certListingCommand(dir)], { encoding: 'utf8' }))).toEqual([]);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

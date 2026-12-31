@@ -45,6 +45,11 @@ export async function getDocument(collectionId: string, documentId: string): Pro
   return { ...row };
 }
 
+export async function findDocument(collectionId: string, documentId: string): Promise<Doc | null> {
+  const row = table(collectionId).get(documentId);
+  return row ? { ...row } : null;
+}
+
 export async function createDocument(collectionId: string, data: Doc, id = `id_${Math.random()}`): Promise<Doc> {
   const now = new Date().toISOString();
   const row = { ...data, $id: id, $createdAt: now, $updatedAt: now };
@@ -59,6 +64,11 @@ export async function updateDocument(collectionId: string, documentId: string, d
   const next = { ...row, ...data, $updatedAt: new Date().toISOString() };
   rows.set(documentId, next);
   return { ...next };
+}
+
+export async function upsertDocument(collectionId: string, documentId: string, data: Doc, initial: Doc = {}): Promise<Doc> {
+  if (table(collectionId).has(documentId)) return updateDocument(collectionId, documentId, data);
+  return createDocument(collectionId, { ...initial, ...data }, documentId);
 }
 
 export async function getSingleton(collectionId: string, documentId: string, defaults: Doc): Promise<Doc> {

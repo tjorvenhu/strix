@@ -15,6 +15,8 @@
  */
 
 import { dropWarm } from '@/ui/tool/warmRequests';
+import type { RunStatus } from '@/lib/types';
+import type { RunView } from './sources';
 
 export type RunKind = 'haproxy' | 'update' | 'backup' | 'restore' | 'sync';
 
@@ -31,7 +33,7 @@ export interface RunRef {
   details?: boolean;
 }
 
-export interface RunRequest extends RunRef {
+interface RunRequest extends RunRef {
   /** Als Karte zeigen (`startRun`) oder als Fenster (`openRun`). */
   watch: boolean;
 }
@@ -56,16 +58,33 @@ export function subscribeOpenRun(listener: Listener): () => void {
   };
 }
 
-type FinishedListener = (ref: RunRef) => void;
-const finishedListeners = new Set<FinishedListener>();
+type UpdateListener = (ref: RunRef, view: RunView) => void;
+const updateListeners = new Set<UpdateListener>();
 
-export function emitRunFinished(ref: RunRef): void {
-  // Was vor dem Ende vorgeholt wurde, zeigt den Stand davor.
-  dropWarm();
-  for (const listener of finishedListeners) listener(ref);
+/** Was die Karte eines Laufs gerade gelesen hat. */
+export function emitRunUpdate(ref: RunRef, view: RunView): void {
+  for (const listener of updateListeners) listener(ref, view);
 }
 
-/** Für Seiten, die nach dem Ende eines Laufs neu laden wollen. */
+/** Für Seiten, die einen laufenden Vorgang selbst zeigen: die Karte fragt schon, einmal genügt. */
+export function subscribeRunUpdates(listener: UpdateListener): () => void {
+  updateListeners.add(listener);
+  return () => {
+    updateListeners.delete(listener);
+  };
+}
+
+/** `null`: den Lauf gibt es nicht mehr, wie er ausging, weiß niemand. */
+type FinishedListener = (ref: RunRef, status: RunStatus | null) => void;
+const finishedListeners = new Set<FinishedListener>();
+
+export function emitRunFinished(ref: RunRef, status: RunStatus | null): void {
+  // Was vor dem Ende vorgeholt wurde, zeigt den Stand davor.
+  dropWarm();
+  for (const listener of finishedListeners) listener(ref, status);
+}
+
+/** Für Seiten, die nach dem Ende eines Laufs neu laden wollen. Es kommt von der Karte des Laufs. */
 export function subscribeRunFinished(listener: FinishedListener): () => void {
   finishedListeners.add(listener);
   return () => {
@@ -77,14 +96,14 @@ export function subscribeRunFinished(listener: FinishedListener): () => void {
  * Neu laden mitten im Lauf. Beim Tausch von Strix und beim Zurückspielen ist
  * die Seite danach ein anderer Prozess, oft ein anderes Abbild: sie lädt neu,
  * sobald Strix wieder antwortet. Das Fenster soll danach wieder offen sein, aber
- * nur nach diesem Neuladen, nicht nach einem F5 (da zeigt die Pille den Lauf).
+ * nur nach diesem Neuladen, nicht nach einem F5 (da zeigt die Karte den Lauf).
  * Nach dem Zurückspielen liegt die Anmeldung dazwischen, deshalb
  * `sessionStorage` und eine Frist.
  */
 const REOPEN_KEY = 'strix-reopen-run';
 const REOPEN_MAX_AGE_MS = 30 * 60 * 1000;
 
-export interface ReopenRun {
+interface ReopenRun {
   request: RunRequest;
   /** Das Fenster wieder öffnen. Sonst wird der Lauf nur weiter verfolgt, für die Meldung am Ende. */
   open: boolean;

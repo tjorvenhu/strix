@@ -31,8 +31,8 @@
  * genau ein Prozess (`lib/scheduler.ts`), zwei würden doppelt schicken.
  */
 
-import pkg from '../../package.json';
-import { createDocument, getDocument, updateDocument, NotFoundError } from '../db';
+import { STRIX_VERSION } from '../version';
+import { findDocument, upsertDocument } from '../db';
 import { countAudit, idAtTime, queryAudit } from '../db/audit-query';
 import { decrypt } from '../crypto';
 import { localServer } from '../helpers';
@@ -130,22 +130,12 @@ function host(): string {
 /* ── Stand je Ziel ── */
 
 export async function readForwardState(destination: ForwardDestination): Promise<ForwardState> {
-  try {
-    const row = await getDocument<ForwardState>(COLLECTIONS.AUDIT_FORWARD_STATE, destination);
-    return { ...EMPTY_STATE, ...row };
-  } catch (err) {
-    if (!(err instanceof NotFoundError)) throw err;
-    return { ...EMPTY_STATE, $id: destination, $createdAt: '', $updatedAt: '' };
-  }
+  const row = await findDocument<ForwardState>(COLLECTIONS.AUDIT_FORWARD_STATE, destination);
+  return { ...EMPTY_STATE, ...(row ?? { $id: destination, $createdAt: '', $updatedAt: '' }) };
 }
 
 async function writeForwardState(destination: ForwardDestination, patch: Partial<ForwardState>): Promise<void> {
-  try {
-    await updateDocument<ForwardState>(COLLECTIONS.AUDIT_FORWARD_STATE, destination, patch);
-  } catch (err) {
-    if (!(err instanceof NotFoundError)) throw err;
-    await createDocument<ForwardState>(COLLECTIONS.AUDIT_FORWARD_STATE, { ...EMPTY_STATE, ...patch }, destination);
-  }
+  await upsertDocument<ForwardState>(COLLECTIONS.AUDIT_FORWARD_STATE, destination, patch, EMPTY_STATE);
 }
 
 /**
@@ -186,7 +176,7 @@ export function syslogLine(entry: AuditEntry, settings: SyslogSettings, node: st
   const label = labelOf(entry.action);
   const body =
     settings.format === 'cef'
-      ? formatCef(entry, { host: node, version: pkg.version, name: label ? germanText(label) : entry.action })
+      ? formatCef(entry, { host: node, version: STRIX_VERSION, name: label ? germanText(label) : entry.action })
       : JSON.stringify(auditPayload(entry, node));
   return formatRfc5424({
     facility: settings.facility,

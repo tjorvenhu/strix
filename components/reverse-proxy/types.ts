@@ -116,7 +116,7 @@ export function scopePages(proxies: ProxyRow[]): ScopePage[] {
 }
 
 /** Die Gruppe, die „Ziel anlegen“ selbst anlegt, wenn es noch keine gibt. */
-export const DEFAULT_SCOPE = 'STANDARD';
+const DEFAULT_SCOPE = 'STANDARD';
 
 /** Wo sich etwas anlegen lässt: in der Gruppe der Oberfläche legt niemand von Hand an. */
 export function writableGroups(proxies: ProxyRow[]): ScopePage[] {

@@ -30,7 +30,7 @@ import { buildCommand } from '../shell';
 import { localExec } from '../ssh';
 
 /** Hier liegt ein Archiv, solange es hinausgeht. Räumt der Start auf (`reconcileBackupRuns`). */
-export const DOWNLOAD_PREFIX = '.download-';
+const DOWNLOAD_PREFIX = '.download-';
 
 export interface Download {
   fileName: string;

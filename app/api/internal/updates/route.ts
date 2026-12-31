@@ -4,10 +4,10 @@ import { checkUpdatesNow, updatesOverview } from '@/lib/updates/actions';
 
 /**
  * Der Stand der Updates, wie ihn die Seite „Updates" zeigt: je Bestandteil
- * (`haproxy`, `strix`, `acme`) die laufende und die neueste Fassung, die
+ * (`haproxy`, `strix`) die laufende und die neueste Fassung, die
  * letzten Läufe, die Schalter für selbsttätige Updates.
  *
- * `?check=1` fragt vorher die Registries und GitHub, wie „Jetzt prüfen".
+ * `?check=1` fragt vorher die Registry von Strix und Docker, wie „Jetzt prüfen".
  * Geholt wird dabei nichts, und wie in der Oberfläche steht das Prüfen nicht
  * im Protokoll: es ändert nur den gespeicherten Stand. Deshalb ein GET mit
  * Parameter und kein eigener schreibender Endpunkt.

@@ -55,7 +55,7 @@ export interface TakeoverTarget {
   extras: string[];
 }
 
-export interface TakeoverReport {
+interface TakeoverReport {
   targets: TakeoverTarget[];
   scopes: number;
   changed: ConfigNote[];

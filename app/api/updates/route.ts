@@ -11,7 +11,7 @@ export async function GET() {
   }
 }
 
-/** Jetzt prüfen. Fragt die Registries und GitHub, geholt wird nichts. */
+/** Jetzt prüfen. Fragt die Registry von Strix und Docker, geholt wird nichts. */
 export async function POST(request: Request) {
   try {
     await requireCsrf(request);

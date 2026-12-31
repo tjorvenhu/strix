@@ -57,7 +57,7 @@ export interface HttpDraft {
   caPem: string;
 }
 
-export function syslogDraftFrom(overview: AuditOverview): SyslogDraft {
+function syslogDraftFrom(overview: AuditOverview): SyslogDraft {
   const s = overview.settings.syslog;
   return {
     enabled: s.enabled,
@@ -73,7 +73,7 @@ export function syslogDraftFrom(overview: AuditOverview): SyslogDraft {
   };
 }
 
-export function httpDraftFrom(overview: AuditOverview): HttpDraft {
+function httpDraftFrom(overview: AuditOverview): HttpDraft {
   const h = overview.settings.http;
   return {
     enabled: h.enabled,

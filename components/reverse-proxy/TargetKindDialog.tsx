@@ -93,9 +93,7 @@ export default function TargetKindDialog({
 }) {
   const { t } = useT();
   return (
-    <Overlay
-      onClick={(e) => e.target === e.currentTarget && onClose()}
-    >
+    <Overlay onDismiss={onClose}>
       <div className="modal">
         <div className="modal-header">
           <h2 className="modal-title">{t('Was soll angelegt werden?')}</h2>

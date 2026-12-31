@@ -51,7 +51,7 @@ export async function PATCH(request: Request, { params }: Params) {
       resourceId: id,
       // Der Zugang steht nie im Protokoll, auch nicht gekürzt.
       details: `Zugang für ${updated.name} ausgetauscht`,
-      ip: getClientIP(request) ?? undefined,
+      ip: getClientIP(request),
     });
 
     return ok(updated);
@@ -85,7 +85,7 @@ export async function DELETE(request: Request, { params }: Params) {
       resource: 'dns_zone',
       resourceId: id,
       details: `${zone.name} aus der Verwaltung genommen. Bei ${dnsProviderLabel(providerOf(zone))} wurde nichts geändert.`,
-      ip: getClientIP(request) ?? undefined,
+      ip: getClientIP(request),
     });
 
     return ok({ id });

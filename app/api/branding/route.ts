@@ -8,8 +8,7 @@ import { loadBranding, saveBranding } from '@/lib/branding/store';
 import { loadPageDesign } from '@/lib/haproxy/page-design-store';
 import { loadMailBranding } from '@/lib/mail/branding';
 import { followPageChanges } from '@/lib/haproxy/page-design-apply';
-import { getProxyServer } from '@/lib/haproxy/provision';
-import { LOCAL_SERVER_ID } from '@/lib/helpers';
+import { getServer, LOCAL_SERVER_ID } from '@/lib/helpers';
 import {
   BRANDING_IMAGE_MAX_BYTES,
   BRANDING_IMAGE_SLOTS,
@@ -59,7 +58,7 @@ function touchesPages(before: Branding, after: Branding): boolean {
 async function followPages(actor: { userId: string; userEmail: string }): Promise<PagesResult> {
   try {
     await loadPageDesign();
-    const result = await followPageChanges(await getProxyServer(LOCAL_SERVER_ID), actor, 'Darstellung');
+    const result = await followPageChanges(await getServer(LOCAL_SERVER_ID), actor, 'Darstellung');
     const failed = result.steps.find((step) => !step.ok);
     return {
       written: result.written.length,

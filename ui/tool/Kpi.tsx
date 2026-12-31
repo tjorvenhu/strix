@@ -29,7 +29,12 @@ export function KpiFigures({ icon, label, value, unit, sub }: KpiFigures) {
         <span className="kpi-value">
           {value === null ? <small>{t('Unbekannt')}</small> : <Roll value={typeof value === 'number' ? formatNumber(locale, value) : value} />}
           {value !== null && unit && <small>{unit}</small>}
-          {value !== null && sub && <small> {sub}</small>}
+          {value !== null && sub && (
+            <>
+              {' '}
+              <small className="kpi-sub">{sub}</small>
+            </>
+          )}
         </span>
         <span className="kpi-label">{label}</span>
       </span>

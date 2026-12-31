@@ -43,6 +43,12 @@ interface ConfirmOptions {
   /** Was über dem Eingabefeld steht. Ohne Angabe eine neutrale Aufforderung. */
   requireTextLabel?: string;
   /**
+   * Was noch geklärt wird, während der Dialog schon offen ist. So lange steht `text` mit einem
+   * Spinner da, und bestätigen geht noch nicht. `result` ergänzt danach die übrigen Angaben und darf
+   * nicht scheitern.
+   */
+  pending?: { text: string; result: Promise<Partial<ConfirmOptions>> };
+  /**
    * Läuft bei offenem Dialog, der Knopf dreht so lange. Wirft es, bleibt der
    * Dialog offen und der Text des Fehlers erscheint als Meldung: der Aufrufer
    * wirft die Meldung der Route und meldet nicht selbst.
@@ -75,8 +81,13 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
 
   const confirm = useCallback((options: ConfirmOptions): Promise<boolean> => {
     return new Promise((resolve) => {
+      // Eine Rückfrage, die eine neue verdrängt, ist nicht bestätigt.
+      resolveRef.current?.(false);
       resolveRef.current = resolve;
       setDialog(options);
+      void options.pending?.result.then((more) =>
+        setDialog((current) => (current === options ? { ...options, ...more, pending: undefined } : current))
+      );
       setLoading(false);
       setChecked(options.checkboxDefault ?? false);
       setTyped('');
@@ -86,7 +97,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
   // Exakter Vergleich, kein trim und kein toLowerCase: wer den Namen abtippt,
   // soll den Namen abtippen. Eine Nachsicht hier ist eine Nachsicht beim
   // einzigen Vorgang, der sich nicht rückgängig machen lässt.
-  const satisfied = (!dialog?.requireText || typed === dialog.requireText) && (!dialog?.checkboxRequired || checked);
+  const satisfied = !dialog?.pending && (!dialog?.requireText || typed === dialog.requireText) && (!dialog?.checkboxRequired || checked);
 
   function handleClose(result: boolean) {
     if (loading) return;
@@ -122,13 +133,19 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
     <ConfirmContext.Provider value={confirm}>
       {children}
       {dialog && (
-        <Overlay onClick={(e) => e.target === e.currentTarget && handleClose(false)}>
+        <Overlay onDismiss={() => handleClose(false)}>
           <div className="confirm-dialog">
             <div className="confirm-dialog-icon" data-variant={dialog.variant || 'default'}>
               <AlertTriangle size={24} />
             </div>
             {dialog.title && <h3 className="confirm-dialog-title">{dialog.title}</h3>}
             <p className="confirm-dialog-message">{dialog.message}</p>
+            {dialog.pending && (
+              <p className="form-hint confirm-dialog-pending" role="status">
+                <Loader2 size={14} className="spin" />
+                {dialog.pending.text}
+              </p>
+            )}
             {/* Derselbe Rahmen wie ein Schalter in einem Formular
                 (`.form-subsection` mit `-head`): Beschriftung links, Schalter
                 rechts, in einem Kasten. Frei zwischen zwei zentrierten Absätzen
@@ -164,18 +181,10 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
               </label>
             )}
             {/* `alignSelf: stretch`, weil der Dialog eine zentrierte Spalte ist:
-                ohne das nimmt der Block die Breite seines Inhalts an, und das
-                Feld stand mit seiner Standardbreite von zwanzig Zeichen mitten
-                im Fenster. So endet es genau dort, wo auch der Bestätigen-Knopf
-                endet — `.confirm-dialog-actions` ist ebenfalls 100 % breit. */}
+                ohne das nimmt der Block die Breite seines Inhalts an. */}
             {dialog.requireText && (
               <div className="form-group confirm-require">
-                {/* Zwei Zeilen, fest: die Aufforderung oben, darunter die
-                    Kennung mit ihrem Kopierknopf. Vorher lief beides in einer
-                    umbrechenden Zeile, und sobald sie zu lang wurde, stand der
-                    Knopf allein unter dem Text — er sah dann nach „kopiert
-                    irgendetwas" aus statt nach „gehört zu dieser Kennung".
-                    Der Knopf steht NEBEN dem Label und nicht darin: ein Knopf
+                {/* Der Knopf steht NEBEN dem Label und nicht darin: ein Knopf
                     innerhalb eines `label` löst beim Klick zusätzlich dessen
                     Fokuswechsel ins Eingabefeld aus. */}
                 <label className="form-label is-small">

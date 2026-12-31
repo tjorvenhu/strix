@@ -1,9 +1,9 @@
 /**
  * Ein `PATCH` über die API: was der Aufrufer nicht nennt, bleibt, wie es in der Datei steht.
  *
- * Ein Aufrufer kennt nie alle Felder. Früher ersetzte ein `PATCH` die ganze Definition, und wer
- * nur eine Adresse änderte, nahm dem Ziel nebenbei Kopfzeilen, Pfad-Regeln, die Bot-Prüfung oder
- * das HTTPS zum Ziel. Jetzt gilt für jedes Feld: weggelassen heißt unverändert, ausdrücklich
+ * Ein Aufrufer kennt nie alle Felder. Ersetzte ein `PATCH` die ganze Definition, nähme, wer nur eine
+ * Adresse ändert, dem Ziel nebenbei Kopfzeilen, Pfad-Regeln, die Bot-Prüfung oder das HTTPS zum
+ * Ziel. Deshalb gilt für jedes Feld: weggelassen heißt unverändert, ausdrücklich
  * gesendet heißt gesetzt, auch `null` und die leere Liste.
  *
  * Heraus kommt ein vollständiger Rumpf, und der geht durch dieselben Leser wie der des Formulars

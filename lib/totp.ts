@@ -59,11 +59,6 @@ export function matchTOTPStep(secret: string, code: string, now = Date.now()): n
   return delta === null ? null : Math.floor(now / 1000 / PERIOD_S) + delta;
 }
 
-/** Verify a TOTP code against a secret. Allows ±1 time step window. */
-export function verifyTOTPCode(secret: string, code: string): boolean {
-  return matchTOTPStep(secret, code) !== null;
-}
-
 /** Encrypt a TOTP secret for database storage. */
 export function encryptTOTPSecret(secret: string): string {
   return encrypt(secret);

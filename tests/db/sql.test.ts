@@ -127,11 +127,10 @@ describe('Abfragen', () => {
     expect(() => selectSql(RUNS, [Query.equal('$id', 5)])).toThrow(/nur mit Text/);
   });
 
-  it('sortiert erst als Zahl, dann als Text, fehlende Werte wie bisher', () => {
+  it('sortiert ein Feld mit Index nach genau dessen Ausdruck, sonst erst als Zahl, dann als Text', () => {
     const { text } = selectSql(RUNS, [Query.orderDesc('startedAt'), Query.orderAsc('duration')]);
     expect(text).toContain(
-      "order by (case when jsonb_typeof(data->'startedAt') = 'number' then (data->>'startedAt')::numeric end) desc nulls last, " +
-        '((data->>\'startedAt\') collate "C") desc nulls last, ' +
+      'order by ((data->>\'startedAt\') collate "C") desc, ' +
         "(case when jsonb_typeof(data->'duration') = 'number' then (data->>'duration')::numeric end) asc nulls first, " +
         '((data->>\'duration\') collate "C") asc nulls first'
     );

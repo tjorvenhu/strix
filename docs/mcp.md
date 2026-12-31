@@ -303,7 +303,8 @@ Gilt für API und MCP gleich; die Funktionen lehnen es ab, nicht die Werkzeuge.
 - **Eine Ablehnung der Bibliothek ist ein Ergebnis mit `isError`**, kein
   Protokollfehler: `Error 409: …`. Nur so liest das Modell die Meldung und
   kann darauf reagieren (andere ID, erst `check_port`). Protokollfehler bleiben
-  für ein unbekanntes Werkzeug und kaputtes JSON-RPC.
+  für ein unbekanntes Werkzeug und kaputtes JSON-RPC. Ein unbekannter Fehler
+  nennt wie bei der API nur eine Kennung, der Text steht im Log.
 - **Die Meldungen sind englisch**, solange der Client kein
   `Accept-Language` schickt (`lib/mcp/locale.ts`). Ein MCP-Client hat weder
   Sitzung noch Cookie, und die Regel der Routen (ohne Kopfzeile Deutsch) gäbe

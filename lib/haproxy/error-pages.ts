@@ -52,8 +52,9 @@ import {
 } from '@/ui/static/page';
 import { DEFAULT_LOCALE, msgid, translate, type Locale } from '@/lib/i18n';
 import { buildCommand, withStdin } from '../shell';
-import { clean, HAPROXY_CFG } from './config';
-import { activeDesign, builtInDesign, PAGE_MAX_BYTES, type PageDesign } from './page-design';
+import { clean } from './blocks';
+import { HAPROXY_CFG } from './config';
+import { activeDesign, builtInDesign, type PageDesign } from './page-design';
 import { activeBrand, type PageBrand } from './page-brand';
 import { pageTheme } from './page-theme';
 import { renderCustomPage } from './custom-page';
@@ -224,10 +225,6 @@ export function errorFiles(
   }));
 }
 
-/** Was eine Fehlerdatei höchstens wiegen darf. Woher die Zahl kommt, steht in
- *  `page-design.ts`. */
-export const ERROR_FILE_MAX_BYTES = PAGE_MAX_BYTES;
-
 /* ── Was auf der Maschine steht ── */
 
 export type ErrorPageState =
@@ -255,7 +252,7 @@ export interface ErrorPageEntry {
  * Aus den Zeilen der Konfiguration und dem, was die Maschine über die Dateien
  * sagt, wird die Liste, die die Oberfläche zeigt und nach der geschrieben wird.
  *
- * `firstLines` und `digests` kommen aus `errorPageProbeCommands`. Fehlt ein
+ * `firstLines` und `digests` kommen aus `probeErrorFiles` (`provision.ts`). Fehlt ein
  * Eintrag, ist die Datei nicht lesbar: das ist eine Auskunft und wird nicht zu
  * „dann eben der Code aus der Zeile" umgedeutet.
  */

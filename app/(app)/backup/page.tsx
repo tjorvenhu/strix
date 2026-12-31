@@ -1,6 +1,6 @@
 'use client';
 
-import { Fragment, Suspense, useCallback, useEffect, useState, type FormEvent } from 'react';
+import { Suspense, useCallback, useEffect, useState, type FormEvent } from 'react';
 import ErrorNote from '@/components/ErrorNote';
 import {
   AlertTriangle,
@@ -17,17 +17,15 @@ import { useApp } from '@/components/AppShell';
 import { useToast } from '@/components/Toast';
 import { errorText } from '@/components/errorText';
 import { usePolling } from '@/components/usePolling';
-import { useNow } from '@/components/useNow';
 import { SkeletonDetail } from '@/components/Skeleton';
 import AreaTabs, { useArea, type Area } from '@/components/AreaTabs';
-import { runDuration, triggeredByLabel } from '@/components/system/format';
-import { MISSING, formatBytes, formatDateTime, msgid } from '@/lib/i18n';
+import { triggeredByLabel } from '@/components/system/format';
+import { MISSING, formatBytes, msgid } from '@/lib/i18n';
 import { useT } from '@/lib/i18n/react';
 import RestorePanel from '@/components/backup/RestorePanel';
 import DownloadCard from '@/components/backup/DownloadCard';
 import EncryptionCard from '@/components/backup/EncryptionCard';
-import RunStepList from '@/components/runs/RunStepList';
-import RunBadge, { RunToggle } from '@/components/runs/RunBadge';
+import RunHistory, { type HistoryColumn } from '@/components/runs/RunHistory';
 import { startRun, subscribeRunFinished } from '@/components/runs/runs';
 import { remainingBackupSteps } from '@/lib/backup/plan';
 // Nur Typen: die Dateien dahinter erreichen `lib/db` und `lib/docker`.
@@ -81,10 +79,6 @@ function readKeepField(raw: string, previous: string): string {
   return Number(digits) > KEEP_MAX ? previous : digits;
 }
 
-function RunSteps({ run }: { run: RunView }) {
-  return <RunStepList steps={run.steps} pending={remainingBackupSteps(run.status === 'running', run.steps)} />;
-}
-
 export default function BackupPage() {
   return (
     <Suspense fallback={<SkeletonDetail />}>
@@ -98,7 +92,6 @@ function Backup() {
   const [area, selectArea] = useArea(AREAS, '/backup');
   const { notify } = useToast();
   const { t, locale } = useT();
-  const now = useNow(1000);
 
   const [data, setData] = useState<BackupData | null>(null);
   const [error, setError] = useState('');
@@ -108,7 +101,6 @@ function Backup() {
   const [encryptionDirty, setEncryptionDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const [starting, setStarting] = useState(false);
-  const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
 
   const load = useCallback(async () => {
     try {
@@ -224,15 +216,6 @@ function Backup() {
     await start();
   }
 
-  function toggleRun(id: string) {
-    setExpanded((current) => {
-      const next = new Set(current);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  }
-
   const canStart = Boolean(data?.available && (draft ?? data.settings).hostPath?.trim()) && !locked && !saving;
 
   const header = (
@@ -277,6 +260,32 @@ function Backup() {
   const edit = (patch: Partial<FormState>) => setDraft({ ...form, ...patch });
   /** Der Lauf, aus dem die Liste der Dateien stammt. Sein Ordner kann ein früherer sein. */
   const listedRun = data.files ? data.runs.find((run) => run.files.length > 0) : undefined;
+  const historyColumns: HistoryColumn<RunView>[] = [
+    {
+      key: 'file',
+      label: t('Datei'),
+      cell: (run) =>
+        run.status === 'success' && run.fileName ? (
+          <span className="strix-form-actions">
+            <span className="mono">{run.fileName}</span>
+            {run.encrypted && (
+              <span className="badge-status badge-neutral">
+                <LockKeyhole size={12} />
+                {t('Verschlüsselt')}
+              </span>
+            )}
+          </span>
+        ) : (
+          <span className="strix-muted">{run.status === 'running' ? t('Wird geschrieben') : t('Keine')}</span>
+        ),
+    },
+    {
+      key: 'size',
+      label: t('Größe'),
+      numeric: true,
+      cell: (run) => <span className="sys-num">{run.sizeBytes !== null ? formatBytes(locale, run.sizeBytes) : MISSING}</span>,
+    },
+  ];
 
   return (
     <>
@@ -418,93 +427,17 @@ function Backup() {
       </div>
 
       {area === 'historie' && (
-        <>
-          <div className="section-header">
-            <h2 className="section-title">
-              {t('Historie')}
-              <span className="section-count">{data.runs.length}</span>
-            </h2>
-            <span className="section-hint">{t('Die letzten Läufe, der neueste zuerst.')}</span>
-          </div>
-
-          {data.runs.length === 0 ? (
-            <div className="empty-state">
-              <Archive size={40} />
-              <h3>{t('Noch kein Lauf')}</h3>
-              <p>{t('Hier steht jeder Lauf mit seinen Schritten, auch die nach Zeitplan.')}</p>
-            </div>
-          ) : (
-            <div className="table-wrap">
-              <table className="table table-cards">
-                <thead>
-                  <tr>
-                    <th>{t('Zeitpunkt')}</th>
-                    <th>{t('Status')}</th>
-                    <th>{t('Datei')}</th>
-                    <th className="sys-th-num">{t('Größe')}</th>
-                    <th>{t('Dauer')}</th>
-                    <th>{t('Ausgelöst von')}</th>
-                    <th aria-label={t('Schritte')} />
-                  </tr>
-                </thead>
-                <tbody>
-                  {data.runs.map((run) => {
-                    const open = expanded.has(run.$id);
-                    return (
-                      <Fragment key={run.$id}>
-                        <tr>
-                          <td data-label="primary">
-                            <strong>{formatDateTime(locale, run.startedAt)}</strong>
-                          </td>
-                          <td data-label={t('Status')}>
-                            <RunBadge status={run.status} />
-                            {run.error && <div className="detail-error">{t(run.error)}</div>}
-                          </td>
-                          <td data-label={t('Datei')}>
-                            {run.status === 'success' && run.fileName ? (
-                              <span className="strix-form-actions">
-                                <span className="mono">{run.fileName}</span>
-                                {run.encrypted && (
-                                  <span className="badge-status badge-neutral">
-                                    <LockKeyhole size={12} />
-                                    {t('Verschlüsselt')}
-                                  </span>
-                                )}
-                              </span>
-                            ) : run.status === 'running' ? (
-                              <span className="strix-muted">{t('Wird geschrieben')}</span>
-                            ) : (
-                              <span className="strix-muted">{t('Keine')}</span>
-                            )}
-                          </td>
-                          <td data-label={t('Größe')} className="sys-td-num">
-                            <span className="sys-num">
-                              {run.sizeBytes !== null ? formatBytes(locale, run.sizeBytes) : MISSING}
-                            </span>
-                          </td>
-                          <td data-label={t('Dauer')}>
-                            <span className="sys-num">{runDuration(run, now)}</span>
-                          </td>
-                          <td data-label={t('Ausgelöst von')}>{triggeredByLabel(run.triggeredBy, t)}</td>
-                          <td data-label="actions">
-                            <RunToggle open={open} onToggle={() => toggleRun(run.$id)} />
-                          </td>
-                        </tr>
-                        {open && (
-                          <tr className="strix-run-detail">
-                            <td colSpan={7} data-label="primary">
-                              <RunSteps run={run} />
-                            </td>
-                          </tr>
-                        )}
-                      </Fragment>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </>
+        <RunHistory
+          runs={data.runs}
+          columns={historyColumns}
+          triggeredBy={(run) => triggeredByLabel(run.triggeredBy, t)}
+          pending={(run) => remainingBackupSteps(run.status === 'running', run.steps)}
+          empty={{
+            icon: <Archive size={40} />,
+            title: t('Noch kein Lauf'),
+            text: t('Hier steht jeder Lauf mit seinen Schritten, auch die nach Zeitplan.'),
+          }}
+        />
       )}
     </>
   );

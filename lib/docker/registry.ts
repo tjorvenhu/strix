@@ -131,7 +131,7 @@ export async function remoteDigest(reference: string): Promise<string> {
 }
 
 export interface RemoteImageDetails {
-  /** Aus `HAPROXY_VERSION` oder dem Label `org.opencontainers.image.version`. */
+  /** Aus `HAPROXY_VERSION`, `STRIX_VERSION` oder dem Label `org.opencontainers.image.version`. */
   version: string | null;
   created: string | null;
 }
@@ -177,9 +177,11 @@ export async function remoteDetails(reference: string, architecture: string): Pr
   };
 }
 
-/** Die Version eines Abbilds aus seiner Umgebung oder seinen Labels. */
+/**
+ * Die Version eines Abbilds aus seiner Umgebung, sonst aus seinen Labels. In den Labels von Strix stand
+ * bis 0.13 der Name des Branches.
+ */
 export function versionOf(env: string[] | null | undefined, labels: Record<string, string> | null | undefined): string | null {
-  const fromEnv = (env ?? []).find((entry) => entry.startsWith('HAPROXY_VERSION='));
-  const version = fromEnv?.slice('HAPROXY_VERSION='.length).trim();
+  const version = (env ?? []).map((entry) => /^(?:HAPROXY|STRIX)_VERSION=\s*(\d\S*)/.exec(entry)?.[1]).find(Boolean);
   return version || labels?.['org.opencontainers.image.version'] || null;
 }

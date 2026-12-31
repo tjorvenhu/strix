@@ -71,7 +71,7 @@ vi.mock('@/lib/ssh', () => ({
     if (command.startsWith('test -e ')) {
       return out(words(command).map((file) => (machine.missing.has(file) ? 'nein' : 'ja')).join('\n'));
     }
-    if (command.startsWith("'rm' ") || command.startsWith('printf') || command.startsWith('for f in')) return out('');
+    if (command.startsWith("'rm' ") || command.startsWith('printf') || command.startsWith('for f in') || command.startsWith("'awk'")) return out('');
     if (command.startsWith('ls -1 ')) return out('1\n');
     throw new Error(`Die nachgebaute Maschine kennt dieses Kommando nicht: ${command.slice(0, 120)}`);
   }),

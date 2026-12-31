@@ -164,26 +164,23 @@ function Shield() {
   useEffect(() => {
     void load();
   }, [load]);
-  usePolling(() => void load(), POLL_MS);
+  usePolling(load, POLL_MS);
 
   // Erst nachladen, dann den Entwurf verwerfen: sonst stünde kurz der alte Stand da. Nach einem
   // gescheiterten Lauf bleibt er, damit man ihn berichtigen kann.
   useEffect(
     () =>
-      subscribeRunFinished((ref) => {
+      subscribeRunFinished((ref, status) => {
         if (ref.kind !== 'haproxy') return;
         void (async () => {
           const own = ownRun?.id === ref.id ? ownRun : null;
-          const result = own
-            ? await apiFetch(`/api/haproxy/runs/${own.id}`).then((res) => res.json()).catch(() => null)
-            : null;
           await load();
           if (!own) return;
           setOwnRun((current) => (current === own ? null : current));
-          if (result?.data?.status === 'success') setEdited((current) => (current && draftAfterSave(current.draft, own.sent) ? current : null));
+          if (status === 'success') setEdited((current) => (current && draftAfterSave(current.draft, own.sent) ? current : null));
         })();
       }),
-    [apiFetch, load, ownRun]
+    [load, ownRun]
   );
 
   async function refresh() {

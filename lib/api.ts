@@ -5,9 +5,7 @@ import { getLocale } from './i18n/server';
 import { rememberError } from './error-log';
 
 /**
- * Response shape shared by every route: { success, data? , error? }.
- * One place, because a try/catch repeated in every handler drifts: the mapping
- * from thrown Error to status code ends up slightly different in each copy.
+ * Response shape shared by every route: { success, data?, error? }.
  *
  * Meldungen gehen in der Sprache der Anfrage hinaus (`handleError`). `fail()`
  * übersetzt nicht, weil es die Anfrage nicht kennt: eine Meldung für Menschen
@@ -48,14 +46,6 @@ export class ApiError extends Error {
   }
 }
 
-/** Raised by findServerReferences() guards. Carries the blocking references. */
-export class ConflictError extends ApiError {
-  constructor(message: string | Message, readonly references: unknown[] = []) {
-    super(message, 409);
-    this.name = 'ConflictError';
-  }
-}
-
 /** Die Sprache für die Meldung. Scheitert nie: dann Deutsch. */
 async function responseLocale(): Promise<Locale> {
   try {
@@ -77,12 +67,6 @@ async function responseLocale(): Promise<Locale> {
 export async function handleError(err: unknown): Promise<NextResponse> {
   const locale = await responseLocale();
 
-  if (err instanceof ConflictError) {
-    return NextResponse.json(
-      { success: false, error: err.localized(locale), data: { references: err.references } },
-      { status: 409 }
-    );
-  }
   if (err instanceof ApiError) {
     return fail(err.localized(locale), err.status);
   }
@@ -106,11 +90,27 @@ export async function handleError(err: unknown): Promise<NextResponse> {
   );
 }
 
-/** Parse and validate a JSON body. Throws ApiError on malformed input. */
+/** Der Rumpf als Objekt. Alles andere ist eine Absage: `null` ist gültiges JSON und ließe die Route abstürzen. */
 export async function jsonBody<T = Record<string, unknown>>(request: Request): Promise<T> {
+  let body: unknown;
   try {
-    return (await request.json()) as T;
+    body = await request.json();
   } catch {
-    throw new ApiError(msg('Ungültiger Request-Body'));
+    body = null;
   }
+  if (typeof body !== 'object' || body === null || Array.isArray(body)) throw new ApiError(msg('Ungültiger Request-Body'));
+  return body as T;
+}
+
+/**
+ * Für schreibende Routen ohne Sitzung, die also kein CSRF-Token prüfen können. Ein Formular auf
+ * einer fremden Seite schickt alles außer `application/json`: dafür fragt der Browser erst nach,
+ * und Strix erlaubt es niemandem.
+ */
+export async function publicJsonBody<T = Record<string, unknown>>(request: Request): Promise<T> {
+  const type = request.headers.get('content-type')?.split(';')[0].trim().toLowerCase();
+  if (type !== 'application/json') {
+    throw new ApiError(msg('Der Rumpf der Anfrage braucht Content-Type: application/json.'), 415);
+  }
+  return jsonBody<T>(request);
 }

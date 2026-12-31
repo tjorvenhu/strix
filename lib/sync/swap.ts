@@ -16,7 +16,7 @@
  * Danach ist der Ordner ein Abbild des Pakets: was der Hauptknoten nicht mehr
  * hat (ein entferntes Zertifikat), gibt es hier auch nicht mehr.
  *
- * Rein bis auf `node:fs`, damit `tests/sync/swap.test.ts` jeden Ausgang über
+ * Rein bis auf `node:fs`, damit `tests/sync/apply.test.ts` jeden Ausgang über
  * ein Temp-Verzeichnis nachrechnen kann.
  */
 

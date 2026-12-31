@@ -16,9 +16,8 @@
  *
  * Im Abbild liegen dafür zwei Verweise: `/usr/local/bin/haproxy` und
  * `/usr/local/bin/strix-reload`. So bleiben die Kommandos aus `lib/haproxy/`
- * dieselben wie auf einer Maschine mit installiertem HAProxy, und der
- * Hook älterer Fassungen konnte sie bei jeder Erneuerung aufrufen, auch wenn die
- * Oberfläche gerade nicht läuft.
+ * dieselben wie auf einer Maschine mit installiertem HAProxy, und sie gehen auch,
+ * wenn die Oberfläche gerade nicht läuft.
  *
  * Geprüft wird im HAProxy-Container und nicht mit einem eigenen HAProxy hier:
  * nur so prüft genau die Version, die die Datei danach laden muss.

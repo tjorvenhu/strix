@@ -62,7 +62,6 @@ describe('jede interne Route prüft das Token', () => {
       // gehen anschließend per SSH auf eine Maschine — ohne sie in dieser Liste
       // prüfte der Test nur noch die Routen, die `listAll` selbst schreiben.
       'await resolveProxy',
-      'await proxyServers',
       'await probeProxy',
       'await readGlobalSettings',
     ]) {

@@ -41,7 +41,7 @@ const MAX_OUTPUT = 32 * 1024 * 1024;
 
 export interface ExecOptions {
   /** Jedes Stück Ausgabe (stdout und stderr), sobald es kommt. Für Kommandos,
-   *  die Minuten laufen und deren Fortschritt jemand sehen soll (Strix). */
+   *  die Minuten laufen und deren Fortschritt jemand sehen soll. */
   onOutput?: (chunk: string) => void;
 }
 

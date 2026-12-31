@@ -18,6 +18,7 @@ export async function POST(request: Request) {
     const session = await requirePartialSession();
 
     const signOut = await (await auth()).api.signOut({ headers: await headers(), returnHeaders: true });
+    // Auch die gemerkte Sitzung dieser Anfrage gilt damit nicht mehr.
     await clear2FACookie();
 
     await logAudit({

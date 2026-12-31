@@ -9,11 +9,6 @@ interface Props {
   children?: string
   /** Der Tooltip öffnet nach links, für ein „i" am rechten Rand. */
   position?: "left"
-  /**
-   * Früher die Beschriftung des Knopfes. Vorleser lesen jetzt die Erklärung selbst,
-   * der Wert wird nicht mehr gebraucht.
-   */
-  label?: string
 }
 
 /**

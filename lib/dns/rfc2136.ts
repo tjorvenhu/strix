@@ -40,7 +40,6 @@
  *
  * Gesprochen wird über TCP: eine Änderung samt Unterschrift passt nicht sicher
  * in ein UDP-Paket, und ein Weg statt zwei ist einer weniger zum Suchen.
- * Strix ruft für die Challenge `nsupdate` auf, und das nimmt UDP und TCP.
  */
 
 import { connect } from 'node:net';
@@ -88,7 +87,7 @@ const WRITE_TYPES = new Set<number>([TYPE.A, TYPE.AAAA, TYPE.CNAME, TYPE.TXT]);
 export type DnsExchange = (server: string, port: number, message: Buffer) => Promise<Buffer>;
 
 /** DNS über TCP: zwei Bytes Länge, dann die Nachricht (RFC 1035, 4.2.2). */
-export const tcpExchange: DnsExchange = (server, port, message) =>
+const tcpExchange: DnsExchange = (server, port, message) =>
   new Promise<Buffer>((resolve, reject) => {
     const socket = connect({ host: server, port });
     const chunks: Buffer[] = [];
@@ -177,7 +176,7 @@ interface RecordKey {
   rdata: Buffer;
 }
 
-export function encodeRecordId(key: RecordKey): string {
+function encodeRecordId(key: RecordKey): string {
   return Buffer.from(JSON.stringify([key.name, key.type, key.rdata.toString('base64')])).toString('base64url');
 }
 

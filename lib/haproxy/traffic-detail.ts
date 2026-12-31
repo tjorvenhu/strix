@@ -1,3 +1,4 @@
+import type { NetworkKind } from '../geoip/network-kinds';
 import type { Operator } from '../geoip/operators';
 import { msgid } from '../i18n/translate';
 import type { Counted, TrafficFilter } from './access-log';
@@ -21,6 +22,10 @@ export interface TrafficDetail {
   lastSeen: string | null;
   classes: Record<'http2xx' | 'http3xx' | 'http4xx' | 'http5xx' | 'httpOther', number>;
   hours: { hour: string; count: number }[];
+  /** `hours` zählt je Minute: der Zeitraum ist kurz. */
+  byMinute: boolean;
+  /** Das Log beginnt erst hier, nach dem Anfang des gewählten Zeitraums. `null`: es deckt ihn ab. */
+  logStart: string | null;
   uniqueIps: number;
   uniquePaths: number;
   ips: (Counted & { country: string | null })[];
@@ -34,8 +39,8 @@ export interface TrafficDetail {
   entries: (RequestEntry & { rejection: Rejection | null })[];
   /** Zu der Adresse oder dem Land, auf das eingegrenzt ist: der Eintrag der Sperre, oder `null`, wenn keine gilt. */
   blockedBy: string | null;
-  /** Woher die Adresse kommt, auf die eingegrenzt ist. `null` darin heißt unbekannt. */
-  origin: { country: string | null; operator: Operator | null } | null;
+  /** Woher die Adresse kommt, auf die eingegrenzt ist. `null` darin heißt unbekannt, ohne `kinds` sagt keine Liste etwas. */
+  origin: { country: string | null; operator: Operator | null; kinds: NetworkKind[] } | null;
 }
 
 /** Was im Log als Ziel steht und keines ist: HAProxy selbst, die Anmeldung, die Seite für fremde Namen. */
@@ -54,9 +59,9 @@ export function ownTargetName(backend: string): string | null {
 /** Wonach sich eingrenzen lässt. */
 export type Dimension = 'backend' | 'path' | 'ip' | 'country' | 'status' | 'method';
 
-/** Eine Eingrenzung. Ein Pfad gehört zu seinem Ziel: `/` gibt es auf jeder Website. */
+/** Eine Eingrenzung. Ein Pfad gehört zu seinem Ziel: `/` gibt es auf jeder Website. Ein Zeitraum kommt aus einem Diagramm. */
 export interface Pin {
-  dim: Dimension;
+  dim: Dimension | 'time';
   value: string;
   backend?: string;
 }
@@ -70,15 +75,34 @@ export function filterOf(pins: readonly Pin[], scope?: string): TrafficFilter {
   return filter;
 }
 
+/** Die Klassen der Zeitreihe: `4xx` steht für alle Codes darin, `other` für alles außerhalb von 2xx bis 5xx. */
+export const STATUS_CLASSES: Record<string, string> = {
+  http2xx: '2xx',
+  http3xx: '3xx',
+  http4xx: '4xx',
+  http5xx: '5xx',
+  httpOther: 'other',
+};
+
+function isStatusClass(status: string | undefined): boolean {
+  return status !== undefined && Object.values(STATUS_CLASSES).includes(status);
+}
+
 /** Was es zu den Eingrenzungen noch aufzuteilen gibt: eine Adresse hat nur ein Land. */
 export function openDimensions(filter: TrafficFilter): Dimension[] {
   return (['backend', 'path', 'ip', 'country', 'status', 'method'] as const).filter((dim) => {
+    // Eine Klasse lässt sich noch in ihre Codes aufteilen.
+    if (dim === 'status' && isStatusClass(filter.status)) return true;
     if (filter[dim]) return false;
     return !(dim === 'country' && filter.ip);
   });
 }
 
 const STATUS_NAMES: Record<string, string> = {
+  '2xx': msgid('Erfolgreich'),
+  '3xx': msgid('Weitergeleitet'),
+  '4xx': msgid('Anfragefehler'),
+  '5xx': msgid('Serverfehler'),
   '-1': msgid('Keine Antwort'),
   '200': msgid('Erfolgreich'),
   '201': msgid('Angelegt'),

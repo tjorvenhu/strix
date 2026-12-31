@@ -1,7 +1,7 @@
 import { headers } from 'next/headers';
 import { requirePasskeys, forwardAuthCookies } from '@/lib/auth/passkeys';
 import { getClientIP } from '@/lib/audit';
-import { rateLimit } from '@/lib/rate-limit';
+import { rateKey, rateLimit } from '@/lib/rate-limit';
 import { ok, handleError, ApiError } from '@/lib/api';
 import { msg } from '@/lib/i18n';
 
@@ -22,7 +22,7 @@ export async function POST(request: Request) {
   try {
     const ip = getClientIP(request);
     if (ip !== 'unknown') {
-      const rl = rateLimit(`passkey-options:${ip}`, 5, 15 * 60 * 1000);
+      const rl = rateLimit(`passkey-options:${rateKey(ip)}`, 5, 15 * 60 * 1000);
       if (!rl.success) throw new ApiError(msg('Zu viele Anmeldeversuche. Bitte warten Sie 15 Minuten.'), 429);
     }
 

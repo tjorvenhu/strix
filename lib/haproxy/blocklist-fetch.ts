@@ -8,12 +8,11 @@
 
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { downloadList } from '../download';
 import { BLOCKLIST_SOURCES, type BlocklistSource } from './blocklist-sources';
 import { blocklistContent, parseBlocklist, readBlocklistHead } from './blocklists';
 import { blocklistFile, type BlocklistId } from './shield';
 
-const TIMEOUT_MS = 30_000;
-const MAX_BYTES = 8 * 1024 * 1024;
 
 export interface BlocklistState {
   id: BlocklistId;
@@ -33,20 +32,12 @@ function sourceOf(id: BlocklistId): BlocklistSource {
   return source;
 }
 
-async function download(url: string): Promise<string> {
-  const res = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT_MS), headers: { 'User-Agent': 'Strix' } });
-  if (!res.ok) throw new Error(`${new URL(url).host} antwortet mit ${res.status}.`);
-  const body = Buffer.from(await res.arrayBuffer());
-  if (body.length > MAX_BYTES) throw new Error(`${new URL(url).host} liefert mehr als ${MAX_BYTES / 1024 / 1024} MB.`);
-  return body.toString('utf8');
-}
-
 /** Holen und schreiben. `true`: es stehen andere Einträge darin als vorher. */
 export async function fetchBlocklist(id: BlocklistId, dir?: string): Promise<boolean> {
   const source = sourceOf(id);
   const file = dir ? path.join(dir, path.posix.basename(blocklistFile(id))) : blocklistFile(id);
   try {
-    const entries = parseBlocklist((await Promise.all(source.urls.map(download))).join('\n'));
+    const entries = parseBlocklist((await Promise.all(source.urls.map(downloadList))).join('\n'));
     if (entries.length < source.min) {
       throw new Error(`${source.label} liefert nur ${entries.length} Einträge, erwartet sind mindestens ${source.min}.`);
     }

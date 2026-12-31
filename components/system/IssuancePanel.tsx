@@ -39,8 +39,8 @@ interface SaveResult {
 
 /**
  * „Zertifikate“, Reiter „Ausstellung“: alles, was bestimmt, wie ein neues Zertifikat
- * entsteht. Art der Installation, Herkunft, DNS-Zugangsdaten und der Kontakt beim
- * ACME-Server standen einmal auf drei Seiten.
+ * entsteht: Art der Installation, Herkunft, DNS-Zugangsdaten und der Kontakt beim
+ * ACME-Server.
  */
 export default function IssuancePanel() {
   const { apiFetch } = useApp();

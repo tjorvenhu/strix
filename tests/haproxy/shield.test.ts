@@ -4,7 +4,6 @@ import { describe, expect, it } from 'vitest';
 import {
   addScope,
   addService,
-
   HaproxyConfigError,
   parseGlobalSettings,
   parseHaproxyConfig,
@@ -24,6 +23,7 @@ import {
   readShieldInput,
   SHIELD_MARKER,
   shieldLines,
+  shieldOutdated,
   validateShield,
   type ShieldSettings,
 } from '@/lib/haproxy/shield';
@@ -76,7 +76,7 @@ describe('Schutzregeln in haproxy.cfg', () => {
     const state = parseShield(today, 'admin_ips')!;
     const block = (lines: string[]) => lines.map((line) => `    ${line}\n`).join('');
     const before = today
-      .replace(block(shieldLines(state, false)), () => block(shieldLines(state, false, 'admin_ips')))
+      .replace(block(shieldLines(state, false)), () => block(shieldLines(state, false, { admin: 'admin_ips' })))
       .replace(`    ${SHIELD_MARKER}`, `    # Admin-IPs\n    acl admin_ips src 192.0.2.7 10.0.0.0/8\n\n    ${SHIELD_MARKER}`);
     expect(before).toContain('if strix_caught !admin_ips');
 
@@ -84,6 +84,46 @@ describe('Schutzregeln in haproxy.cfg', () => {
     expect(read(before)).toEqual(merged);
     // Jeder Vorgang stellt um, auch einer, der die Schutzregeln gar nicht meint.
     expect(settleAdminIps(syncShield(before, context))).toBe(write(BASE, merged));
+  });
+
+  it.each(variants)('erkennt die Fassung bis 0.13.1 und bringt sie mit jedem Vorgang auf die heutige: %s', (_, shield) => {
+    const today = write(BASE, shield);
+    const state = parseShield(today, 'admin_ips')!;
+    const block = (lines: string[]) => lines.map((line) => `    ${line}\n`).join('');
+    const before = today.replace(block(shieldLines(state, false)), () => block(shieldLines(state, false, { admin: null })));
+    expect(before).not.toBe(today);
+    expect(before).toContain('acl strix_shield_free path_beg /.well-known/');
+    expect(read(before)).toEqual(shield);
+    expect(shieldOutdated(before, 'admin_ips')).toBe(true);
+    expect(syncShield(before, context)).toBe(today);
+    expect(shieldOutdated(today, 'admin_ips')).toBe(false);
+    expect(shieldOutdated(BASE, 'admin_ips')).toBe(false);
+  });
+
+  it('nimmt einen freien Pfad nur aus, wenn sich an ihm nichts auflösen lässt', () => {
+    const lines = shieldLines({ ...DEFAULT_SHIELD, probes: 'block', bot: 'always', botKey: KEY, freeHost: null }, false);
+    const patterns = lines
+      .filter((line) => line.startsWith('acl strix_shield_unclear '))
+      .map((line) => ({ twice: line.includes('url_dec,url_dec'), once: line.includes('url_dec'), pattern: line.split(' -- ')[1] }));
+    const unclear = (path: string) =>
+      patterns.some(({ twice, once, pattern }) => {
+        const js = new RegExp(pattern.replaceAll('[[:cntrl:]]', '[\\x00-\\x1f]').replaceAll('\\\\\\\\', '\\\\'), 'i');
+        const decode = (text: string) => text.replace(/%([0-9a-f]{2})/gi, (_, hex: string) => String.fromCharCode(parseInt(hex, 16)));
+        return js.test(twice ? decode(decode(path)) : once ? decode(path) : path);
+      });
+    for (const path of ['/.well-known/../login', '/.well-known/%2e%2e/.env', '/.well-known/%252e%252e/x', '/.well-known/..;/x', '/.well-known/..\\x', '/.well-known/%zz/../x', '/api/sync/../../login']) {
+      expect(unclear(path), path).toBe(true);
+    }
+    for (const path of ['/.well-known/acme-challenge/abc_-1', '/api/hook/gruppe%2Fprojekt', '/.well-known/openid-configuration', '/hook;id=1', '/a/b..c']) {
+      expect(unclear(path), path).toBe(false);
+    }
+    expect(lines).toContain('http-request set-var(txn.strix_free) bool(true) if strix_shield_path !strix_shield_unclear');
+    expect(lines).toContain('http-request set-var(txn.strix_bot_ok) bool(true) if { path_beg /api/sync/ } !strix_shield_unclear');
+  });
+
+  it('lehnt einen freien Pfad mit Anführungszeichen ab', () => {
+    expect(validateShield(settings({ freePaths: ["/it's"] }))).not.toBeNull();
+    expect(validateShield(settings({ freePaths: ['/a;b', '/api/hook'] }))).toBeNull();
   });
 
   it('rührt einen von Hand geänderten Block nicht an', () => {

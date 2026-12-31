@@ -5,11 +5,9 @@ import {
   matchZone,
   isZoneApex,
   recordName,
-  recordFqdn,
   proxyRecordPlan,
   isProxyRecord,
   validateZoneName,
-  isWildcardDomain,
   selectedDnsDomains,
   suggestDomains,
 } from '@/lib/dns/zones';
@@ -42,7 +40,6 @@ describe('zoneCovers', () => {
 
   it('rechnet die Wildcard auf ihre Basis herunter', () => {
     expect(zoneCovers('kunde.example', '*.kunde.example')).toBe(true);
-    expect(isWildcardDomain('*.kunde.example')).toBe(true);
   });
 });
 
@@ -60,15 +57,11 @@ describe('matchZone', () => {
   });
 });
 
-describe('recordName / recordFqdn', () => {
-  it('rechnet zwischen vollem und relativem Namen hin und her', () => {
+describe('recordName', () => {
+  it('macht aus dem vollen Namen den relativen', () => {
     expect(recordName('app.kunde.example', 'kunde.example')).toBe('app');
     expect(recordName('a.b.kunde.example', 'kunde.example')).toBe('a.b');
     expect(recordName('kunde.example', 'kunde.example')).toBe('@');
-    expect(recordFqdn('app', 'kunde.example')).toBe('app.kunde.example');
-    expect(recordFqdn('@', 'kunde.example')).toBe('kunde.example');
-    // Wer den vollen Namen eingibt, bekommt ihn nicht doppelt zurück.
-    expect(recordFqdn('app.kunde.example', 'kunde.example')).toBe('app.kunde.example');
   });
 
   it('erkennt die Zone selbst, auch als Wildcard-Basis', () => {
@@ -82,16 +75,14 @@ describe('proxyRecordPlan', () => {
     const plan = proxyRecordPlan('app.kunde.example', 'kunde.example');
     expect(plan).toEqual({
       type: 'CNAME',
-      name: 'app',
       fqdn: 'app.kunde.example',
       content: 'kunde.example',
       proxied: false,
-      ttl: 1,
     });
   });
 
-  it('trägt die Wildcard als Namen `*`', () => {
-    expect(proxyRecordPlan('*.kunde.example', 'kunde.example')?.name).toBe('*');
+  it('kennt auch die Wildcard', () => {
+    expect(proxyRecordPlan('*.kunde.example', 'kunde.example')?.fqdn).toBe('*.kunde.example');
   });
 
   it('gibt für die Zone selbst nichts zurück — dort steht der A-Eintrag von Hand', () => {

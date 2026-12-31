@@ -41,7 +41,7 @@ export interface CaActor {
 }
 
 /** Ein Ziel, das gegen die Zertifizierungsstelle prüft, mit dem, was ein Link zu ihm braucht. */
-export interface CaUser {
+interface CaUser {
   id: string;
   /** `null`: der Eintrag liegt außerhalb aller Gruppen und hat keine Seite, oder über ihn ist Strix selbst erreichbar. */
   slug: string | null;

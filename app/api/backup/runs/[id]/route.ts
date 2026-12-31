@@ -1,5 +1,5 @@
 import { requireSession } from '@/lib/session';
-import { getDocument } from '@/lib/db';
+import { findDocument } from '@/lib/db';
 import { ok, handleError, ApiError } from '@/lib/api';
 import { msg } from '@/lib/i18n';
 import { BACKUP_RUNS } from '@/lib/backup/settings';
@@ -15,7 +15,7 @@ export async function GET(_request: Request, { params }: Params) {
   try {
     await requireSession();
     const { id } = await params;
-    const run = await getDocument<BackupRun>(BACKUP_RUNS, id).catch(() => null);
+    const run = await findDocument<BackupRun>(BACKUP_RUNS, id);
     if (!run) throw new ApiError(msg('Diesen Lauf gibt es nicht.'), 404);
     return ok({
       $id: run.$id,

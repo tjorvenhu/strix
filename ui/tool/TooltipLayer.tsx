@@ -143,5 +143,3 @@ export function TooltipLayer() {
     document.body
   )
 }
-
-export default TooltipLayer

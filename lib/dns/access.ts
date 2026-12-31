@@ -9,12 +9,11 @@
  *
  * ── Warum die Prüfung so eng ist ──
  *
- * Dieselben Werte gelten für Zertifikate (`lib/haproxy/dns-credentials.ts`), und das
- * legt sie als `KEY='wert'` in `account.conf` ab und liest die Datei als
- * Shell-Skript. Ein Apostroph oder ein Zeilenumbruch darin nähme beim nächsten
- * Lauf jede andere Zugangsdatum mit. Der Nameserver steht zudem in einem
- * Heredoc für `nsupdate`, der Name der Appliance in einer URL für `curl`.
- * Erlaubt ist deshalb je Feld nur, woraus ein solcher Wert besteht.
+ * Dieselben Werte gelten für Zertifikate (`lib/haproxy/dns-credentials.ts`) und
+ * stehen dort als `KEY='wert'` in `account.conf`, im Format von acme.sh. Ein
+ * Apostroph oder ein Zeilenumbruch darin risse die Datei auseinander, samt den
+ * Zugangsdaten jedes anderen Anbieters. Erlaubt ist deshalb je Feld nur, woraus ein
+ * solcher Wert besteht.
  *
  * Rein (nur `lib/i18n`): das Formular im Browser und die Route prüfen mit
  * derselben Funktion.
@@ -28,9 +27,9 @@ import { msg, type Message } from '../i18n/translate';
  */
 export const TSIG_ALGORITHMS = ['hmac-sha256', 'hmac-sha384', 'hmac-sha512'] as const;
 export type TsigAlgorithm = (typeof TSIG_ALGORITHMS)[number];
-export const DEFAULT_TSIG_ALGORITHM: TsigAlgorithm = 'hmac-sha256';
+const DEFAULT_TSIG_ALGORITHM: TsigAlgorithm = 'hmac-sha256';
 
-export function isTsigAlgorithm(value: unknown): value is TsigAlgorithm {
+function isTsigAlgorithm(value: unknown): value is TsigAlgorithm {
   return (TSIG_ALGORITHMS as readonly unknown[]).includes(value);
 }
 
@@ -39,8 +38,7 @@ export const DEFAULT_INFOBLOX_VIEW = 'default';
 
 /**
  * Die Fassung der WAPI, mit der Strix die Appliance anspricht, wenn keine
- * genannt ist. Dieselbe, die acme.sh fest benutzt hat:
- * eine Appliance, an der der Hook arbeitet, kennt sie.
+ * genannt ist. Alt genug, dass jede Appliance sie kennt: acme.sh benutzte sie fest.
  */
 export const DEFAULT_WAPI_VERSION = '2.2.2';
 
@@ -137,7 +135,7 @@ export function rfc2136Access(input: Rfc2136Input): Rfc2136Access {
 }
 
 /**
- * Die Schlüsseldatei, wie `nsupdate -k` sie liest (Form von `tsig-keygen`).
+ * Die Schlüsseldatei neben `account.conf`, in der Form von `tsig-keygen`.
  * Name und Geheimnis sind geprüft: kein Anführungszeichen, kein Zeilenumbruch.
  */
 export function tsigKeyFile(access: Pick<Rfc2136Access, 'keyName' | 'algorithm' | 'secret'>): string {

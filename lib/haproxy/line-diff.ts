@@ -32,7 +32,7 @@ export interface LineDiff {
 }
 
 const MAX_EDITS = 2000;
-export const DIFF_CONTEXT = 3;
+const DIFF_CONTEXT = 3;
 
 /** Die Zeilen eines Textes. Der Umbruch am Ende der Datei ist keine eigene Zeile. */
 export function splitLines(text: string): string[] {

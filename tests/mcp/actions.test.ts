@@ -9,7 +9,7 @@ import { ApiError } from '@/lib/api';
 
 const calls = vi.hoisted(() => ({
   startUpdate: vi.fn(async () => ({ $id: 'run1' })),
-  getDocument: vi.fn(),
+  findDocument: vi.fn(),
   logAudit: vi.fn(async () => undefined),
   getSettings: vi.fn(async (): Promise<Record<string, unknown>> => ({})),
   updateSettings: vi.fn(),
@@ -20,7 +20,7 @@ const calls = vi.hoisted(() => ({
   removeUploadedCertificate: vi.fn(),
 }));
 
-vi.mock('@/lib/db', () => ({ getDocument: calls.getDocument }));
+vi.mock('@/lib/db', () => ({ findDocument: calls.findDocument }));
 vi.mock('@/lib/audit', () => ({ logAudit: calls.logAudit }));
 vi.mock('@/lib/updates/apply', () => ({ startUpdate: calls.startUpdate, listUpdateRuns: vi.fn(async () => []) }));
 vi.mock('@/lib/updates/check', () => ({
@@ -87,7 +87,7 @@ describe('Updates', () => {
   });
 
   it('liest einen Lauf mit übersetztem Fehler und Protokolltext', async () => {
-    calls.getDocument.mockResolvedValueOnce({
+    calls.findDocument.mockResolvedValueOnce({
       $id: 'run1',
       component: 'haproxy',
       status: 'error',
@@ -106,8 +106,13 @@ describe('Updates', () => {
   });
 
   it('meldet einen unbekannten Lauf mit 404', async () => {
-    calls.getDocument.mockRejectedValueOnce(new Error('not found'));
+    calls.findDocument.mockResolvedValueOnce(null);
     expect((await rejection(getUpdateRun('nope', (t) => t))).status).toBe(404);
+  });
+
+  it('macht aus einer Datenbank, die nicht antwortet, kein „gibt es nicht“', async () => {
+    calls.findDocument.mockRejectedValueOnce(new Error('Verbindung weg'));
+    await expect(getUpdateRun('run1', (t) => t)).rejects.toThrow('Verbindung weg');
   });
 });
 

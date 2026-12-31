@@ -31,7 +31,7 @@ import type {
 /** Die Gruppe und das Ziel, die der Assistent anlegt. */
 export const SETUP_SCOPE = 'STRIX';
 export const SETUP_SERVICE_ID = 'strix';
-export const DEFAULT_LISTEN_PORT = 7080;
+const DEFAULT_LISTEN_PORT = 7080;
 
 export type SetupChoices = Pick<
   SetupState,
@@ -157,8 +157,8 @@ export function setupPath(
 /**
  * Der erste Schritt, der noch nicht beantwortet ist.
  *
- * Eine Antwort zählt nur, solange sie zur Lage passt: ein gewählter Anbieter nur, solange
- * sein DNS-Anbieter noch eingerichtet ist, eine übersprungene Adresse nur öffentlich.
+ * Eine Antwort zählt nur, solange sie zur Lage passt: ein gewählter DNS-Anbieter nur,
+ * solange er noch eingerichtet ist, eine übersprungene Adresse nur öffentlich.
  * Sind die Hooks unbekannt, wird die gespeicherte Antwort geglaubt: das Ausführen prüft
  * sie ohnehin noch einmal.
  */
@@ -418,7 +418,6 @@ export const STAGE_LABELS: Record<SetupStageKey, string> = {
   dns: msgid('DNS-Zugangsdaten prüfen'),
   scope: msgid('HAProxy vorbereiten'),
   certificate: msgid('Zertifikat ausstellen'),
-
   service: msgid('Strix unter der Adresse einrichten'),
   publicUrl: msgid('Adresse übernehmen'),
 };
@@ -441,7 +440,6 @@ export function executionPlan(
     ...(overDns ? (['dns'] as const) : []),
     'scope',
     'certificate',
-
     'service',
     'publicUrl',
   ];

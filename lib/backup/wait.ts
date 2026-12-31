@@ -9,7 +9,7 @@
 import { ApiError } from '../api';
 
 /** Ein Abbild über eine langsame Leitung und die Frist der Übergabe passen hinein. */
-export const WAIT_FOR_OTHERS_MS = 60 * 60_000;
+const WAIT_FOR_OTHERS_MS = 60 * 60_000;
 const LOOK_AGAIN_MS = 5000;
 
 export interface WaitOptions {

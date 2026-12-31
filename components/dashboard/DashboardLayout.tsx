@@ -9,10 +9,8 @@ import { Overlay } from '@/ui/tool/Overlay';
  * Die Übersicht in Bereichen, die sich auf- und zuklappen, umsortieren und
  * ausblenden lassen.
  *
- * Mit der Zeit kamen weitere Kennzahlen und Karten dazu, und eine Seite, auf
- * der alles untereinander steht, liest niemand mehr bis unten. Wer Strix vor
- * allem für Zertifikate öffnet, holt sie nach oben; wer TCP-Weiterleitungen
- * nicht nutzt, klappt den Bereich zu. Gespeichert wird im Browser
+ * Wer Strix vor allem für Zertifikate öffnet, holt sie nach oben, wer
+ * TCP-Weiterleitungen nicht nutzt, klappt den Bereich zu. Gespeichert wird im Browser
  * (`localStorage`): die Anordnung ist eine Vorliebe am Arbeitsplatz und kein
  * Teil der Installation. Ein Bereich, den eine neue Fassung dazubringt,
  * erscheint an seiner Stelle der Vorgabe.
@@ -20,7 +18,7 @@ import { Overlay } from '@/ui/tool/Overlay';
 
 const STORAGE_KEY = 'strix-dashboard-layout-v1';
 
-export interface DashLayout<K extends string> {
+interface DashLayout<K extends string> {
   order: K[];
   hidden: K[];
   collapsed: K[];
@@ -76,18 +74,14 @@ export function useDashboardLayout<K extends string>(defaults: readonly K[]) {
 /** Ein Bereich mit Überschrift. Zugeklappt bleibt nur die Überschrift stehen. */
 export function DashSection({
   title,
-  icon,
   collapsed,
   onToggle,
-  tools,
   headless = false,
   children,
 }: {
   title: string;
-  icon?: ReactNode;
   collapsed: boolean;
   onToggle: () => void;
-  tools?: ReactNode;
   /** Die Karten darin tragen eigene Titel: die Überschrift steht dann nur zugeklappt da. */
   headless?: boolean;
   children: ReactNode;
@@ -104,10 +98,8 @@ export function DashSection({
       <div className="dash-section-head">
         <button type="button" className="dash-section-title" onClick={onToggle} aria-expanded={!collapsed}>
           <ChevronRight size={14} />
-          {icon}
           {title}
         </button>
-        {tools && <span className="dash-section-tools">{tools}</span>}
       </div>
       {!collapsed && <div data-fold>{children}</div>}
     </section>
@@ -118,31 +110,23 @@ export function DashSection({
 export function LayoutDialog<K extends string>({
   layout,
   labels,
-  unavailable = [],
   onChange,
   onReset,
   onClose,
 }: {
   layout: DashLayout<K>;
   labels: Record<K, string>;
-  /** Bereiche, die es auf dieser Installation nicht gibt. */
-  unavailable?: K[];
   onChange: (next: DashLayout<K>) => void;
   onReset: () => void;
   onClose: () => void;
 }) {
   const { t } = useT();
 
-  // Gerechnet wird auf dem, was dasteht: ein Tausch mit einem Bereich, den es
-  // hier nicht gibt, änderte in der Liste nichts.
-  const visible = layout.order.filter((key) => !unavailable.includes(key));
-
   function move(key: K, by: -1 | 1) {
-    const neighbour = visible[visible.indexOf(key) + by];
-    if (neighbour === undefined) return;
     const order = [...layout.order];
     const from = order.indexOf(key);
-    const to = order.indexOf(neighbour);
+    const to = from + by;
+    if (to < 0 || to >= order.length) return;
     [order[from], order[to]] = [order[to], order[from]];
     onChange({ ...layout, order });
   }
@@ -153,7 +137,7 @@ export function LayoutDialog<K extends string>({
   }
 
   return (
-    <Overlay onClick={(e) => e.target === e.currentTarget && onClose()}>
+    <Overlay onDismiss={onClose}>
       <div className="modal">
         <div className="modal-header">
           <h2 className="modal-title">{t('Übersicht anpassen')}</h2>
@@ -164,7 +148,7 @@ export function LayoutDialog<K extends string>({
         <div className="modal-body">
           <p className="form-hint">{t('Reihenfolge und sichtbare Bereiche gelten für diesen Browser.')}</p>
           <div className="dash-layout-list">
-            {visible.map((key, index) => (
+            {layout.order.map((key, index) => (
               <div key={key} className="dash-layout-row">
                 <label className="toggle-switch">
                   <input
@@ -190,7 +174,7 @@ export function LayoutDialog<K extends string>({
                   type="button"
                   className="btn btn-ghost btn-icon btn-sm"
                   onClick={() => move(key, 1)}
-                  disabled={index === visible.length - 1}
+                  disabled={index === layout.order.length - 1}
                   aria-label={t('Nach unten')}
                   data-tooltip={t('Nach unten')}
                 >

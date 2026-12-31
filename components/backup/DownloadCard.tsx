@@ -50,7 +50,7 @@ export function DownloadBackupDialog({
   }
 
   return (
-    <Overlay onClick={(event) => event.target === event.currentTarget && !busy && onClose()}>
+    <Overlay onDismiss={() => !busy && onClose()}>
       <div className="modal">
         <div className="modal-header">
           <h2 className="modal-title">{t(standalone ? 'HAProxy herunterladen' : 'Sicherung herunterladen')}</h2>

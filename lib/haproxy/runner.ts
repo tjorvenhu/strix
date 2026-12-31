@@ -5,8 +5,7 @@
  *
  * Anlegen dauert. Zwischen dem Klick auf „Anlegen" und dem Reload liegen eine
  * Zertifikatsausstellung bei Let's Encrypt, ein `haproxy -c` und ein
- * Reload — in der Praxis Minuten, im schlechten Fall bis zum Timeout von fünf
- * Minuten allein für das Zertifikat. Ein Dialog, der so lange auf die Antwort
+ * Reload: in der Praxis Minuten. Ein Dialog, der so lange auf die Antwort
  * der Route wartet, hängt genau diese Zeit mit einem Spinner fest: nichts
  * anderes geht in der Oberfläche, und ein Reload der Seite bedeutet, das
  * Ergebnis nie zu sehen.
@@ -374,8 +373,8 @@ export async function startHaproxyRun(opts: RunOptions): Promise<HaproxyRun> {
    * nie einen Eintrag angefasst.
    */
   let prefix: ProvisionStep[] = [];
-  /** Was zuletzt in der Zeile stand. Wirft der Vorgang (etwa Strix nach fünf
-   *  Minuten), bleiben diese Schritte samt Ausgabe stehen, statt zu verschwinden. */
+  /** Was zuletzt in der Zeile stand. Wirft der Vorgang (etwa bei einem
+   *  Zeitlimit), bleiben diese Schritte samt Ausgabe stehen, statt zu verschwinden. */
   let reported: ProvisionStep[] = [];
 
   const reporter: ProvisionReporter = {

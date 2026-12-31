@@ -4,6 +4,8 @@ import {
   parseHaproxyConfig,
   addService,
   removeService,
+  replaceService,
+  isValidSourceAddress,
   findDomainConflict,
   validateCreateInput,
   renderBackendBlock,
@@ -582,5 +584,79 @@ describe('Ein Ziel mit genauer Domain und eigener Wildcard', () => {
     );
     expect(parseHaproxyConfig(text).find((s) => s.id === 'neu')?.shadowedBy).toBeNull();
     expect(parseHaproxyConfig(text).find((s) => s.id === 'wild')?.shadowedBy).toBeNull();
+  });
+});
+
+const PLAIN = {
+  scope: 'KUNDEN', servers: [{ name: 's1', target: '10.10.0.9:80', weight: null }], redirect: null, routes: [], balance: null, sticky: false,
+  lockedDomains: [], passwordLock: null, responseHeaders: [], requestHeaders: [], tunnel: false, healthcheck: false, backendTls: 'off',
+};
+
+describe('lockedBy: die Sperre einer Wildcard trifft auch genaue Domains darunter', () => {
+  const read = (text: string) => Object.fromEntries(parseHaproxyConfig(text).map((service) => [service.id, service.lockedBy]));
+  const target = (id: string, domains: string[], extra: object = {}): CreateServiceInput =>
+    ({ ...PLAIN, id, domains, ...extra }) as CreateServiceInput;
+  const ips = { allowedIps: ['10.0.0.0/8'] };
+
+  it('nennt das Ziel, dessen gesperrte Wildcard ein offenes trifft, an dem offenen', () => {
+    const text = [
+      target('w_alles', ['*.lock.example'], { lockedDomains: ['*.lock.example'], ...ips }),
+      target('w_offen', ['app.lock.example']),
+      target('w_tiefer', ['*.app.lock.example']),
+      target('w_fremd', ['lock.example', 'app.andere.example']),
+    ].reduce(addService, CONFIG);
+    expect(read(text)).toMatchObject({ w_alles: [], w_offen: ['w_alles'], w_tiefer: ['w_alles'], w_fremd: [] });
+  });
+
+  it('zählt nur, was an der Wildcard wirklich gesperrt ist', () => {
+    const text = [
+      target('w_teil', ['*.lock.example'], { lockedDomains: ['intern.lock.example'], ...ips }),
+      target('w_offen', ['app.lock.example']),
+    ].reduce(addService, CONFIG);
+    expect(read(text)).toMatchObject({ w_offen: [] });
+  });
+
+  it('lässt ein Ziel aus, dessen eigene Anmeldung auch für die Wildcard gilt', () => {
+    const userLock = { users: ['u1'], key: 'QUJDREVGR0hJSktMTU5PUFFSU1Q=' };
+    const text = [
+      target('w_alles', ['*.lock.example'], { lockedDomains: ['*.lock.example'], userLock }),
+      target('w_eigen', ['app.lock.example'], { lockedDomains: ['app.lock.example'], userLock }),
+      target('w_adressen', ['nas.lock.example'], { lockedDomains: ['nas.lock.example'], ...ips }),
+    ].reduce(addService, CONFIG);
+    expect(read(text)).toMatchObject({ w_eigen: [], w_adressen: ['w_alles'] });
+  });
+});
+
+describe('Namen, die Strix selbst benutzt', () => {
+  const find = (text: string, id: string) => parseHaproxyConfig(text).find((service) => service.id === id)!;
+  const target = (id: string, routes: object[] = []) =>
+    ({ ...PLAIN, id, domains: ['reserviert.example'], routes }) as CreateServiceInput;
+  const rule = { name: 'login', paths: ['/login'], servers: [{ name: 's1', target: '10.0.0.9:80' }], check: false, backendTls: 'off' };
+
+  it('lehnt sie an einem neuen Ziel ab, auch zusammengesetzt aus Kennung und Pfad-Regel', () => {
+    for (const id of ['strix_login', 'strix_bans', 'strix_watch', 'strix_caught']) {
+      expect(() => addService(CONFIG, target(id)), id).toThrow(/benutzt Strix selbst/);
+    }
+    expect(() => addService(CONFIG, target('strix', [rule]))).toThrow(/benutzt Strix selbst/);
+    expect(() => addService(CONFIG, target('strix_example_org'))).not.toThrow();
+  });
+
+  it('lässt ein Ziel, das schon so heißt, lesen und ändern', () => {
+    const text = addService(CONFIG, target('platzhalter')).replaceAll('platzhalter', 'strix_bans');
+    expect(find(text, 'strix_bans').domains).toEqual(['reserviert.example']);
+    const changed = replaceService(text, 'strix_bans', { ...target('strix_bans'), tunnel: true });
+    expect(find(changed, 'strix_bans').tunnel).toBe(true);
+    expect(() => replaceService(changed, 'strix_bans', target('strix_login'))).toThrow(/benutzt Strix selbst/);
+  });
+});
+
+describe('isValidSourceAddress', () => {
+  it('nimmt nur, was HAProxy als Adresse liest', () => {
+    for (const good of ['10.0.0.1', '10.0.0.0/8', '::1', '2001:db8::/32', 'fe80::1', '1:2:3:4:5:6:7:8']) {
+      expect(isValidSourceAddress(good), good).toBe(true);
+    }
+    for (const bad of ['1:2', ':::::', '::1::', '12345::', '2001:db8::/129', '1:2:3:4:5:6:7:8:9', '10.0.0.256']) {
+      expect(isValidSourceAddress(bad), bad).toBe(false);
+    }
   });
 });

@@ -38,5 +38,3 @@ export function LanguageSwitch() {
     </div>
   )
 }
-
-export default LanguageSwitch

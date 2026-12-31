@@ -395,10 +395,6 @@
   color: var(--text);
 }
 
-.shell-nav__item--parent {
-  padding-right: 2.75rem;
-}
-
 /* Die Fläche des aktiven Eintrags trägt `.shell-nav__pill`, damit sie beim Wechsel
    gleiten kann (ShellSidebarPanel). Der Eintrag selbst liegt darüber. */
 .shell-nav__pill {
@@ -426,33 +422,6 @@
   hyphens: auto;
 }
 
-.shell-nav__toggle {
-  position: absolute;
-  right: 0.25rem;
-  display: grid;
-  place-items: center;
-  width: 2rem;
-  height: 2rem;
-  border: none;
-  border-radius: var(--radius);
-  background: none;
-  color: var(--text-secondary);
-  cursor: pointer;
-}
-
-.shell-nav__toggle:hover {
-  color: var(--text);
-}
-
-.shell-nav__toggle svg {
-  transform: rotate(-90deg);
-  transition: transform 200ms var(--shell-ease);
-}
-
-.shell-nav__toggle[aria-expanded="true"] svg {
-  transform: none;
-}
-
 .shell-count {
   display: inline-grid;
   place-items: center;
@@ -476,13 +445,44 @@
 }
 
 /* Ab 1024 px schmal: nur Symbole, der Name steht im Tooltip (`title`).
-   Der Wechsel ist eine Bewegung: die Leiste ändert ihre Breite, die Namen blenden aus, die
-   Überschriften klappen ein, und jedes Symbol gleitet an seinen Platz. Deshalb steht hier nichts
-   auf `position: absolute`, was sich nicht bewegen könnte, und kein Name bricht dabei um. */
+   Die Leiste selbst bleibt so breit, wie sie ist, und der Inhalt schiebt sich darüber. Er bekommt
+   seine neue Breite in einem Schritt und gleitet dann als Ganzes (`ShellSidebar.tsx`): eine Breite,
+   die sich Bild für Bild ändert, ordnete jedes Mal die ganze Seite neu an, samt allen Diagrammen. */
 @media (min-width: 1024px) {
+  .app-shell:has(.app-shell__sidebar) {
+    grid-template-columns: var(--shell-sidebar-width) minmax(0, 1fr);
+  }
+
+  .app-shell:has(.app-shell__sidebar--narrow) {
+    grid-template-columns: var(--shell-sidebar-narrow) minmax(0, 1fr);
+  }
+
   .app-shell__sidebar {
     --narrow-inner: calc(var(--shell-sidebar-narrow) - 1px);
-    transition: width var(--shell-slow) var(--shell-ease);
+    z-index: auto;
+    contain: layout;
+    border-right: 0;
+  }
+
+  /* Ohne `z-index`: ein eigener Stapel hielte Fenster aus der Seite unter der Kopfzeile. */
+  .app-shell__sidebar ~ .app-shell__panel {
+    position: relative;
+    background: var(--bg);
+    box-shadow: -1px 0 0 var(--border);
+  }
+
+  .app-shell__sidebar .shell-nav__row,
+  .app-shell__sidebar .shell-sidebar__footer {
+    width: 100%;
+    transition: width var(--shell-slow) var(--shell-ease), padding var(--shell-slow) var(--shell-ease);
+  }
+
+  .app-shell__sidebar--narrow .shell-nav__row {
+    width: calc(var(--narrow-inner) - 1.25rem);
+  }
+
+  .app-shell__sidebar--narrow .shell-sidebar__footer {
+    width: var(--narrow-inner);
   }
 
   .app-shell__sidebar .shell-nav__label,
@@ -495,12 +495,8 @@
 
   /* Drei Klassen, weil die Regel für alles Drückbare in `motion.css` zwei zählt und später kommt. */
   .app-shell .app-shell__sidebar .shell-nav__heading {
-    height: 1.875rem;
-    min-height: 0;
-    overflow: hidden;
     white-space: nowrap;
     transition:
-      height var(--shell-slow) var(--shell-ease),
       opacity var(--shell-base) var(--shell-ease),
       color var(--shell-fast),
       scale var(--shell-base) var(--shell-ease);
@@ -514,16 +510,8 @@
       scale var(--shell-base) var(--shell-ease);
   }
 
-  .app-shell__sidebar .shell-sidebar__footer {
-    transition: padding var(--shell-slow) var(--shell-ease);
-  }
-
   .shell-sidebar__collapse svg {
     transition: transform var(--shell-slow) var(--shell-ease);
-  }
-
-  .app-shell__sidebar--narrow {
-    width: var(--shell-sidebar-narrow);
   }
 
   .app-shell__sidebar--narrow .shell-nav__label,
@@ -531,9 +519,9 @@
     opacity: 0;
   }
 
-  /* Ohne Überschrift lässt sich nichts zuklappen: alles steht offen, und der Knopf ist nicht erreichbar. */
+  /* Ohne Überschrift lässt sich nichts zuklappen: alles steht offen, und der Knopf ist nicht erreichbar.
+     Sein Platz bleibt: die Symbole behalten ihre Höhe, und die Gruppen sind noch zu erkennen. */
   .app-shell .app-shell__sidebar--narrow .shell-nav__heading {
-    height: 0;
     opacity: 0;
     visibility: hidden;
   }
@@ -567,10 +555,9 @@
   }
 }
 
-/* Unterseiten und Gruppen klappen auf und zu: die Zeile wächst von 0fr auf 1fr, der
+/* Gruppen klappen auf und zu: die Zeile wächst von 0fr auf 1fr, der
    Inhalt blendet dabei ein. Eingeklappt ist der Block unsichtbar und per `inert` nicht
    erreichbar. */
-.shell-subnav-wrap,
 .shell-nav__fold {
   display: grid;
   grid-template-rows: 0fr;
@@ -582,7 +569,6 @@
     visibility 0s var(--shell-base);
 }
 
-.shell-subnav-wrap--open,
 .shell-nav__fold--open {
   grid-template-rows: 1fr;
   opacity: 1;
@@ -592,75 +578,9 @@
     opacity var(--shell-base) var(--shell-ease);
 }
 
-.shell-subnav-clip,
 .shell-nav__clip {
   min-height: 0;
   overflow: hidden;
-}
-
-.shell-subnav {
-  display: flex;
-  flex-direction: column;
-  margin: 0.375rem 0 0.25rem 1.4375rem;
-  padding: 0;
-  list-style: none;
-}
-
-/* Ring nach innen: die aufklappende Liste schneidet alles außerhalb ab. */
-.shell-subnav__item:focus-visible {
-  outline-offset: -2px;
-}
-
-.shell-subnav__entry {
-  position: relative;
-  padding-left: 0.75rem;
-}
-
-.shell-subnav__entry::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 0;
-  width: 1px;
-  background: color-mix(in srgb, var(--border-strong) 35%, transparent);
-}
-
-/* Die Marke auf der Linie trägt den Kontrast der aktuellen Seite. */
-.shell-subnav__entry--active::after {
-  content: "";
-  position: absolute;
-  top: 0.5rem;
-  bottom: 0.5rem;
-  left: -1px;
-  width: 3px;
-  border-radius: var(--radius-full);
-  background: var(--primary);
-}
-
-.shell-subnav__item {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  min-height: 2.25rem;
-  margin: 1px 0;
-  padding: 0.375rem 0.875rem;
-  border-radius: var(--radius-full);
-  color: var(--text);
-  font-size: 0.875rem;
-  line-height: 1.25;
-  text-decoration: none;
-  transition: background-color var(--shell-fast);
-}
-
-.shell-subnav__item:hover {
-  background: var(--surface);
-  color: var(--text);
-}
-
-.shell-subnav__item--active {
-  background: var(--surface);
-  box-shadow: 0 0 0 1px var(--border);
 }
 
 /* ── Menü am Auslöser ── */
@@ -686,10 +606,6 @@
   background: var(--surface-raised);
   box-shadow: var(--shadow-overlay);
   animation: shell-pop-in 200ms var(--shell-ease);
-}
-
-.shell-menu__panel--wide {
-  width: min(24rem, calc(100vw - 2rem));
 }
 
 @keyframes shell-pop-in {
@@ -742,6 +658,12 @@
 
 .shell-menu__item svg {
   flex-shrink: 0;
+}
+
+/* Der Haken an der gewählten Möglichkeit. */
+.shell-menu__item .shell-menu__check {
+  margin-left: auto;
+  color: var(--accent);
 }
 
 .shell-menu__item:is(:hover, :focus-visible) {
@@ -932,12 +854,19 @@
 
   .shell-topbar { gap: 0.25rem; padding-right: 0.5rem; }
   .shell-topbar__end { gap: 0.25rem; margin-left: 0; }
+
+  /* Mit einer Marke am Logo reicht der Platz nicht. Die Sprache steht auch unter „Konto“. */
+  .shell-topbar:has(.brand-pill) .shell-language { display: none; }
+}
+
+@media (max-width: 359px) {
+  .shell-language { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .app-shell__sidebar,
   .app-shell__sidebar--open,
-  .app-shell .app-shell__sidebar :is(.shell-nav__label, .shell-nav__heading, .shell-nav__item, .shell-nav__fold, .shell-sidebar__version, .shell-sidebar__footer),
+  .app-shell .app-shell__sidebar :is(.shell-nav__label, .shell-nav__heading, .shell-nav__row, .shell-nav__item, .shell-nav__fold, .shell-sidebar__version, .shell-sidebar__footer),
   .shell-sidebar__collapse svg {
     transition: none;
   }

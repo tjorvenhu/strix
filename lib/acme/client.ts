@@ -6,7 +6,7 @@
  * Jede Anfrage ist mit dem Schlüssel des Kontos unterschrieben und trägt eine Einmalzahl.
  *
  * Kennt weder Dateien noch DNS noch HAProxy: wie bewiesen wird, bringt der Aufrufer mit
- * (`Solver`). Die Verbindung auch, damit `tests/acme/client.test.ts` einen Server nachstellt.
+ * (`Solver`). Die Verbindung auch: gegen einen echten Server prüft `pnpm acme:verify`.
  */
 
 import { createHash, createHmac, createPublicKey, sign, type KeyObject } from 'node:crypto';
@@ -26,7 +26,7 @@ export class AcmeError extends Error {
   }
 }
 
-export interface Challenge {
+interface Challenge {
   type: string;
   url: string;
   token: string;
@@ -88,12 +88,12 @@ const NAMES: Record<string, { alg: string; hash: string }> = {
 };
 
 /** Der öffentliche Teil als JWK, mit genau den Feldern, die der Fingerabdruck zählt, in ihrer Reihenfolge. */
-export function publicJwk(key: KeyObject): Record<string, string> {
+function publicJwk(key: KeyObject): Record<string, string> {
   const jwk = createPublicKey(key).export({ format: 'jwk' }) as Record<string, string>;
   return jwk.kty === 'RSA' ? { e: jwk.e, kty: 'RSA', n: jwk.n } : { crv: jwk.crv, kty: 'EC', x: jwk.x, y: jwk.y };
 }
 
-export function thumbprint(key: KeyObject): string {
+function thumbprint(key: KeyObject): string {
   return createHash('sha256').update(JSON.stringify(publicJwk(key))).digest('base64url');
 }
 

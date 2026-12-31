@@ -1,9 +1,10 @@
 import { isAPIError } from 'better-auth/api';
 import { auth } from '@/lib/auth/config';
+import { sessionsChanged } from '@/lib/auth/session-cache';
 import { logAudit, getClientIP } from '@/lib/audit';
-import { rateLimit } from '@/lib/rate-limit';
+import { rateKey, rateLimit } from '@/lib/rate-limit';
 import { validatePassword } from '@/lib/validation';
-import { ok, handleError, jsonBody, ApiError } from '@/lib/api';
+import { ok, handleError, publicJsonBody, ApiError } from '@/lib/api';
 import { msg } from '@/lib/i18n';
 import { assertDataWritable } from '@/lib/sync/role';
 
@@ -27,12 +28,12 @@ export async function POST(request: Request) {
   try {
     const ip = getClientIP(request);
     if (ip !== 'unknown') {
-      const rl = rateLimit(`reset-password:${ip}`, 5, 15 * 60 * 1000);
+      const rl = rateLimit(`reset-password:${rateKey(ip)}`, 5, 15 * 60 * 1000);
       if (!rl.success) throw new ApiError(msg('Zu viele Versuche. Bitte warten Sie 15 Minuten.'), 429);
     }
     await assertDataWritable('accounts');
 
-    const { token, newPassword } = await jsonBody<{ token?: unknown; newPassword?: unknown }>(request);
+    const { token, newPassword } = await publicJsonBody<{ token?: unknown; newPassword?: unknown }>(request);
     if (typeof token !== 'string' || typeof newPassword !== 'string' || !token || !newPassword) {
       throw new ApiError(msg('Der Link und das neue Passwort sind erforderlich.'));
     }
@@ -50,6 +51,7 @@ export async function POST(request: Request) {
       });
 
     if (!reset) throw new ApiError(INVALID);
+    sessionsChanged();
 
     // Ohne Konto im Eintrag: `resetPassword` nennt es nicht, und der Token ist
     // an dieser Stelle schon verbraucht.

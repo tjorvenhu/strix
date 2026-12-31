@@ -2,7 +2,7 @@ import { onlyOnce } from '@/lib/answers';
 import { requireSession, requireCsrf } from '@/lib/session';
 import { ok, handleError, jsonBody, ApiError } from '@/lib/api';
 import { logAudit, getClientIP } from '@/lib/audit';
-import { getProxyServer, type ProvisionStep } from '@/lib/haproxy/provision';
+import { type ProvisionStep } from '@/lib/haproxy/provision';
 import { applyPageDesign } from '@/lib/haproxy/page-design-apply';
 import { loadPageBrand, loadPageDesign, savePageDesign } from '@/lib/haproxy/page-design-store';
 import { activeBrand } from '@/lib/haproxy/page-brand';
@@ -16,7 +16,7 @@ import {
 } from '@/lib/haproxy/page-design';
 import { designSizeError } from '@/lib/haproxy/design-pages';
 import type { ErrorPageEntry } from '@/lib/haproxy/error-pages';
-import { LOCAL_SERVER_ID } from '@/lib/helpers';
+import { getServer, LOCAL_SERVER_ID } from '@/lib/helpers';
 import { msgid, type Locale } from '@/lib/i18n';
 import { getLocale } from '@/lib/i18n/server';
 import type { Server } from '@/lib/types';
@@ -159,7 +159,7 @@ export const PUT = onlyOnce(async (request: Request) => {
     const tooLarge = designSizeError(parsed.design, locale, await loadPageBrand());
     if (tooLarge) throw new ApiError(tooLarge);
 
-    const server = await getProxyServer(body.serverId || LOCAL_SERVER_ID);
+    const server = await getServer(body.serverId || LOCAL_SERVER_ID);
     const result = await deliver(server, await savePageDesign(parsed.design), locale);
 
     await audit(request, session, server, result);
@@ -175,7 +175,7 @@ export const DELETE = onlyOnce(async (request: Request) => {
     await requireCsrf(request);
     const session = await requireSession();
 
-    const server = await getProxyServer(LOCAL_SERVER_ID);
+    const server = await getServer(LOCAL_SERVER_ID);
     const result = await deliver(server, await savePageDesign(defaultPageDesign()), await getLocale());
 
     await audit(request, session, server, result);

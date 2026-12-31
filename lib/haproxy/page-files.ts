@@ -22,7 +22,7 @@ interface PageFileRow {
   writtenAt: string;
 }
 
-export function pageFileDigest(content: string): string {
+function pageFileDigest(content: string): string {
   return createHash('sha256').update(content, 'utf8').digest('hex');
 }
 

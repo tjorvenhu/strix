@@ -227,6 +227,17 @@ function fail(message: string): never {
 
 const MAX_ROWS = 5000;
 const MAX_TEXT = 64 * 1024;
+/** Zugangsdaten einer Zone: bei Infoblox geht ein CA-Zertifikat mit, das allein 64 KB haben darf. */
+const MAX_ACCESS = 256 * 1024;
+
+/**
+ * So viel nimmt ein Folgeknoten von Name und Beschreibung eines API-Keys an, seit es
+ * den Abgleich gibt. Beim Anlegen darf beides länger sein. Der Hauptknoten kürzt es
+ * deshalb beim Einsammeln: eine lange Beschreibung lehnte sonst das ganze Paket ab,
+ * samt Konfiguration und Zertifikaten.
+ */
+export const TOKEN_NAME_MAX = 200;
+export const TOKEN_DESCRIPTION_MAX = 2000;
 
 type Row = Record<string, unknown>;
 
@@ -396,7 +407,7 @@ export function parseSyncData(value: unknown): SyncData {
     provider: textOrNull(row, 'provider', 'DNS-Zone', 50),
     name: text(row, 'name', 'DNS-Zone', 255),
     zoneId: text(row, 'zoneId', 'DNS-Zone', 500),
-    access: textOrNull(row, 'access', 'DNS-Zone'),
+    access: textOrNull(row, 'access', 'DNS-Zone', MAX_ACCESS),
   }));
   unique(dnsZones.map((zone) => zone.id), 'DNS-Zonen');
   unique(dnsZones.map((zone) => zone.name), 'DNS-Zonen');
@@ -406,15 +417,15 @@ export function parseSyncData(value: unknown): SyncData {
     if (!/^[0-9a-f]{64}$/.test(tokenHash)) fail('API-Key: der Hash hat nicht die erwartete Form.');
     return {
       id: text(row, 'id', 'API-Key', 200),
-      name: text(row, 'name', 'API-Key', 200),
+      name: text(row, 'name', 'API-Key', TOKEN_NAME_MAX),
       tokenHash,
       prefix: text(row, 'prefix', 'API-Key', 40),
-      description: textOrNull(row, 'description', 'API-Key', 2000),
+      description: textOrNull(row, 'description', 'API-Key', TOKEN_DESCRIPTION_MAX),
       createdBy: textOrNull(row, 'createdBy', 'API-Key', 320),
       revokedAt: textOrNull(row, 'revokedAt', 'API-Key', 64),
       scopes: textOrNull(row, 'scopes', 'API-Key', 2000),
       areas: textOrNull(row, 'areas', 'API-Key', 2000),
-      allowedIps: textOrNull(row, 'allowedIps', 'API-Key', 8000),
+      allowedIps: textOrNull(row, 'allowedIps', 'API-Key'),
     };
   });
   unique(serviceTokens.map((token) => token.id), 'API-Keys');

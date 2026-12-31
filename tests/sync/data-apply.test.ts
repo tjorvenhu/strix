@@ -197,7 +197,7 @@ suite('der Datenteil gegen Postgres', () => {
 
     const result = await apply.applyData(data.parseSyncData(JSON.parse(JSON.stringify(primary))));
     expect(result.steps.filter((step) => !step.ok)).toEqual([]);
-    expect(result).toMatchObject({ ok: true, dbOk: true });
+    expect(result).toMatchObject({ ok: true });
     expect(result.steps.map((step) => step.label)).toEqual(['Einstellungen übernommen', 'Kanäle übernommen', 'Konten übernommen', 'DNS-Zonen übernommen', 'API-Keys übernommen']);
     expect(result.steps[1].detail).toBe('1 Kanal, 2 geändert');
     expect(result.steps[2].detail).toBe('2 Konten, 1 entfernt, 1 Passwort geändert, 2 zweite Faktoren geändert');
@@ -220,7 +220,7 @@ suite('der Datenteil gegen Postgres', () => {
     // Die Geheimnisse sind mit dem Schlüssel dieses Knotens lesbar.
     const twoFactorRows = await db.listAll<import('@/lib/types').TwoFactorConfig>(types.COLLECTIONS.TWO_FACTOR);
     expect(twoFactorRows).toHaveLength(1);
-    expect(await twoFactor.get2FASecret(ada)).toBe(TOTP_SECRET);
+    expect(crypto.decrypt((await twoFactor.get2FAConfig(ada))!.secret)).toBe(TOTP_SECRET);
     expect(await twoFactor.has2FAEnabled(ada)).toBe(true);
     const saved = await settings.getSettings();
     expect(saved).toMatchObject({ exposure: 'internal', notifyRecipients: ['ops@example.org'], autoUpdateTime: '03:30' });
@@ -271,7 +271,7 @@ suite('der Datenteil gegen Postgres', () => {
     const twoFactor = await import('@/lib/two-factor');
     // Eingeschaltet und nicht lesbar heißt ausgesperrt, nicht „kein zweiter Faktor".
     expect(await twoFactor.has2FAEnabled(ada)).toBe(true);
-    expect(await twoFactor.get2FASecret(ada)).toBeNull();
+    expect((await twoFactor.get2FAConfig(ada))!.secret).toBe('');
     const { tokenOf } = await import('@/lib/dns/store');
     const [zone] = await db.listAll<import('@/lib/types').DnsZone>(types.COLLECTIONS.DNS_ZONES);
     expect(() => tokenOf(zone)).toThrow(/entschlüsseln/);
@@ -286,7 +286,7 @@ suite('der Datenteil gegen Postgres', () => {
     half.channels[0].access = '{"token":"kein Token","chatId":"1"}';
     half.serviceTokens[0].description = 'vom Hauptknoten';
     const result = await apply.applyData(half);
-    expect(result).toMatchObject({ ok: false, dbOk: false });
+    expect(result).toMatchObject({ ok: false });
     expect(result.steps.map((step) => [step.label, step.ok])).toEqual([
       ['Einstellungen übernehmen', false],
       ['Kanäle übernehmen', false],
@@ -296,6 +296,29 @@ suite('der Datenteil gegen Postgres', () => {
     ]);
     expect((await settings.getSettings()).smtpHost).toBe('mail.example.org');
     expect((await db.listAll<import('@/lib/types').ServiceToken>(types.COLLECTIONS.SERVICE_TOKENS))[0].description).toBe('vom Hauptknoten');
+    expect((await apply.applyData(data.parseSyncData(JSON.parse(JSON.stringify(primary))))).ok).toBe(true);
+  });
+
+  it('legt kein Konto mit Passwort an, wenn sein zweiter Faktor nicht anzulegen ist', async () => {
+    const more = data.parseSyncData(JSON.parse(JSON.stringify(primary)));
+    const cleo = { ...more.accounts.users.find((user) => user.id === ada)!, id: 'cleo', email: 'cleo@example.org' };
+    more.accounts.users.push(cleo);
+    more.accounts.accounts.push({ ...more.accounts.accounts.find((account) => account.userId === ada)!, id: 'acc-cleo', accountId: 'cleo', userId: 'cleo' });
+    // Ein Nullbyte nimmt Postgres in einem Dokument nicht an.
+    more.accounts.twoFactor.push({ ...more.accounts.twoFactor[0], userId: 'cleo', recoveryCodes: ['\u0000'] });
+    expect((await apply.applyData(more)).ok).toBe(false);
+    // Sonst käme man mit dem Passwort allein in ein Konto, das auf dem Hauptknoten zwei Schritte verlangt.
+    expect((await users.listUsers()).map((user) => user.email)).not.toContain('cleo@example.org');
+    expect(await signIn('cleo@example.org', PASSWORD)).toBeNull();
+    expect((await apply.applyData(data.parseSyncData(JSON.parse(JSON.stringify(primary))))).ok).toBe(true);
+  });
+
+  it('ein API-Key mit langem Namen und langer Beschreibung hält den Abgleich nicht auf', async () => {
+    // Beides nimmt die Oberfläche beim Anlegen an.
+    await db.updateDocument(types.COLLECTIONS.SERVICE_TOKENS, 'tok-1', { name: 'n'.repeat(255), description: `${'b'.repeat(1999)}😀 und weiter` });
+    const collected = await snapshot();
+    expect(data.parseSyncData(JSON.parse(JSON.stringify(collected)))).toEqual(collected);
+    expect(collected.serviceTokens[0].description).toBe('b'.repeat(1999));
     expect((await apply.applyData(data.parseSyncData(JSON.parse(JSON.stringify(primary))))).ok).toBe(true);
   });
 

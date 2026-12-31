@@ -118,6 +118,11 @@ describe('versionOf', () => {
     expect(versionOf(['HAPROXY_VERSION_SHA256=abc'], null)).toBeNull();
   });
 
+  it('nimmt für Strix die Umgebung: im Label stand einmal der Name des Branches', () => {
+    expect(versionOf(['STRIX_VERSION=1.0.3'], { 'org.opencontainers.image.version': 'main' })).toBe('1.0.3');
+    expect(versionOf(['STRIX_VERSION=dev'], { 'org.opencontainers.image.version': '0.1.0' })).toBe('0.1.0');
+  });
+
   it('fällt bei leerer Variable auf das Label zurück', () => {
     expect(versionOf(['HAPROXY_VERSION='], { 'org.opencontainers.image.version': '0.1.0' })).toBe('0.1.0');
   });

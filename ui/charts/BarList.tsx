@@ -99,5 +99,3 @@ export function BarList({
     </ul>
   )
 }
-
-export default BarList

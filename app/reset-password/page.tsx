@@ -7,6 +7,7 @@ import { ArrowLeft, KeyRound, LogIn } from 'lucide-react';
 import { AuthCard } from '@/ui/auth/AuthCard';
 import { msgid } from '@/lib/i18n/translate';
 import { useToast } from '@/components/Toast';
+import { errorText } from '@/components/errorText';
 import { useT } from '@/lib/i18n/react';
 
 const TITLE = msgid('Passwort festlegen');
@@ -54,7 +55,7 @@ function ResetPasswordContent() {
       notify({
         variant: 'error',
         title: t('Speichern fehlgeschlagen'),
-        message: err instanceof Error ? err.message : t('Das Passwort ließ sich nicht speichern.'),
+        message: errorText(err, t('Das Passwort ließ sich nicht speichern.')),
       });
     } finally {
       setLoading(false);

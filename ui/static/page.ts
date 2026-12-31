@@ -38,7 +38,7 @@
 import { msgid, translate, type Locale } from "@/lib/i18n"
 import { STATIC_LOGO_SVG } from "./logo"
 
-export function escapeHtml(value: string): string {
+function escapeHtml(value: string): string {
   return value
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")

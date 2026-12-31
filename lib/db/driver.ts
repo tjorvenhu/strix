@@ -74,9 +74,8 @@ export interface DbDriver {
   /**
    * Delete every document matching the predicates; returns how many went.
    *
-   * `Query.limit(n)` caps a single run — the callers use it to keep a
-   * housekeeping pass bounded, so that a backlog is worked off over several
-   * runs instead of one run holding a lock for minutes. Ordering predicates are
+   * `Query.limit(n)` caps a single statement; `deleteWhere` in `index.ts` works
+   * through a backlog in such batches. Ordering predicates are
    * ignored: which rows go is decided by the conditions, not by a sequence.
    */
   removeWhere(collectionId: string, predicates: Predicate[]): Promise<number>;

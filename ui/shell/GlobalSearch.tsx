@@ -13,7 +13,7 @@ import { useRouter } from "next/navigation"
 import { Search } from "lucide-react"
 import { useT } from "@/lib/i18n/react"
 
-export interface GlobalSearchItem {
+interface GlobalSearchItem {
   href: string
   title: string
   subtitle?: string | null
@@ -24,7 +24,7 @@ export interface GlobalSearchGroup {
   items: GlobalSearchItem[]
 }
 
-export interface GlobalSearchProps {
+interface GlobalSearchProps {
   /** Was sich finden lässt, als Platzhalter im Feld. */
   placeholder: string
   /**

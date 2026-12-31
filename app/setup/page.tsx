@@ -34,6 +34,7 @@ import { ProviderLogo as DnsProviderLogo } from '@/components/dns/ProviderName';
 import { usePolling } from '@/components/usePolling';
 import CertificateUploadDialog, { type UploadBody } from '@/components/reverse-proxy/CertificateUploadDialog';
 import { useToast } from '@/components/Toast';
+import { errorText } from '@/components/errorText';
 import { useT } from '@/lib/i18n/react';
 import { msgid, type Translatable } from '@/lib/i18n/translate';
 import { formatDate } from '@/lib/i18n/format';
@@ -121,13 +122,16 @@ async function call<T>(csrf: string, url: string, init?: RequestInit): Promise<T
 
 /** Die Meldung eines Fehlers, übersetzt nachgeschlagen: eine Meldung der Route ist es schon. */
 function message(err: unknown, fallback: string, t: (text: Translatable) => string): string {
-  return t(err instanceof Error ? err.message : fallback);
+  return t(errorText(err, fallback));
 }
 
 export default function SetupPage() {
   const router = useRouter();
   const { t } = useT();
   const [shown, setShown] = useState<Shown | null>(null);
+  /** Der Stand ließ sich nicht lesen. Ob es schon ein Konto gibt, ist dann unbekannt. */
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [setup, setSetup] = useState<SetupView | null>(null);
   const [csrf, setCsrf] = useState('');
   /** In welche Richtung der nächste Schritt hereingleitet. */
@@ -149,6 +153,7 @@ export default function SetupPage() {
     (async () => {
       const status = await fetch('/api/setup', { cache: 'no-store' }).then((r) => r.json());
       if (!live) return;
+      if (!status.success) throw new Error(status.error);
       if (status.data?.needsSetup) {
         setShown('account');
         return;
@@ -171,18 +176,39 @@ export default function SetupPage() {
       const wanted = new URLSearchParams(window.location.search).get('schritt') as Shown | null;
       setShown(wanted && SETUP_STEPS.includes(wanted) && wanted !== 'account' && stepReached(wanted, view.step) ? wanted : view.step);
     })().catch(() => {
-      if (live) setShown('account');
+      if (live) setFailed(true);
     });
     return () => {
       live = false;
     };
-  }, [router]);
+  }, [router, attempt]);
 
   const running = executionOutcome(setup?.execution ?? null) === 'running';
   usePolling(async () => {
     const status = await fetch('/api/setup', { cache: 'no-store' }).then((r) => r.json());
     if (status.data?.setup) setSetup(status.data.setup as SetupView);
   }, running ? POLL_MS : 0);
+
+  if (shown === null && failed) {
+    return (
+      <AuthCard standalone className="strix-setup" title={t('Strix einrichten')}>
+        <div className="auth-form">
+          <div className="auth-error" role="alert">{t('Strix hat nicht geantwortet. Bitte versuchen Sie es erneut.')}</div>
+          <button
+            className="auth-submit"
+            type="button"
+            onClick={() => {
+              setFailed(false);
+              setAttempt((count) => count + 1);
+            }}
+          >
+            <RefreshCw size={15} />
+            {t('Erneut versuchen')}
+          </button>
+        </div>
+      </AuthCard>
+    );
+  }
 
   if (shown === null) {
     return (
@@ -1178,7 +1204,6 @@ function AddressStep({
   const [domainDraft, setDomainDraft] = useState(setup.domain ?? '');
   // Bei „intern" vorbelegt an: weitere Ziele unter der Basis brauchen dann kein neues Zertifikat.
   const [wildcard, setWildcard] = useState(setup.domain ? setup.wildcard : internal && dnsReady);
-  /** Nur was getippt wurde. Sonst folgt die Basis der Domain. */
   /** Für welche Domain die Prüfung läuft: gesetzt von „Eintrag prüfen" und nach „anlegen". */
   const [watched, setWatched] = useState<string | null>(null);
   const [error, setError] = useState('');
@@ -1201,8 +1226,7 @@ function AddressStep({
   const domain = normalizeSetupDomain(domainDraft);
   const suggestedBase = wildcardBaseOf(domain);
   // Die Basis ist immer die Domain eine Ebene darüber: `*.example.org` für
-  // `strix.example.org`. Sie war einmal ein Feld, das fast nie jemand änderte,
-  // und jede andere Basis deckte die Oberfläche nicht ab (`validateWildcardBase`).
+  // `strix.example.org`. Jede andere deckte die Oberfläche nicht ab (`validateWildcardBase`).
   const base = suggestedBase ?? '';
   const wildcardOn = dnsReady && wildcard && base !== '';
   // Wer die Einrichtung unter einer öffentlichen Adresse aufruft, hat die
@@ -1400,8 +1424,7 @@ function AddressStep({
           <dt>{t('Typ')}</dt>
           <dd>{recordAddress.includes(':') ? 'AAAA' : 'A'}</dd>
           <dt>{t('Wert')}</dt>
-          {/* Feld und „i“ in einer Zeile: das Feld stand als Block da, und das
-              „i“ rutschte darunter. */}
+          {/* Feld und „i“ in einer Zeile. */}
           <dd className="strix-record-value">
             {recordProvider ? (
               <div className="auth-field">

@@ -122,6 +122,10 @@ export const takeover: Dictionary = {
   'HAProxy lädt hier einzelne Zertifikate und nicht den Ordner. Das Zertifikat eines neuen Ziels lädt es erst, wenn hier crt /etc/haproxy/certs/ steht.':
     'HAProxy loads individual certificates here, not the folder. It loads the certificate of a new target only once this says crt /etc/haproxy/certs/.',
   'In global kommen die Zeilen dazu, über die Strix Log und Zustand liest.': 'The lines through which Strix reads log and state are added to global.',
+  'In {section} kommt „option forwardfor“ dazu. Ohne die Zeile könnte jeder Besucher Strix eine falsche Adresse nennen.':
+    '“option forwardfor” is added to {section}. Without this line, any visitor could give Strix a false address.',
+  'Mit „if-none“ glaubt HAProxy die Adresse, die ein Besucher selbst mitschickt, und Strix mit ihm. Ohne dieses Wort stimmt sie.':
+    'With “if-none”, HAProxy believes the address a visitor sends along, and Strix does too. Without this word the address is correct.',
   'Die Prüfung für Zertifikate nimmt Strix auf Port 8888 an.': 'Strix accepts the challenge for certificates on port 8888.',
   'HAProxy beantwortet die Prüfung für Zertifikate hier selbst. Bei Strix kommt sie nicht an.':
     'HAProxy answers the challenge for certificates itself here. It does not reach Strix.',

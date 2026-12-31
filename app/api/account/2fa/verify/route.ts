@@ -10,9 +10,8 @@ import { msg } from '@/lib/i18n';
  * Den ersten Code prüfen und den zweiten Faktor einschalten. Die Antwort
  * trägt die Wiederherstellungscodes im Klartext, das einzige Mal.
  *
- * `decryptTOTPSecret` direkt und nicht `get2FASecret`: das Geheimnis ist
- * Sekunden alt und mit demselben Schlüssel entstanden. Lässt es sich nicht
- * öffnen, ist das kein falscher Code, sondern ein Fehler.
+ * Das Geheimnis ist Sekunden alt und mit demselben Schlüssel entstanden. Lässt
+ * es sich nicht öffnen, ist das kein falscher Code, sondern ein Fehler.
  */
 export async function POST(request: Request) {
   try {

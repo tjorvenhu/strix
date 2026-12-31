@@ -304,24 +304,6 @@ describe('planUpdate', () => {
     expect(steps[0].body).toEqual({ ttl: 3600, records: [{ value: '203.0.113.12' }] });
     expect(steps[1].body).toEqual({ records: [{ value: '203.0.113.10' }] });
     expect(JSON.stringify(steps)).not.toContain('203.0.113.11');
-    expect(steps.some((s) => s.action === 'set_records')).toBe(false);
-  });
-
-  it('ersetzt den Wert eines CNAME in einem Schritt, weil ein Name nur einen trägt', () => {
-    const cname = rrset({ type: 'CNAME', records: [{ value: 'alt.example.net.' }] });
-    const steps = planUpdate(
-      { name: 'www', type: 'CNAME', value: 'alt.example.net.' },
-      target({ type: 'CNAME', value: 'neu.example.net.' }),
-      cname
-    );
-    expect(steps).toEqual([
-      {
-        action: 'set_records',
-        name: 'www',
-        type: 'CNAME',
-        body: { records: [{ value: 'neu.example.net.' }] },
-      },
-    ]);
   });
 
   it('ändert nur die Notiz, wenn nur die Notiz anders ist', () => {
@@ -351,14 +333,6 @@ describe('planUpdate', () => {
 
   it('tut nichts, wenn schon alles so dasteht', () => {
     expect(planUpdate(current, target({ value: current.value }), rrset())).toEqual([]);
-  });
-
-  it('zieht einen Wert unter einen anderen Namen um: dort hinzufügen, hier entfernen', () => {
-    const steps = planUpdate(current, target({ name: 'app', value: current.value }), null);
-    expect(steps.map((s) => [s.action, s.name])).toEqual([
-      ['add_records', 'app'],
-      ['remove_records', 'www'],
-    ]);
   });
 });
 

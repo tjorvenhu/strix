@@ -1,18 +1,8 @@
 import { onlyOnce } from '@/lib/answers';
 import { requireSession, requireCsrf } from '@/lib/session';
-import { ok, handleError, jsonBody, ApiError } from '@/lib/api';
+import { ok, handleError, jsonBody } from '@/lib/api';
 import { getClientIP } from '@/lib/audit';
-import {
-  getProxyServer,
-  precheckDelete,
-  precheckUpdate,
-} from '@/lib/haproxy/provision';
-import { startHaproxyRun } from '@/lib/haproxy/runner';
-import { getSettings, challengeFor } from '@/lib/settings';
-import { selectedDnsDomains } from '@/lib/dns/zones';
-import { readServiceRequest } from '@/lib/haproxy/password-lock';
-import { HaproxyConfigError, validateCreateInput } from '@/lib/haproxy/config';
-import { LOCAL_SERVER_ID } from '@/lib/helpers';
+import { deleteServiceRun, updateServiceRun } from '@/lib/haproxy/api-actions';
 
 interface Params {
   params: Promise<{ id: string }>;
@@ -51,53 +41,14 @@ export const PATCH = onlyOnce(async (request: Request, { params }: Params) => {
     await requireCsrf(request);
     const session = await requireSession();
     const { id } = await params;
-    const body = await jsonBody<{
-      serverId?: string;
-      dnsHook?: string;
-      dnsDomains?: string[];
-    }>(request);
-
-    const server = await getProxyServer(body.serverId || LOCAL_SERVER_ID);
-
-    // Mit dem Passwort der Sperre, falls eins mitkam (lib/haproxy/password-lock.ts).
-    // Ohne `id` im Rumpf behält der Eintrag seine: sie ergibt sich nur beim
-    // Anlegen aus der Domain und ändert sich danach nicht von selbst.
-    const sent = readServiceRequest(body);
-    const input = sent.id === '' ? { ...sent, id } : sent;
-    const invalid = validateCreateInput(input);
-    if (invalid) throw new ApiError(invalid);
-
-    const dnsHook = String(body.dnsHook ?? '').trim() || null;
-    // Intern oder öffentlich: davon hängt ab, ob HTTP-01 überhaupt geht (`challenge.ts`).
-    const settings = await getSettings();
-    const challenge = challengeFor(settings, dnsHook);
-    // Das Ziel, über das die Oberfläche läuft, behält deren Domain, und niemand
-    // sperrt sich dort selbst aus (`protected.ts`).
-    const protection = { publicUrl: settings.publicUrl, clientIp: getClientIP(request) };
-
-    try {
-      await precheckUpdate(server, id, input, challenge, protection);
-    } catch (err) {
-      if (err instanceof HaproxyConfigError) throw new ApiError(err, 409);
-      throw err;
-    }
-
-    const run = await startHaproxyRun({
-      server,
-      action: 'update',
-      serviceId: id,
-      input,
-      challenge,
-      protection,
-      dns: {
-        ensure: selectedDnsDomains(body.dnsDomains, input.domains),
-        // Was aus der Domainliste herausfällt, verliert auch seinen DNS-Eintrag, wenn er unserer ist.
-        release: true,
-      },
-      actor: { userId: session.userId, email: session.email, ip: getClientIP(request) },
-    });
-
-    return ok({ runId: run.$id });
+    const ip = getClientIP(request);
+    const { runId } = await updateServiceRun(
+      id,
+      await jsonBody(request),
+      { userId: session.userId, email: session.email, ip },
+      { clientIp: ip }
+    );
+    return ok({ runId });
   } catch (err) {
     return handleError(err);
   }
@@ -118,35 +69,9 @@ export const DELETE = onlyOnce(async (request: Request, { params }: Params) => {
     const session = await requireSession();
     const { id } = await params;
     const body = await jsonBody<DeleteBody>(request).catch(() => ({}) as DeleteBody);
-
-    const server = await getProxyServer(body.serverId || LOCAL_SERVER_ID);
-    // Das Ziel, über das die Oberfläche läuft, bleibt stehen (`protected.ts`).
-    const protection = { publicUrl: (await getSettings()).publicUrl };
-
-    // Liest den Dienst, wie er JETZT dasteht: Domains und Ziele gehen
-    // denormalisiert in die Historie, danach gibt es sie nirgends mehr.
-    let service;
-    try {
-      service = await precheckDelete(server, id, protection);
-    } catch (err) {
-      if (err instanceof HaproxyConfigError) throw new ApiError(err, 409);
-      throw err;
-    }
-
-    const run = await startHaproxyRun({
-      server,
-      action: 'delete',
-      serviceId: id,
-      service,
-      protection,
-      // Alle Domains des Dienstes: entfernt wird davon nur, was dieses Werkzeug
-      // selbst gesetzt hat — ein A-Eintrag von Hand bleibt stehen und sagt das
-      // als Schritt (lib/dns/sync.ts).
-      dns: { release: body.removeDns === true },
-      actor: { userId: session.userId, email: session.email, ip: getClientIP(request) },
-    });
-
-    return ok({ runId: run.$id });
+    const actor = { userId: session.userId, email: session.email, ip: getClientIP(request) };
+    const { runId } = await deleteServiceRun(id, { serverId: body.serverId, removeDns: body.removeDns === true }, actor);
+    return ok({ runId });
   } catch (err) {
     return handleError(err);
   }

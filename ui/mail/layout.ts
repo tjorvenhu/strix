@@ -61,7 +61,7 @@ export interface MailBrand {
   accent?: MailAccent
 }
 
-export interface MailBrandLogo {
+interface MailBrandLogo {
   /** Anzeigegröße in Pixeln. */
   width: number
   height: number
@@ -202,13 +202,6 @@ export function mailSmall(html: string): string {
   return `<p class="v-muted" style="margin:0 0 12px;${SMALL}">${html}</p>`
 }
 
-/** Link im Fließtext. Ohne `label` steht die Adresse selbst da. */
-export function mailLink(url: string, label?: string, tone: "accent" | "danger" = "accent"): string {
-  const cls = tone === "danger" ? "v-danger" : "v-accent"
-  const color = tone === "danger" ? light.danger : light.accent
-  return `<a href="${escapeHtml(url)}" class="${cls}" style="color:${color};font-weight:500;text-decoration:underline">${escapeHtml(label ?? url.replace(/^mailto:/i, ""))}</a>`
-}
-
 export interface MailFact {
   label: string
   value: string
@@ -266,17 +259,6 @@ export function mailFacts(
   )
 }
 
-/** Text, den ein Mensch geschrieben hat (eine Notiz, eine Nachricht), in einer Fläche. */
-export function mailQuote(text: string, label?: string): string {
-  const head = label
-    ? `<p class="v-muted" style="margin:0 0 6px;${type(13, 20)};font-weight:500;color:${light.muted}">${escapeHtml(label)}</p>`
-    : ""
-  return panel(
-    `<tr><td class="v-panel-pad" style="padding:16px 20px">${head}<p class="v-text" style="margin:0;${type(15, 24)};${WRAP};color:${light.text}">${escapeMultiline(text)}</p></td></tr>`,
-    "8px 0 24px"
-  )
-}
-
 export type MailNoteTone = "neutral" | "accent" | "warning" | "danger"
 
 const NOTE_TONES: Record<MailNoteTone, { bg: string; color: string; panel: string; text: string }> = {
@@ -293,61 +275,6 @@ export function mailNote(html: string, tone: MailNoteTone = "neutral", title?: s
     ? `<p class="${t.text}" style="margin:0 0 2px;font-weight:600;color:${t.color}">${escapeHtml(title)}</p>`
     : ""
   return `<table ${TABLE} class="${t.panel}" bgcolor="${t.bg}" style="margin:8px 0 24px;border-collapse:separate;background-color:${t.bg};border-radius:10px"><tr><td class="v-panel-pad ${t.text}" style="padding:14px 20px;${type(14, 22)};${WRAP};color:${t.color}">${head}${html}</td></tr></table>`
-}
-
-/** Nummerierte Schritte unter einer Zwischenüberschrift. */
-export function mailSteps(steps: string[], title?: string): string {
-  const items = steps.filter((s) => s.trim())
-  if (items.length === 0) return ""
-  const head = title
-    ? `<p class="v-text" style="margin:8px 0 8px;${type(15, 24)};font-weight:600;color:${light.text}">${escapeHtml(title)}</p>`
-    : ""
-  const rows = items
-    .map(
-      (step, i) =>
-        `<tr><td class="v-accent" valign="top" width="26" style="padding:4px 0;${type(15, 24)};font-weight:600;color:${light.accent}">${i + 1}.</td><td class="v-muted" valign="top" style="padding:4px 0;${type(15, 24)};${WRAP};color:${light.muted}">${escapeHtml(step)}</td></tr>`
-    )
-    .join("")
-  return `${head}<table ${TABLE} style="margin:0 0 24px;border-collapse:collapse">${rows}</table>`
-}
-
-/** Kasten mit einem Link als Überschrift, etwa zur Anleitung eines Dienstes. */
-export function mailLinkCard(card: { eyebrow?: string; title: string; text?: string; url: string }): string {
-  const eyebrow = card.eyebrow
-    ? `<p class="v-accent" style="margin:0 0 4px;${type(13, 20)};font-weight:500;color:${light.accent}">${escapeHtml(card.eyebrow)}</p>`
-    : ""
-  const text = card.text
-    ? `<p class="v-muted" style="margin:4px 0 0;${SMALL}">${escapeHtml(card.text)}</p>`
-    : ""
-  return `<table ${TABLE} class="v-border" style="margin:8px 0 24px;border-collapse:separate;border:1px solid ${light.border};border-radius:10px"><tr><td class="v-panel-pad" style="padding:16px 20px">${eyebrow}<p style="margin:0;${type(16, 24)};${WRAP};font-weight:600"><a href="${escapeHtml(card.url)}" class="v-text" style="color:${light.text};text-decoration:none">${escapeHtml(card.title)} &rarr;</a></p>${text}</td></tr></table>`
-}
-
-/** Eine Wahlmöglichkeit mit eigenem Knopf, etwa ein Terminvorschlag. */
-export function mailOption(option: { label?: string; title: string; detail?: string; action: MailAction }): string {
-  const label = option.label
-    ? `<p class="v-muted" style="margin:0 0 2px;${type(13, 20)};font-weight:500;color:${light.muted}">${escapeHtml(option.label)}</p>`
-    : ""
-  const detail = option.detail
-    ? `<p class="v-muted" style="margin:2px 0 0;${SMALL}">${escapeHtml(option.detail)}</p>`
-    : ""
-  return panel(
-    `<tr><td class="v-panel-pad" style="padding:16px 20px 18px">${label}<p class="v-text" style="margin:0;${type(16, 24)};${WRAP};font-weight:600;color:${light.text}">${escapeHtml(option.title)}</p>${detail}${mailButtons([option.action], "14px 0 0")}</td></tr>`,
-    "0 0 12px"
-  )
-}
-
-/** Bild von der eigenen Domain mit Bezeichnung darüber. Ohne `http(s)`-Adresse fällt es weg. */
-export function mailImage(image: { src: string; alt: string; label?: string }): string {
-  if (!isHttpUrl(image.src)) return ""
-  const label = image.label
-    ? `<p class="v-muted" style="margin:0 0 6px;${type(13, 20)};font-weight:500;color:${light.muted}">${escapeHtml(image.label)}</p>`
-    : ""
-  return `<div style="margin:0 0 20px">${label}<img src="${escapeHtml(image.src)}" alt="${escapeHtml(image.alt)}" width="536" class="v-border" style="display:block;width:100%;max-width:536px;height:auto;border:1px solid ${light.border};border-radius:10px"></div>`
-}
-
-/** Zwischenüberschrift im Inhalt. */
-export function mailSubheading(text: string): string {
-  return `<p class="v-text" style="margin:8px 0 8px;${type(18, 26)};${WRAP};font-weight:600;letter-spacing:-0.27px;color:${light.text}">${escapeHtml(text)}</p>`
 }
 
 const panel = (inner: string, margin: string) =>
@@ -376,7 +303,7 @@ const buttonWidth = (label: string) => Math.max(120, Math.round(label.length * 8
  * für Windows kennt weder Radius noch Innenabstand an Links und bekommt je
  * Knopf eine VML-Fläche.
  */
-export function mailButtons(actions: MailAction[], margin = "8px 0 24px"): string {
+function mailButtons(actions: MailAction[], margin = "8px 0 24px"): string {
   const valid = actions.filter((a) => a.label && isActionUrl(a.url))
   if (valid.length === 0) return ""
   const many = valid.length > 1
@@ -407,7 +334,7 @@ export function mailButtons(actions: MailAction[], margin = "8px 0 24px"): strin
 
 /* ── Rahmen ────────────────────────────────────────────────────────────── */
 
-export interface MailFrame {
+interface MailFrame {
   /** Betreff, steht im `<title>`. */
   subject: string
   /** Vorschauzeile im Posteingang; ohne sie der Anfang des Inhalts. */
@@ -431,16 +358,6 @@ export interface MailFrame {
    * was je Mail verschieden ist: wo sich diese Art Mail abstellen lässt.
    */
   footerNote?: string
-}
-
-/** Ob eine Zeile eine Anrede ist und keine Überschrift. */
-export function isSalutation(line: string): boolean {
-  return /^(hallo|guten (tag|morgen|abend)|sehr geehrte|liebe[rs]?)\b/i.test(line.trim())
-}
-
-/** Überschrift aus einem Betreff der Form „Was – Wozu": der Teil vor dem Strich. */
-export function headingFromSubject(subject: string): string {
-  return (subject.split(/\s[–—]\s/)[0] ?? "").trim() || subject.trim()
 }
 
 /**

@@ -38,6 +38,7 @@ vi.mock('@/lib/sync/node', () => ({
 }));
 
 const { handleNodeRequest, resetSyncReceive, MAX_STATUS_BYTES } = await import('@/lib/sync/receive');
+const { resetCounters } = await import('@/lib/rate-limit');
 const { handleError } = await import('@/lib/api');
 const { NodeCallError, askNode, callNode } = await import('@/lib/sync/send');
 
@@ -73,6 +74,7 @@ beforeEach(() => {
   state.bundles = [];
   state.reports = 0;
   resetSyncReceive();
+  resetCounters();
 });
 
 /** Eine rohe Anfrage, an `callNode` vorbei. */

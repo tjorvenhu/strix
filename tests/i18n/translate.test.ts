@@ -27,8 +27,8 @@ describe('translate', () => {
   });
 
   it('setzt Platzhalter in beiden Sprachen ein', () => {
-    expect(translate('de', 'Seiten im Bereich {area}', { area: 'System' })).toBe('Seiten im Bereich System');
-    expect(translate('en', 'Seiten im Bereich {area}', { area: 'System' })).toBe('Pages in System');
+    expect(translate('de', 'Sprache: {name}', { name: 'Deutsch' })).toBe('Sprache: Deutsch');
+    expect(translate('en', 'Sprache: {name}', { name: 'Deutsch' })).toBe('Language: Deutsch');
   });
 
   it('nimmt eine Message mit ihren Parametern', () => {

@@ -9,7 +9,6 @@ import {
   validateCreateInput,
   readServiceInput,
   isValidRedirectUrl,
-  matchesSearch,
   type CreateServiceInput,
 } from '@/lib/haproxy/config';
 import { germanText, type Message } from '@/lib/i18n/translate';
@@ -119,11 +118,6 @@ describe('Weiterleitung statt Backend', () => {
     const removed = removeService(addService(CONFIG, INPUT), 'altdomain');
     expect(removed).not.toContain('http-request redirect');
     expect(removed).not.toContain('altdomain');
-  });
-
-  it('findet sich über sein Ziel in der Suche', () => {
-    const service = find(addService(CONFIG, INPUT), 'altdomain');
-    expect(matchesSearch(service, 'example.org')).toBe(true);
   });
 });
 

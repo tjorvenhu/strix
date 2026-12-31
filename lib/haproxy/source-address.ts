@@ -1,5 +1,7 @@
+import { parseAddress } from '../geoip/format';
+
 const IPV4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})(\/(\d{1,2}))?$/;
-const IPV6 = /^[0-9a-fA-F:]{2,}(\/(\d{1,3}))?$/;
+const IPV6 = /^([0-9a-fA-F:]{2,})(\/(\d{1,3}))?$/;
 
 /** Eine Adresse oder ein Netz, wie `src` sie vergleicht. */
 export function isValidSourceAddress(value: string): boolean {
@@ -10,8 +12,6 @@ export function isValidSourceAddress(value: string): boolean {
     return v4[6] === undefined || Number(v4[6]) <= 32;
   }
   const v6 = IPV6.exec(value);
-  if (v6 && value.includes(':')) {
-    return v6[2] === undefined || Number(v6[2]) <= 128;
-  }
-  return false;
+  if (!v6 || !v6[1].includes(':') || !parseAddress(v6[1])) return false;
+  return v6[3] === undefined || Number(v6[3]) <= 128;
 }

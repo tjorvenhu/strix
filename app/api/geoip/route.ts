@@ -70,7 +70,7 @@ export async function POST(request: Request) {
       resource: 'settings',
       resourceId: 'geoip',
       details: `Von Hand hochgeladen: ${imported.summary}`,
-      ip: getClientIP(request) ?? undefined,
+      ip: getClientIP(request),
     });
 
     return ok({ ...(await geoipOverview()), imported: imported.dataset });
@@ -89,7 +89,7 @@ export async function PATCH(request: Request) {
       await changeGeoipAutoRefresh(body.autoRefresh, {
         userId: session.userId,
         userEmail: session.email,
-        ip: getClientIP(request) ?? undefined,
+        ip: getClientIP(request),
       })
     );
   } catch (err) {
@@ -119,7 +119,7 @@ export async function DELETE(request: Request) {
       resource: 'settings',
       resourceId: 'geoip',
       details: 'Geholte oder hochgeladene Länder-Tabelle verworfen, es gilt wieder die mitgelieferte',
-      ip: getClientIP(request) ?? undefined,
+      ip: getClientIP(request),
     });
 
     return ok(await geoipOverview());

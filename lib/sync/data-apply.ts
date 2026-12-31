@@ -27,7 +27,7 @@
 import { createDocument, deleteDocument, listAll, updateDocument } from '../db';
 import { replaceAccountRows } from '../db/account-rows';
 import { websiteUsers, writeRole } from '../auth/roles';
-import { decrypt, encrypt } from '../crypto';
+import { encrypt } from '../crypto';
 import { msgid } from '../i18n/translate';
 import { getSettings, settingsPatch, type SettingsInput } from '../settings';
 import {
@@ -46,16 +46,8 @@ import { readAccess, readChannelKind, readChannelName } from '../notifications/c
 import { clearChannelDelivery } from '../notifications/state';
 import { localDataFingerprint } from './data-collect';
 import { canonical, type SyncChannel, type SyncData, type SyncDnsZone, type SyncServiceToken, type SyncTwoFactor } from './data';
+import { openKey } from './store';
 import type { SyncStep } from './types';
-
-function open(stored: string | null | undefined): string | null {
-  if (!stored) return null;
-  try {
-    return decrypt(stored);
-  } catch {
-    return null;
-  }
-}
 
 /** Ein Geheimnis für die Datenbank dieses Knotens. Eines, das der Hauptknoten nicht lesen konnte, bleibt hier ebenso unlesbar. */
 function seal(plain: string | null): string {
@@ -82,7 +74,7 @@ async function applySettings(data: SyncData['settings']): Promise<PartResult> {
       Object.entries(notifyEvents).filter(([type]) => (NOTIFICATION_EVENT_TYPES as readonly string[]).includes(type))
     ) as Partial<Record<NotificationEventType, boolean>>,
   };
-  if (smtpPass !== open(current.smtpPass)) input.smtpPass = smtpPass;
+  if (smtpPass !== openKey(current.smtpPass)) input.smtpPass = smtpPass;
 
   // Dieselbe Prüfung wie für eine Eingabe in der Oberfläche: dem Paket wird nicht getraut.
   const patch = settingsPatch(input, current, encrypt) as Partial<Settings>;
@@ -94,21 +86,25 @@ async function applySettings(data: SyncData['settings']): Promise<PartResult> {
   return { detail: `${count(changed.length, 'Einstellung', 'Einstellungen')} geändert`, changed: true };
 }
 
-async function applyTwoFactor(wanted: readonly SyncTwoFactor[]): Promise<number> {
+/**
+ * Die zweiten Faktoren anlegen und ändern. Gibt zurück, wie viele das waren, und
+ * die Zeilen, die danach wegmüssen.
+ */
+async function applyTwoFactor(wanted: readonly SyncTwoFactor[]): Promise<{ changes: number; surplus: string[] }> {
   const local = await listAll<TwoFactorConfig>(COLLECTIONS.TWO_FACTOR);
   const byUser = new Map(wanted.map((row) => [row.userId, row]));
   const seen = new Set<string>();
+  const surplus: string[] = [];
   let changes = 0;
 
   for (const row of local) {
     const want = byUser.get(row.userId);
     if (!want || seen.has(row.userId)) {
-      await deleteDocument(COLLECTIONS.TWO_FACTOR, row.$id);
-      changes++;
+      surplus.push(row.$id);
       continue;
     }
     seen.add(row.userId);
-    const sameSecret = open(row.secret) === want.secret;
+    const sameSecret = openKey(row.secret) === want.secret;
     const same =
       sameSecret &&
       row.enabled === want.enabled &&
@@ -135,7 +131,7 @@ async function applyTwoFactor(wanted: readonly SyncTwoFactor[]): Promise<number>
     });
     changes++;
   }
-  return changes;
+  return { changes, surplus };
 }
 
 async function applyAccounts(accounts: SyncData['accounts']): Promise<PartResult> {
@@ -144,10 +140,14 @@ async function applyAccounts(accounts: SyncData['accounts']): Promise<PartResult
   const website = new Set(accounts.users.filter((user) => user.role === 'website').map((user) => user.id));
   const before = await websiteUsers();
   for (const id of website) await writeRole(id, 'website');
+  // Vor den Konten, überzählige danach: ein Konto mit Passwort soll nie ohne den zweiten
+  // Faktor dastehen, den es auf dem Hauptknoten hat, auch nicht, wenn hier etwas scheitert.
+  const { changes, surplus } = await applyTwoFactor(accounts.twoFactor);
   const change = await replaceAccountRows(accounts);
   for (const id of before) if (!website.has(id)) await writeRole(id, 'admin');
   const roles = accounts.users.filter((user) => !change.added.includes(user.id) && before.has(user.id) !== website.has(user.id)).length;
-  const twoFactor = await applyTwoFactor(accounts.twoFactor);
+  for (const id of surplus) await deleteDocument(COLLECTIONS.TWO_FACTOR, id);
+  const twoFactor = changes + surplus.length;
   for (const userId of change.removed) await deleteDocument(COLLECTIONS.USER_STATE, userId).catch(() => undefined);
   const parts = [count(accounts.users.length, 'Konto', 'Konten')];
   if (change.added.length > 0) parts.push(`${change.added.length} neu`);
@@ -196,7 +196,7 @@ async function applyChannels(wanted: readonly SyncChannel[]): Promise<PartResult
       changes++;
       continue;
     }
-    const sameAccess = open(row.access) === access;
+    const sameAccess = openKey(row.access) === access;
     const { name, kind, enabled, events } = row;
     if (sameAccess && canonical({ name, kind, enabled, events }) === canonical(fields)) continue;
     await updateDocument<NotificationChannel>(COLLECTIONS.NOTIFICATION_CHANNELS, id, {
@@ -234,7 +234,7 @@ async function applyZones(wanted: readonly SyncDnsZone[]): Promise<PartResult> {
       changes++;
       continue;
     }
-    const sameAccess = open(row.apiToken) === zone.access;
+    const sameAccess = openKey(row.apiToken) === zone.access;
     if (sameAccess && (row.provider ?? null) === zone.provider && row.name === zone.name && row.zoneId === zone.zoneId) continue;
     await updateDocument<DnsZone>(COLLECTIONS.DNS_ZONES, row.$id, {
       ...(provider ? { provider } : {}),
@@ -279,9 +279,8 @@ async function applyTokens(wanted: readonly SyncServiceToken[]): Promise<PartRes
 }
 
 export interface DataApplyResult {
+  /** Ob jeder Teil übernommen ist. */
   ok: boolean;
-  /** Ob alles aus der Datenbank übernommen ist. */
-  dbOk: boolean;
   steps: SyncStep[];
   /**
    * Was sich hier geändert hat, je Teil ein Satz. Für das Protokoll: ein Konto,
@@ -327,7 +326,6 @@ export async function applyData(data: SyncData, onStep?: (step: SyncStep) => voi
 
   return {
     ok: results.every(Boolean),
-    dbOk: results.every(Boolean),
     steps,
     changes,
     localFingerprint: await localDataFingerprint().catch(() => null),

@@ -14,10 +14,9 @@ import { Overlay } from '@/ui/tool/Overlay';
 /**
  * „Konto absichern“: einmal, beim ersten Aufruf unter der Adresse von Strix.
  *
- * Nicht in der Einrichtung, wo es einmal stand: dort läuft die Oberfläche
- * unter IP und Port, ein Passwortmanager speicherte die Anmeldung für diese
- * Adresse, und ein Passkey hängt an der Domain. Hier ist die Adresse die
- * richtige, und beides lässt sich sinnvoll anbieten.
+ * Nicht in der Einrichtung: dort läuft die Oberfläche unter IP und Port, ein
+ * Passwortmanager speicherte die Anmeldung für diese Adresse, und ein Passkey
+ * hängt an der Domain.
  *
  * Erscheint nur ohne zweiten Faktor und ohne Passkey, und bis jemand es
  * wegklickt (`/api/account/security`). Unter „Konto“ geht beides jederzeit.
@@ -94,9 +93,9 @@ export default function SecurityPrompt() {
 
   return (
     <Overlay>
-      <div className="modal security-prompt" role="dialog" aria-modal="true" aria-labelledby="security-prompt-title">
+      <div className="modal security-prompt">
         <div className="modal-header">
-          <h2 className="modal-title" id="security-prompt-title">
+          <h2 className="modal-title">
             {t('Konto absichern')}
             <InfoHint
               text={t('Unter dieser Adresse kann Ihr Passwortmanager die Anmeldung speichern. Auch ein Passkey hängt an ihr.')}

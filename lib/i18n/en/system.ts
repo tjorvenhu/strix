@@ -302,7 +302,6 @@ export const system: Dictionary = {
   "Gruppen": "Groups",
 
   "von {count} geprüften": "of {count} checked",
-  "Laufen in {days} Tagen ab": "Expire within {days} days",
   "Vorgänge fehlgeschlagen": "Failed tasks",
   "Bestandteile": "Components",
   "Bestandteil": "Component",
@@ -414,6 +413,8 @@ export const system: Dictionary = {
   'Die neue Fassung nimmt die Konfiguration an.': 'The new version accepts the configuration.',
   'Die neue Fassung von HAProxy lehnt die vorhandene Konfiguration ab. Es wurde nichts geändert.': 'The new HAProxy version rejects the existing configuration. Nothing was changed.',
   'Der neue Container ist nicht gestartet. Der bisherige läuft wieder.': 'The new container did not start. The previous one is running again.',
+  'Der neue Container ist nicht gestartet, und der bisherige ließ sich nicht zurückholen. Strix versucht es beim nächsten Start noch einmal.':
+    'The new container did not start, and the previous one could not be brought back. Strix will try again the next time it starts.',
   'Bleibt liegen, es wird noch benutzt.': 'Kept, it is still in use.',
   'Strix läuft nicht in einem Container.': 'Strix is not running in a container.',
   'Ein Helfer aus dem neuen Abbild ersetzt jetzt den Container. Strix ist gleich wieder da.': 'A helper from the new image is now replacing the container. Strix will be back shortly.',

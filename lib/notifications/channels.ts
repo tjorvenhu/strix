@@ -14,7 +14,7 @@
 import { ApiError } from '../api';
 import { logAudit } from '../audit';
 import { decrypt, encrypt } from '../crypto';
-import { createDocument, deleteDocument, getDocument, listAll, NotFoundError, updateDocument } from '../db';
+import { createDocument, deleteDocument, findDocument, listAll, updateDocument } from '../db';
 import { msg } from '../i18n/translate';
 import { rateLimit } from '../rate-limit';
 import { assertDataWritable } from '../sync/role';
@@ -39,7 +39,7 @@ export interface ChannelActor {
 }
 
 /** Der Zugang im Klartext, oder `null`, wenn er sich mit dem Schlüssel dieses Knotens nicht lesen lässt. */
-export function accessOf(channel: Pick<NotificationChannel, 'access'>): ChannelAccess | null {
+function accessOf(channel: Pick<NotificationChannel, 'access'>): ChannelAccess | null {
   if (!channel.access) return null;
   try {
     return parseAccess(decrypt(channel.access));
@@ -48,11 +48,11 @@ export function accessOf(channel: Pick<NotificationChannel, 'access'>): ChannelA
   }
 }
 
-export function sealAccess(access: ChannelAccess): string {
+function sealAccess(access: ChannelAccess): string {
   return encrypt(JSON.stringify(access));
 }
 
-export async function listChannels(): Promise<NotificationChannel[]> {
+async function listChannels(): Promise<NotificationChannel[]> {
   const rows = await listAll<NotificationChannel>(COLLECTIONS.NOTIFICATION_CHANNELS);
   return rows.sort((a, b) => a.name.localeCompare(b.name, 'de') || a.$id.localeCompare(b.$id));
 }
@@ -105,7 +105,7 @@ export function readChannelName(value: unknown): string {
 }
 
 /** In der Reihenfolge von `NOTIFICATION_EVENT_TYPES`, ohne Doppelte. */
-export function readChannelEvents(value: unknown): NotificationEventType[] {
+function readChannelEvents(value: unknown): NotificationEventType[] {
   if (!Array.isArray(value)) throw new ApiError(msg('Die Ereignisse eines Kanals sind eine Liste.'));
   for (const type of value) {
     if (!(NOTIFICATION_EVENT_TYPES as readonly unknown[]).includes(type)) {
@@ -137,13 +137,10 @@ function assertNameFree(name: string, channels: readonly NotificationChannel[], 
   }
 }
 
-export async function getChannel(id: string): Promise<NotificationChannel> {
-  try {
-    return await getDocument<NotificationChannel>(COLLECTIONS.NOTIFICATION_CHANNELS, id);
-  } catch (err) {
-    if (err instanceof NotFoundError) throw new ApiError(msg('Diesen Kanal gibt es nicht mehr.'), 404);
-    throw err;
-  }
+async function getChannel(id: string): Promise<NotificationChannel> {
+  const channel = await findDocument<NotificationChannel>(COLLECTIONS.NOTIFICATION_CHANNELS, id);
+  if (!channel) throw new ApiError(msg('Diesen Kanal gibt es nicht mehr.'), 404);
+  return channel;
 }
 
 /** Für das Protokoll. Die Art steht dabei, der Zugang nie. */

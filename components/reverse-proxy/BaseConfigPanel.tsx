@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { useApp } from '@/components/AppShell';
 import { useToast } from '@/components/Toast';
 import { errorText } from '@/components/errorText';
@@ -55,21 +55,8 @@ export default function BaseConfigPanel() {
 
   useMountedLoad(load);
 
-  /* Der Link auf der Übersicht zielt auf `#grundkonfiguration`. Die Karten
-     darüber laden später und schieben diese nach unten, der Sprung des Browsers
-     landete dann daneben. Deshalb einmal nachgezogen, sobald der Abgleich da ist. */
-  const card = useRef<HTMLDivElement>(null);
-  const scrolled = useRef(false);
-  useEffect(() => {
-    if (!row || scrolled.current || window.location.hash !== '#grundkonfiguration') return;
-    const timer = setTimeout(() => {
-      scrolled.current = true;
-      card.current?.scrollIntoView({ block: 'start' });
-    }, 300);
-    return () => clearTimeout(timer);
-  }, [row]);
   usePolling(() => {
-    if (applying.length === 0) void load();
+    if (applying.length === 0) return load();
   }, 60_000);
 
   async function apply(target: BaseConfigRow, ids: readonly string[]) {
@@ -134,7 +121,7 @@ export default function BaseConfigPanel() {
   if (row.error || !diff) return <div className="alert alert-danger">{row.error ?? t('HAProxy ist nicht erreichbar.')}</div>;
 
   return (
-    <div id="grundkonfiguration" ref={card}>
+    <div>
       <BaseSettingsCard row={row} applying={applying} onApply={(ids) => void apply(row, ids)} onSaved={setRow} />
 
       {diff.missingSections.length > 0 && (

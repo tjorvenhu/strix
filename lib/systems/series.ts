@@ -21,4 +21,4 @@ export interface ChartSeries {
  * Begründung der Reihenfolge und der Stufen ab der neunten Reihe). Hier nur
  * weitergereicht, damit die Seiten Typen und Palette aus einer Datei nehmen.
  */
-export { VIZ_COLORS, DISTINCT_SERIES, seriesColor } from '@/ui/charts/palette';
+export { VIZ_COLORS, seriesColor } from '@/ui/charts/palette';

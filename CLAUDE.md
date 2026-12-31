@@ -162,7 +162,8 @@ Next.js (App Router) mit TypeScript strict, pnpm. Drei Container: Strix, HAProxy
   nennt nur eine Kennung mit „Anzeigen": was der Benutzer lesen soll, wirft die
   Route als `ApiError`.
 - **Layout:** Karten in einer Reihe schließen bündig ab, der Abstand ist überall
-  `--gap`, und keine bleibt dabei halb leer. Was mit den Daten wächst, steht in
+  `--gap`, und keine bleibt dabei halb leer. Kanten liegen untereinander: jede Kante einer
+  Reihe trifft eine der Reihe darüber, Titel nebeneinander stehen auf einer Höhe. Was mit den Daten wächst, steht in
   der breiten Spalte, kurze Karten übereinander in einer schmalen daneben. Raster brechen
   nach der Breite um. Vor „fertig" jede geänderte Seite in drei Breiten
   ansehen (1440, 1024, 400) und mit vielen wie mit wenigen Einträgen.

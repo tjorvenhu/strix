@@ -28,7 +28,7 @@ export const SMTP_SECURITY_CHOICES: { value: SmtpSecurity; label: string; hint: 
 ];
 
 /** Der Name, unter dem die Mails im Postfach stehen, wenn der Absender keinen eigenen trägt. */
-export const MAIL_SENDER_NAME = 'Strix';
+const MAIL_SENDER_NAME = 'Strix';
 
 export type MailSettings = Pick<
   Settings,

@@ -106,6 +106,7 @@ export const AUDIT_ACTIONS: Record<AuditAction, ActionInfo> = {
   haproxy_takeover_failed: info('proxy', msgid('Übernahme gescheitert')),
   haproxy_trial_ended: info('proxy', msgid('Von den Probeports umgestellt')),
   haproxy_trial_failed: info('proxy', msgid('Umstellen von den Probeports gescheitert')),
+  haproxy_restarted: info('proxy', msgid('HAProxy neu gestartet')),
   haproxy_version_failed: info('proxy', msgid('Zurückholen einer Fassung gescheitert')),
   geoip_table_updated: info('proxy', msgid('Länder-Tabelle erneuert')),
   geoip_table_reset: info('proxy', msgid('Länder-Tabelle zurückgesetzt')),

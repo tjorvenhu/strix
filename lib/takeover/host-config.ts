@@ -9,7 +9,8 @@
  * Rein. `tests/takeover/host-config.test.ts`.
  */
 
-import { HAPROXY_CERT_DIR, SECTION_KEYWORDS } from '../haproxy/config';
+import { SECTION_KEYWORDS } from '../haproxy/blocks';
+import { HAPROXY_CERT_DIR } from '../haproxy/config';
 import { CHALLENGE_PORT } from '../acme/http-challenge';
 import { STATS_SOCKET } from '../haproxy/base-config';
 import { msg, type Message } from '../i18n/translate';
@@ -244,6 +245,15 @@ export function adaptHostConfig(original: string, context: HostContext): HostRes
     }
   }
 
+  for (const { at, name } of withoutClientAddress(out, (index, reason) => note(index, reason)).reverse()) {
+    out.splice(at, 0, { no: null, raw: '    option forwardfor' });
+    changed.push({
+      line: null,
+      text: null,
+      reason: msg('In {section} kommt „option forwardfor“ dazu. Ohne die Zeile könnte jeder Besucher Strix eine falsche Adresse nennen.', { section: name }),
+    });
+  }
+
   const challenge = adaptChallenge(out);
   if (challenge.index !== null) change(challenge.index, msg('Die Prüfung für Zertifikate nimmt Strix auf Port 8888 an.'));
   if (challenge.note) note(challenge.note.index, challenge.note.reason);
@@ -259,6 +269,59 @@ export function adaptHostConfig(original: string, context: HostContext): HostRes
     certDirs,
     httpChallenge: challenge.state,
   };
+}
+
+/**
+ * Die Frontends, über die Strix erreichbar wäre (HTTP über TLS) und die `X-Forwarded-For` dem
+ * Besucher überlassen, mit der Stelle hinter ihrem letzten `bind`. Strix glaubt dem letzten Eintrag
+ * der Kopfzeile (`getClientIP`): daran hängen die Grenzen der Anmeldung und die Adressen, von
+ * denen ein API-Key gilt.
+ *
+ * Ergänzt wird `option forwardfor` und nicht `set-header`: es hängt an, und was eine Anwendung
+ * dahinter bisher aus der Kopfzeile las, steht weiter vorn.
+ */
+function withoutClientAddress(entries: Entry[], note: (index: number, reason: Message) => void): { at: number; name: string }[] {
+  interface Section { head: string; name: string; mode: string | null; forwarded: boolean; ifNone: number | null; lastTlsBind: number }
+  const start = (head: string): Section => ({ head, name: head, mode: null, forwarded: false, ifNone: null, lastTlsBind: -1 });
+  const found: { at: number; name: string }[] = [];
+  const named = new Map<string, Section>();
+  let defaults = start('');
+  let current = start('');
+
+  const close = () => {
+    if (!/^(?:frontend|listen)\s/.test(current.head) || current.lastTlsBind === -1) return;
+    const from = /\sfrom\s+(\S+)/.exec(current.head)?.[1];
+    const base = (from && named.get(from)) || defaults;
+    if ((current.mode ?? base.mode) !== 'http') return;
+    if (current.forwarded || base.forwarded) return;
+    const ifNone = current.ifNone ?? base.ifNone;
+    if (ifNone === null) found.push({ at: current.lastTlsBind + 1, name: current.name });
+    else note(ifNone, msg('Mit „if-none“ glaubt HAProxy die Adresse, die ein Besucher selbst mitschickt, und Strix mit ihm. Ohne dieses Wort stimmt sie.'));
+  };
+
+  entries.forEach((entry, index) => {
+    const line = strip(entry.raw);
+    if (line === '' || line.startsWith('#')) return;
+    if (SECTION_KEYWORDS.test(line)) {
+      close();
+      current = start(line);
+      current.name = line.split(' ').slice(0, 2).join(' ');
+      if (/^defaults\b/.test(line)) {
+        defaults = current;
+        const name = /^defaults\s+(\S+)/.exec(line)?.[1];
+        if (name) named.set(name, current);
+      }
+      return;
+    }
+    if (/^bind\s.*\sssl\b/.test(line)) current.lastTlsBind = index;
+    else if (/^mode\s/.test(line)) current.mode = line.split(' ')[1];
+    else if (/^option forwardfor\b/.test(line)) {
+      if (/\sif-none\b/.test(line)) current.ifNone = entry.no;
+      else current.forwarded = true;
+    } else if (/^http-request (?:set|add)-header x-forwarded-for\s/i.test(line)) current.forwarded = true;
+  });
+  close();
+  return found;
 }
 
 /**

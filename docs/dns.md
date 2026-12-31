@@ -297,10 +297,8 @@ Namens beim Anbieter gepflegt werden und nicht hier.
 |---|---|
 | Wert anlegen | `add_records` (legt den Satz an, wenn es ihn nicht gibt) |
 | Wert ändern | `add_records` mit dem neuen, dann `remove_records` mit dem alten |
-| CNAME ändern | `set_records`: ein Name trägt nur einen, „erst hinzufügen" geht nicht |
 | nur die Notiz | `update_records` |
 | TTL | `change_ttl`, gilt für alle Werte des Satzes |
-| Name oder Art ändern | `add_records` im neuen Satz, dann `remove_records` im alten |
 | Wert löschen | `remove_records` (der letzte Wert nimmt den Satz mit) |
 
 - **Beim Ändern kommt der neue Wert zuerst.** So ist der Name nie leer (ein leerer Satz
@@ -348,7 +346,7 @@ Punkt, der Fall kommt also nur von Einträgen, die jemand anderes gesetzt hat.
 **Benutzte Endpunkte** (alle unter `https://api.hetzner.cloud/v1`, Token als Bearer):
 `GET /zones` (Seiten über `page` und `per_page=50`), `GET /zones/{id}/rrsets` (ebenso),
 `GET /zones/{id}/rrsets/{name}/{type}`,
-`POST /zones/{id}/rrsets/{name}/{type}/actions/{add_records|remove_records|set_records|update_records|change_ttl}`
+`POST /zones/{id}/rrsets/{name}/{type}/actions/{add_records|remove_records|update_records|change_ttl}`
 und `GET /actions/{id}`. Quelle ist die Beschreibung der API, die Hetzner veröffentlicht
 (`docs.hetzner.cloud/reference/cloud`, Abschnitte „Zones", „Zone RRSets" und „Actions"),
 dazu der Hook `dns_hetznercloud` von acme.sh, der dieselben Aufrufe für TXT-Einträge macht

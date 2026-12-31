@@ -8,7 +8,7 @@ import { useT } from "@/lib/i18n/react"
 type AuthenticationOptions = Parameters<typeof startAuthentication>[0]["optionsJSON"]
 type AuthenticationResponse = Awaited<ReturnType<typeof startAuthentication>>
 
-export interface PasskeyLoginButtonProps {
+interface PasskeyLoginButtonProps {
   /** Holt die Aufgabe vom Server. `error` ist eine Meldung für den Nutzer. */
   requestOptions: () => Promise<{ options?: unknown; error?: string }>
   /**

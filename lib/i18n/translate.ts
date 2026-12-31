@@ -44,10 +44,6 @@ export function msgid(text: string): string {
   return text;
 }
 
-export function isMessage(value: unknown): value is Message {
-  return typeof value === 'object' && value !== null && typeof (value as Message).text === 'string';
-}
-
 /**
  * `{name}` durch den Wert ersetzen. Ein Platzhalter ohne Wert bleibt stehen,
  * damit der Fehler auffällt. Zahlen werden nicht formatiert: `{port}` soll

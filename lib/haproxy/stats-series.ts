@@ -87,7 +87,7 @@ export const SUMMED = [
 export const GAUGE = ['sessionsCurrent', 'sessionsMax'] as const;
 export const WEIGHTED = ['responseMs', 'totalMs', 'queueMs'] as const;
 
-export type MetricField = (typeof SUMMED)[number] | (typeof GAUGE)[number] | (typeof WEIGHTED)[number];
+type MetricField = (typeof SUMMED)[number] | (typeof GAUGE)[number] | (typeof WEIGHTED)[number];
 export type Point = { at: string } & Partial<Record<MetricField, number | null>>;
 
 /**

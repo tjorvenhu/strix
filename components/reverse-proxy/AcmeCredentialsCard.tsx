@@ -84,9 +84,7 @@ export default function AcmeCredentialsCard() {
    * Ein eigener Weg neben `save()`, und zwar bewusst: der schreibt `haproxy.cfg`
    * und läuft deshalb abgekoppelt (prüfen, Backup, einsetzen, reloaden — Minuten).
    * Der hier schreibt eine Zeile in `account.conf`, fasst HAProxy nicht an und
-   * ist in einer Sekunde durch. Ihn durch denselben Apparat zu schicken hieße
-   * eine Pille unten rechts für einen Vorgang, der fertig ist, bevor sie
-   * erscheint. */
+   * ist in einer Sekunde durch. Eine Karte unten rechts lohnt dafür nicht. */
 
   /** Die Anbieter, für die auf dieser Maschine schon ein Token liegt. Abgeleitet
    *  aus den Hooks, die die Maschine meldet — es gibt keine zweite Quelle. */

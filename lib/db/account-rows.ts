@@ -75,6 +75,13 @@ export async function readAccountRows(db: Sql = sql()): Promise<AccountRows> {
   };
 }
 
+/** Der Hash des Passworts eines Kontos, `null` ohne. */
+export async function readPasswordHash(userId: string, db: Sql = sql()): Promise<string | null> {
+  const rows = await db`select password from auth_accounts where provider_id = 'credential' and user_id = ${userId} limit 1`;
+  const password = rows[0]?.password;
+  return typeof password === 'string' ? password : null;
+}
+
 export interface AccountChange {
   /** Kennungen der Konten, die es vorher nicht gab. */
   added: string[];

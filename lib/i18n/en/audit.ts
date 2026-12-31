@@ -302,5 +302,6 @@ export const audit: Dictionary = {
 
   // Fassungen der Konfiguration
   "Fassung der Konfiguration zurückgeholt": "Configuration version restored",
+  "HAProxy neu gestartet": "HAProxy restarted",
   "Zurückholen einer Fassung gescheitert": "Restoring a configuration version failed",
 };

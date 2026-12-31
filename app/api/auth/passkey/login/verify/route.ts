@@ -10,8 +10,8 @@ import { roleOf } from '@/lib/auth/roles';
 import { endSessions, getUserLocale, recordLogin } from '@/lib/auth/users';
 import { set2FACookie } from '@/lib/two-factor';
 import { logAudit, getClientIP } from '@/lib/audit';
-import { rateLimit } from '@/lib/rate-limit';
-import { ok, handleError, jsonBody, ApiError } from '@/lib/api';
+import { rateKey, rateLimit } from '@/lib/rate-limit';
+import { ok, handleError, publicJsonBody, ApiError } from '@/lib/api';
 import { msg } from '@/lib/i18n';
 import { setLocaleCookie } from '@/lib/i18n/server';
 
@@ -40,13 +40,13 @@ export async function POST(request: Request) {
   try {
     const ip = getClientIP(request);
     if (ip !== 'unknown') {
-      const rl = rateLimit(`passkey-login:${ip}`, 5, 15 * 60 * 1000);
+      const rl = rateLimit(`passkey-login:${rateKey(ip)}`, 5, 15 * 60 * 1000);
       if (!rl.success) throw new ApiError(msg('Zu viele Anmeldeversuche. Bitte warten Sie 15 Minuten.'), 429);
     }
 
     const passkeys = await requirePasskeys();
 
-    const { response: assertion } = await jsonBody<{ response?: unknown }>(request);
+    const { response: assertion } = await publicJsonBody<{ response?: unknown }>(request);
     if (!assertion || typeof assertion !== 'object' || Array.isArray(assertion)) {
       throw new ApiError(msg('Die Antwort des Geräts war unvollständig.'));
     }

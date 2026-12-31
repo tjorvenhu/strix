@@ -116,7 +116,7 @@ export type NotificationEvent =
       error: string;
     };
 
-export interface NotificationEventInfo {
+interface NotificationEventInfo {
   type: NotificationEventType;
   label: string;
   /** Ein Satz: wann die Mail kommt. */

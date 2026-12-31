@@ -12,7 +12,7 @@ import type { RunView } from './sources';
 
 export type StageIcon = 'read' | 'dns' | 'certificate' | 'check' | 'live' | 'clean' | 'work';
 
-export interface Stage {
+interface Stage {
   key: string;
   icon: StageIcon;
   /** Was gerade geschieht, ein deutscher Schlüssel. */

@@ -5,9 +5,8 @@ import { getClientIP, serviceActor } from '@/lib/audit';
 import { startComponentUpdate } from '@/lib/updates/actions';
 
 /**
- * Ein Update beginnen: `strix` auf das neue Abbild, `haproxy` oder
- * `acme` auf die Fassung, die Strix mitbringt (409,
- * wenn sie nicht abweicht). Dieselbe Funktion wie der Knopf auf der Seite
+ * Ein Update beginnen: `strix` auf das neue Abbild, `haproxy` auf die Fassung,
+ * die Strix mitbringt (409, wenn sie nicht abweicht). Dieselbe Funktion wie der Knopf auf der Seite
  * „Updates", also dieselben Regeln: immer nur ein Update, HAProxy erst nach
  * `haproxy -c` mit dem neuen Abbild, der alte Container kommt zurück, wenn der
  * neue nicht steht.

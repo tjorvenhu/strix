@@ -43,7 +43,8 @@ Authorization-Header für sich beansprucht.
   weder das eine noch das andere.
 - **Basis-URL ist die Adresse, unter der Strix erreichbar ist.**
 - **20 Fehlversuche je Adresse und Stunde**, danach `429`. Gezählt werden nur
-  Fehlversuche, ein Dienst sperrt sich also nicht durch Arbeit selbst aus.
+  Fehlversuche, ein Dienst sperrt sich also nicht durch Arbeit selbst aus. Bei
+  IPv6 zählt das ganze /64 als eine Adresse.
 - Ein zurückgezogenes Token antwortet mit `401`, genau wie ein unbekanntes. Der
   Unterschied hilft nur jemandem, der Token durchprobiert.
 
@@ -305,6 +306,9 @@ type Service = {
   // auch bei removable: true, ebenso ein PATCH ohne die Domain der Adresse.
   surface: boolean;
   shadowedBy: string | null;   // ein Eintrag weiter oben nimmt ihm den Verkehr weg
+  // Einträge, deren gesperrte Wildcard auch Domains dieses Ziels trifft. Dann ist es
+  // nicht offen, auch wenn lockMode null ist.
+  lockedBy: string[];
   extras: string[];            // Zeilen, die dieser Weg nicht abbilden kann
   health: 'up' | 'down' | 'partial' | 'unknown';
 };
@@ -327,6 +331,7 @@ Feld, bevor du aus einer leeren Liste einen Schluss ziehst.**
   "serverId": "local",                // weglassbar
   "scope": "KUNDEN",                  // Pflicht, aus GET /proxies
   "id": "kunde_shop",                 // optional, a-z 0-9 _; fehlt sie, ergibt sie sich aus domains[0]
+                                      // strix_login, strix_bans, strix_watch und strix_caught gehören Strix
   "domains": ["kunde.example", "www.kunde.example"],   // Pflicht, die erste ist die Hauptdomain
   "servers": [{ "name": "", "target": "10.0.0.12:3000" }],   // Pflicht, außer bei redirect
   "redirect": null,                   // optional, siehe unten
@@ -618,7 +623,7 @@ type Version = {
   id: string;
   savedAt: string;                // ISO
   firstSavedAt: string;           // früher, wenn der Stand wiederkam
-  cause: Run['action'] | 'base-config' | 'sync' | 'manual' | 'initial';
+  cause: Run['action'] | 'base-config' | 'users' | 'upgrade' | 'sync' | 'manual' | 'initial';
   by: string | null;              // null: von Hand, unbekannt
   subject: string | null;         // wie serviceId am Lauf
   runId: string | null;
@@ -1025,7 +1030,8 @@ anlegen kann, ohne dass jemand einen Dialog ausfüllt. Die Richtung ist immer
 - **Ein Token kann seine Herkunft nennen** (`allowedIps`, `lib/ip-allow.ts`).
   Leer heißt „von überall": die Bindung ist freiwillig, und eine leere Liste
   als „von nirgendwo" zu lesen machte jedes Token ohne Bindung unbrauchbar.
-  Geprüft wird gegen `getClientIP`. Die Ablehnung ist `403` **mit**
+  Eine Liste, die sich nicht lesen lässt, erlaubt dagegen nichts, und im Log
+  steht, welcher Key es ist. Geprüft wird gegen `getClientIP`. Die Ablehnung ist `403` **mit**
   Begründung und nicht `401`: der Aufrufer hat sein Token bereits bewiesen, ihm
   zu sagen, woran es lag, verrät nichts — und ein wortloses 401 ist an dieser
   Stelle die Sorte Fehler, an der jemand eine Stunde sucht, weil er einen
@@ -1045,10 +1051,11 @@ anlegen kann, ohne dass jemand einen Dialog ausfüllt. Die Richtung ist immer
   die Zeile existiert. Gelöscht würde aus „deploy-skript hat diese Domain
   angelegt" nachträglich ein `service:68a3f1c2`.
 - **Der Fehlversuchszähler zählt nur Fehlversuche** (20 je Adresse und Stunde,
-  danach `429`), eigener Zähler statt `lib/rate-limit.ts`: der zählt jeden
-  Aufruf, und ein Dienst mit hundert Aufrufen am Tag hätte sich selbst
-  ausgesperrt. Er lebt im Prozess (genau eine Instanz). Die Adresse kommt aus
-  `getClientIP`, nie aus dem linken `X-Forwarded-For`-Eintrag: der ist vom
+  danach `429`, `recordFailure` in `lib/rate-limit.ts`): ein Dienst mit hundert
+  Aufrufen am Tag hätte sich sonst selbst ausgesperrt. Er übersteht einen
+  Neustart. Bei IPv6 zählt das /64 (`rateKey`): ein Anschluss hat mindestens
+  eines, mit der vollen Adresse hätte er beliebig viele Versuche. Die Adresse
+  kommt aus `getClientIP`, nie aus dem linken `X-Forwarded-For`-Eintrag: der ist vom
   Aufrufer gesetzt, und wer ihn je Versuch dreht, machte den Zähler wirkungslos.
 - **`401` für unbekannt und zurückgezogen, mit derselben Meldung.** Ob ein
   Token nie existiert hat oder gesperrt wurde, geht den Aufrufer nichts an.

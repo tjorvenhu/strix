@@ -33,11 +33,12 @@ import { removeOldAcmeFiles, renameAcmeFiles, renameLogPosition, renameProxyFile
 import { localExec } from './ssh';
 import { buildCommand } from './shell';
 import { engine, haproxyContainerName } from './docker';
+import { recoverReplacement } from './docker/replace.mjs';
 import { msgid } from './i18n/translate';
 
 /** Feste Beschriftungen und Details sind deutsche Schlüssel (`msgid`), die
  *  Übersicht übersetzt sie beim Zeigen. Details mit Werten bleiben deutsch. */
-export interface BootstrapStep {
+interface BootstrapStep {
   label: string;
   ok: boolean;
   detail?: string;
@@ -192,9 +193,8 @@ function followPagesAfterStart(): void {
   setTimeout(() => {
     void (async () => {
       try {
-        const [{ followPageChanges }, { getProxyServer }, { systemActor }, { LOCAL_SERVER_ID }] = await Promise.all([
+        const [{ followPageChanges }, { systemActor }, { getServer, LOCAL_SERVER_ID }] = await Promise.all([
           import('./haproxy/page-design-apply'),
-          import('./haproxy/provision'),
           import('./audit'),
           import('./helpers'),
         ]);
@@ -202,7 +202,7 @@ function followPagesAfterStart(): void {
         // Auf einem Folgeknoten kommen die Fehlerseiten mit dem Abgleich.
         if (await (await import('./sync/role')).isReplica()) return;
         await loadPageDesign();
-        await followPageChanges(await getProxyServer(LOCAL_SERVER_ID), systemActor(), 'Start');
+        await followPageChanges(await getServer(LOCAL_SERVER_ID), systemActor(), 'Start');
       } catch (err) {
         console.error('[fehlerseiten] Nachziehen nach dem Start gescheitert:', err instanceof Error ? err.message : err);
       }
@@ -245,13 +245,22 @@ async function ensureBaseConfig(errorStatuses: number[]): Promise<BootstrapStep>
 /**
  * HAProxy starten, falls sein Container steht. Beim allerersten Start wartet
  * Compose mit ihm ohnehin, bis Strix bereit ist. Hier geht es um den Fall, dass
- * er ohne Konfiguration schon einmal gescheitert ist.
+ * er ohne Konfiguration schon einmal gescheitert ist, und darum, dass ein Update
+ * mitten im Tausch des Containers abgebrochen ist: dann liegt er unter seinem
+ * zweiten Namen da, und unter dem eigentlichen gibt es keinen.
  */
 async function ensureHaproxyRunning(): Promise<BootstrapStep> {
   const name = haproxyContainerName();
   try {
+    const recovered = await recoverReplacement(name, { log: (line: string) => console.log(`[bootstrap] ${line}`) });
+    if (recovered === 'restored') {
+      return { label: 'HAProxy', ok: true, detail: msgid('Ein Update ist mitten im Tausch abgebrochen. Der bisherige Container läuft wieder.') };
+    }
     const container = (await engine.findContainer(name)) as { State?: { Running?: boolean; Restarting?: boolean } } | null;
     if (!container) {
+      if (recovered === 'failed') {
+        return { label: 'HAProxy', ok: false, detail: msgid('Ein Update ist mitten im Tausch abgebrochen, und der bisherige Container ließ sich nicht starten.') };
+      }
       return { label: 'HAProxy', ok: true, detail: `Der Container "${name}" existiert noch nicht.` };
     }
     // In der Pause einer Neustartschleife ist `Running` trotzdem `true`. Neu gestartet statt gewartet: die

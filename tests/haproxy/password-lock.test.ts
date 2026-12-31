@@ -521,22 +521,16 @@ describe('Die Routen', () => {
     // Eine Route, die `readServiceInput` direkt nähme, ließe ein mitgeschicktes
     // Passwort fallen: aus „mit Passwort sperren" würde ein Fehler oder, beim
     // Ändern, das alte Passwort.
-    // Die Routen unter /api/internal und der MCP-Server lesen über
-    // `lib/haproxy/api-actions.ts`, die beiden Funktionen dort zählen wie Routen.
-    for (const route of [
-      'app/api/haproxy/services/route.ts',
-      'app/api/haproxy/services/[id]/route.ts',
-      'lib/haproxy/api-actions.ts',
-    ]) {
-      const text = source(route);
-      expect(text, route).toContain('readServiceRequest(');
-      expect(text, route).not.toContain('readServiceInput');
-    }
+    // Oberfläche, /api/internal und der MCP-Server lesen über `lib/haproxy/api-actions.ts`.
     const actions = source('lib/haproxy/api-actions.ts');
-    expect(actions.match(/readServiceRequest\(/g)).toHaveLength(2);
+    // Anlegen, Ändern aus dem Formular, Ändern als Teil-Patch.
+    expect(actions.match(/readServiceRequest\(/g)).toHaveLength(3);
+    expect(actions).not.toContain('readServiceInput');
     expect(actions.match(/await withUserIds\(body\)/g)).toHaveLength(2);
-    expect(source('app/api/internal/haproxy/services/route.ts')).toContain('createServiceRun(');
-    expect(source('app/api/internal/haproxy/services/[id]/route.ts')).toContain('updateServiceRun(');
+    for (const root of ['app/api/haproxy/services', 'app/api/internal/haproxy/services']) {
+      expect(source(`${root}/route.ts`), root).toContain('createServiceRun(');
+      expect(source(`${root}/[id]/route.ts`), root).toContain('updateServiceRun(');
+    }
     expect(source('lib/mcp/tools.ts')).not.toContain('readServiceInput');
   });
 });

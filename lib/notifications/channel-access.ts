@@ -55,7 +55,7 @@ const MAX_URL = 2000;
 /**
  * Eine Webhook-Adresse in der Form, in der sie gespeichert wird. Nur https,
  * außer beim allgemeinen Webhook. Dort wird eine IP-Adresse gleich geprüft,
- * ein Name erst beim Verbinden (`transport.ts`): wohin er zeigt, kann sich
+ * ein Name erst beim Verbinden (`channel-transport.ts`): wohin er zeigt, kann sich
  * ändern.
  */
 export function checkWebhookUrl(kind: ChannelKind, input: string): { url: string } | { error: Message } {
@@ -86,7 +86,7 @@ export function checkWebhookUrl(kind: ChannelKind, input: string): { url: string
 
 const TELEGRAM_TOKEN = /^\d{5,20}:[A-Za-z0-9_-]{20,100}$/;
 const TELEGRAM_CHAT = /^(-?\d{1,20}|@[A-Za-z][A-Za-z0-9_]{3,63})$/;
-export const MIN_SECRET = 16;
+const MIN_SECRET = 16;
 const MAX_SECRET = 200;
 
 function checkField(kind: ChannelKind, field: ChannelField, value: string): { value: string } | { error: Message } {

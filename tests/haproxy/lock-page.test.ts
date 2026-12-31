@@ -10,8 +10,8 @@ import {
   renderLockPage,
   lockPageDigestCommand,
   lockPageWriteCommand,
-  LOCK_PAGE_MAX_BYTES,
 } from '@/lib/haproxy/lock-page';
+import { PAGE_MAX_BYTES } from '@/lib/haproxy/page-design';
 import { HEREDOC_DELIMITER, withStdin } from '@/lib/shell';
 
 /**
@@ -36,7 +36,7 @@ describe('Die Seiten der Passwortsperre', () => {
     // zu große Datei lehnt HAProxy beim Laden der Konfiguration ab, also beim
     // nächsten Schreibvorgang auf der Maschine und nicht hier.
     for (const page of pages) {
-      expect(Buffer.byteLength(page.html, 'utf8')).toBeLessThan(LOCK_PAGE_MAX_BYTES);
+      expect(Buffer.byteLength(page.html, 'utf8')).toBeLessThan(PAGE_MAX_BYTES);
     }
   });
 

@@ -19,7 +19,7 @@ export type FakeAnswer = { status?: number; json?: unknown; raw?: Buffer[] };
 
 let count = 0;
 
-export async function fakeDocker(answer: (call: string, body: Record<string, unknown>) => FakeAnswer): Promise<FakeDocker> {
+export async function fakeDocker(answer: (call: string, body: Record<string, unknown>, query: URLSearchParams) => FakeAnswer): Promise<FakeDocker> {
   const name = `strix-fake-docker-${process.pid}-${++count}`;
   const socket = process.platform === 'win32' ? `\\\\.\\pipe\\${name}` : path.join(os.tmpdir(), `${name}.sock`);
   const calls: string[] = [];
@@ -32,7 +32,7 @@ export async function fakeDocker(answer: (call: string, body: Record<string, unk
       const call = `${req.method} ${(req.url ?? '').split('?')[0]}`;
       calls.push(call);
       bodies.push(body);
-      const { status = 200, json, raw } = answer(call, body);
+      const { status = 200, json, raw } = answer(call, body, new URL(req.url ?? '/', 'http://docker').searchParams);
       res.statusCode = status;
       for (const chunk of raw ?? []) res.write(chunk);
       res.end(json === undefined ? undefined : JSON.stringify(json));

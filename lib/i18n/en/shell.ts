@@ -24,7 +24,6 @@ export const shell: Dictionary = {
   'Seitenleiste': 'Sidebar',
   'Navigation öffnen': 'Open navigation',
   'Navigation schließen': 'Close navigation',
-  'Seiten im Bereich {area}': 'Pages in {area}',
   'Enthält die aktuelle Seite': 'Contains the current page',
   '{count} offen': '{count} pending',
   'Abmelden': 'Sign out',
@@ -71,9 +70,12 @@ export const shell: Dictionary = {
     'There is nothing in Strix at this address. The link may be outdated or mistyped.',
   'Zur Übersicht': 'Go to overview',
   'Das hat nicht geklappt': 'That did not work',
-  'Beim Laden der Seite ist ein Fehler aufgetreten. Was geschehen ist, steht im Log des Containers strix.':
-    'An error occurred while loading the page. The log of the strix container says what happened.',
   'Sprache': 'Language',
+  'Sprache: {name}': 'Language: {name}',
+  'Diese Seite ist abgestürzt': 'This page crashed',
+  'Der Server hat einen Fehler gemeldet. Was geschehen ist, steht im Log des Containers strix, Kennung {digest}.':
+    'The server reported an error. The log of the strix container says what happened, ID {digest}.',
+  'Der Fehler ist in Ihrem Browser aufgetreten, nicht auf dem Server.': 'The error occurred in your browser, not on the server.',
   'Andere Adresse als eingetragen': 'Different address than configured',
   'Sie nutzen Strix unter {here}, eingetragen ist {saved}. Passkeys und Links in Mails gelten nur für die eingetragene Adresse.': 'You are using Strix at {here}, but {saved} is configured. Passkeys and links in emails only work for the configured address.',
   'Adresse anpassen': 'Update address',

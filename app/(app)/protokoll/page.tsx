@@ -75,12 +75,13 @@ function Audit() {
     }
   }, [apiFetch, t]);
 
+  // „Einträge“ lädt selbst. Hier zählt der Server jedes Mal das ganze Protokoll, und das nur, wo es
+  // jemand sieht. Zustand der Weiterleitung und Bestand ändern sich, während die Seite offen ist.
+  const needed = area !== 'eintraege';
   useEffect(() => {
-    void load();
-  }, [load]);
-
-  // Zustand der Weiterleitung und Bestand ändern sich, während die Seite offen ist.
-  usePolling(load, POLL_MS);
+    if (needed) void load();
+  }, [needed, load]);
+  usePolling(load, needed ? POLL_MS : 0);
 
   const save = useCallback(
     async (patch: Record<string, unknown>): Promise<AuditOverview> => {

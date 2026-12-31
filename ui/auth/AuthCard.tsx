@@ -44,5 +44,3 @@ export function AuthCard({ title, subtitle, className, standalone = false, child
     </div>
   )
 }
-
-export default AuthCard

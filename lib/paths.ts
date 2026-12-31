@@ -1,7 +1,7 @@
 import path from 'node:path';
 
 /**
- * Wo Strix seinen eigenen Zustand ablegt: Datenbank, Geheimnisse, Zähler der
+ * Wo Strix seinen eigenen Zustand ablegt: Geheimnisse, Zähler der
  * Anmeldeversuche. Im Container ein Volume unter `/data`, in der Entwicklung
  * `.data` im Projektordner.
  */

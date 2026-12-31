@@ -17,7 +17,7 @@ export interface Streak {
 }
 
 /** So oft muss ein Zustand hintereinander gesehen werden. */
-export const CONFIRM_AFTER = 2;
+const CONFIRM_AFTER = 2;
 
 export interface StreakStep {
   streaks: Map<string, Streak>;

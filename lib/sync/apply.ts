@@ -219,7 +219,7 @@ async function runApply(unpacked: Unpacked): Promise<void> {
         localFingerprint: result.localFingerprint ?? '',
         // Ein Teil, der nicht kam, bleibt, wie er war. Einer, der scheiterte,
         // gilt als nicht übernommen: der Hauptknoten schickt ihn erneut.
-        dataFingerprint: data ? (data.dbOk ? meta.dataFingerprint : null) : (before?.dataFingerprint ?? null),
+        dataFingerprint: data ? (data.ok ? meta.dataFingerprint : null) : (before?.dataFingerprint ?? null),
         localDataFingerprint: data ? data.localFingerprint : (before?.localDataFingerprint ?? null),
       },
       rejected: null,

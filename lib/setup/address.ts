@@ -5,7 +5,7 @@ import { lookupPublicAddress } from './public-address';
 import { hasPublicIpv4, judgeAddresses, orderRecordAddresses, pickServerAddresses, type AddressVerdict } from './rules';
 
 /** Die Adressen dieses Servers. Beide Container laufen im Netz des Hosts, es sind also seine. */
-export function serverAddresses(): string[] {
+function serverAddresses(): string[] {
   return pickServerAddresses(os.networkInterfaces());
 }
 
@@ -102,7 +102,7 @@ async function askAuthoritative(resolver: Resolver, domain: string): Promise<str
  * selbst gefragt (`askAuthoritative`): ein gerade erst angelegter Eintrag steht
  * dort sofort.
  */
-export async function resolveDomain(domain: string): Promise<string[] | null> {
+async function resolveDomain(domain: string): Promise<string[] | null> {
   const resolver = new Resolver({ timeout: 3000, tries: 2 });
   const seen = await askAddresses(resolver, domain);
   if (seen && seen.length > 0) return seen;

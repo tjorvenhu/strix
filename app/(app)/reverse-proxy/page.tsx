@@ -31,7 +31,7 @@ import {
   scopePageFor, servicesInScope, streamsInScope, unmanagedCount, visibleGroups, writableGroups, type ProxyRow, type ScopePage,
 } from '@/components/reverse-proxy/types';
 import { useTargetActions } from '@/components/reverse-proxy/useTargetActions';
-import { startRun } from '@/components/runs/runs';
+import { startRun, subscribeRunFinished } from '@/components/runs/runs';
 import { scopeLabel, scopeSlug, validateScopeName } from '@/lib/haproxy/config';
 import type { TargetTrafficView } from '@/lib/haproxy/target-traffic';
 import { msgid } from '@/lib/i18n';
@@ -98,7 +98,7 @@ function remember(key: string, value: string) {
 
 interface ScopeRun {
   name: string;
-  runIds: string[];
+  runId: string;
   action: 'add' | 'remove';
 }
 
@@ -133,7 +133,8 @@ function TargetsView() {
   const [traffic, setTraffic] = useState<TargetTrafficView | null>(null);
 
   const [query, setQuery] = useState('');
-  const [state, setState] = useState<StateFilter>('all');
+  // `?zustand=gestoert`: die Kennzahl der Übersicht führt gleich zu dem, was sie zählt.
+  const [state, setState] = useState<StateFilter>(searchParams.get('zustand') === 'gestoert' ? 'trouble' : 'all');
   const [kind, setKind] = useState<TargetKind | ''>('');
   const [order, setOrder] = useState<TargetOrder>({ by: 'name', reversed: false });
   const [grouping, setGrouping] = useState<TargetGrouping>('access');
@@ -271,54 +272,26 @@ function TargetsView() {
   /** Der Vorgang läuft ab jetzt abgekoppelt: die Karte unten rechts zeigt ihn. */
   function follow(run: ScopeRun) {
     setPendingScope(run);
-    if (run.runIds[0]) startRun({ kind: 'haproxy', id: run.runIds[0], label: scopeLabel(run.name) });
+    startRun({ kind: 'haproxy', id: run.runId, label: scopeLabel(run.name) });
   }
 
   /**
-   * Den eigenen Vorgang verfolgen, bis er durch ist, dann einmal nachladen und die Auswahl
-   * mitziehen: eine neue Gruppe ist gleich gewählt, eine entfernte nicht mehr.
-   *
-   * `pendingScope` wird erst nach dem Nachladen geleert: der Effekt hängt daran,
-   * und sein Aufräumen setzt `cancelled`.
+   * Ist der eigene Vorgang durch, einmal nachladen und die Auswahl mitziehen: eine neue Gruppe ist
+   * gleich gewählt, eine entfernte nicht mehr. Bis dahin bleibt der Knopf gesperrt.
    */
   useEffect(() => {
     if (!pendingScope) return;
-    let cancelled = false;
-    // Ein Takt mit Nachladen dauert länger als der Abstand: der nächste wartet.
-    let busy = false;
-
-    const poll = async () => {
-      if (busy) return;
-      busy = true;
-      try {
-        const states = await Promise.all(
-          pendingScope.runIds.map((id) =>
-            apiFetch(`/api/haproxy/runs/${id}`)
-              .then((r) => r.json())
-              .catch(() => null)
-          )
-        );
-        if (cancelled) return;
-        // Ein Lauf, der sich nicht abfragen lässt, gilt als fertig, sonst drehte der Knopf für immer.
-        if (states.some((run) => run?.success && run.data.status === 'running')) return;
-        const done = states.every((run) => run?.success && run.data.status === 'success');
+    return subscribeRunFinished((run, status) => {
+      if (run.id !== pendingScope.runId) return;
+      void (async () => {
+        const done = status === 'success';
         if (done && pendingScope.action === 'remove') showGroup(null, 'replace');
         await load(true);
-        if (cancelled) return;
         if (done && pendingScope.action === 'add') showGroup(scopeSlug(pendingScope.name));
-        clearInterval(interval);
         setPendingScope(null);
-      } finally {
-        busy = false;
-      }
-    };
-
-    const interval = setInterval(poll, 700);
-    return () => {
-      cancelled = true;
-      clearInterval(interval);
-    };
-  }, [pendingScope, apiFetch, load]);
+      })();
+    });
+  }, [pendingScope, load]);
 
   /** Eigener Zustand statt `loading`: die Liste soll stehen bleiben, der Knopf
    *  trotzdem antworten. Die Mindestdauer verhindert ein Spinner-Flackern. */
@@ -340,9 +313,8 @@ function TargetsView() {
   /**
    * Eine Gruppe anlegen.
    *
-   * Die Route startet den Lauf und antwortet mit dessen ID (als Liste `runs`).
-   * Verfolgt wird er über `pendingScope`, die Karte unten rechts zeigt ihn
-   * ohnehin.
+   * Die Route startet den Lauf und antwortet mit dessen ID (als Liste `runs`,
+   * es gibt genau einen HAProxy).
    */
   async function createScope() {
     const name = (newScope ?? '').trim();
@@ -362,9 +334,8 @@ function TargetsView() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || t('Die Gruppe konnte nicht angelegt werden.'));
 
-      const runIds: string[] = data.data.runs.map((r: { runId: string }) => r.runId);
       setNewScope(null);
-      follow({ name, runIds, action: 'add' });
+      follow({ name, runId: data.data.runs[0].runId, action: 'add' });
     } catch (err) {
       notify({
         variant: 'error',
@@ -395,7 +366,7 @@ function TargetsView() {
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || t('Die Gruppe konnte nicht entfernt werden.'));
-        follow({ name: page.scope, runIds: data.data.runs.map((run: { runId: string }) => run.runId), action: 'remove' });
+        follow({ name: page.scope, runId: data.data.runs[0].runId, action: 'remove' });
       },
     });
   }
@@ -452,9 +423,15 @@ function TargetsView() {
   const ready = !loading && proxies.length > 0;
   const newTarget = <NewTargetButton busy={actions.preparing} onClick={() => actions.create(createIn?.scope ?? null)} />;
 
+  function pickState(next: StateFilter) {
+    setState(next);
+    // Sonst stellte ein Neuladen den Filter aus der Adresse wieder ein.
+    if (searchParams.has('zustand')) showGroup(group?.slug ?? null, 'replace');
+  }
+
   function showAll() {
     setQuery('');
-    setState('all');
+    pickState('all');
     setKind('');
   }
 
@@ -540,7 +517,7 @@ function TargetsView() {
         <>
           {(all.length > 0 || selectable) && (
             <>
-              {all.length > 0 && <TargetSummary counts={countTargets(inView)} value={state} onChange={setState} />}
+              {all.length > 0 && <TargetSummary counts={countTargets(inView)} value={state} onChange={pickState} />}
               <div className="target-tools">
                 <SearchField value={query} onChange={setQuery} placeholder={t('Domain oder Ziel suchen')} />
                 {selectable && (
@@ -670,9 +647,7 @@ function TargetsView() {
       )}
 
       {newScope !== null && (
-        <Overlay
-          onClick={(e) => e.target === e.currentTarget && !creating && setNewScope(null)}
-        >
+        <Overlay onDismiss={() => !creating && setNewScope(null)}>
           <div className="modal">
             <div className="modal-header">
               <h2 className="modal-title">{t('Gruppe anlegen')}</h2>

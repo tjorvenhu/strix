@@ -11,13 +11,14 @@
 
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
-import pkg from '../../package.json';
+import { STRIX_VERSION } from '../version';
 import { ApiError } from '../api';
+import { rememberError } from '../error-log';
 import { translate } from '../i18n';
 import { allows, type AccessLevel } from '../service-access';
 import { TOOLS, type ToolContext, type ToolDefinition } from './tools';
 
-export const MCP_SERVER_NAME = 'strix';
+const MCP_SERVER_NAME = 'strix';
 
 /** Was ein Client beim Verbinden liest, bevor er ein Werkzeug sieht. */
 const INSTRUCTIONS = [
@@ -47,21 +48,22 @@ function asText(value: unknown): string {
  * darauf reagieren (eine andere ID wählen, erst `check_port` fragen).
  *
  * Wie `handleError`: eine `ApiError` geht mit Status und übersetzter Meldung
- * hinaus, ein anderer Fehler mit seiner Meldung, und er steht im Log.
+ * hinaus. Von einem anderen Fehler bekommt der Aufrufer nur die Kennung: sein
+ * Text kann Pfade und Ausgaben von Kommandos nennen und steht im Log.
  */
-export function toolError(err: unknown, locale: ToolContext['locale']): CallToolResult {
+function toolError(err: unknown, locale: ToolContext['locale']): CallToolResult {
   if (err instanceof ApiError) {
     return {
       isError: true,
       content: [{ type: 'text', text: `Error ${err.status}: ${err.localized(locale)}` }],
     };
   }
-  console.error('[mcp]', err);
-  const text = err instanceof Error ? translate(locale, err.message) : translate(locale, 'Unerwarteter Fehler');
+  const code = rememberError(err);
+  const text = translate(locale, 'Unbekannter Fehler. Kennung: {code}', { code });
   return { isError: true, content: [{ type: 'text', text: `Error 500: ${text}` }] };
 }
 
-export async function callTool(
+async function callTool(
   tool: ToolDefinition,
   args: Record<string, unknown>,
   ctx: ToolContext
@@ -77,7 +79,7 @@ export async function callTool(
 /** Der Server für einen Key: angemeldet wird nur, was er benutzen darf. */
 export function createMcpServer(ctx: ToolContext, access: AccessLevel): McpServer {
   const server = new McpServer(
-    { name: MCP_SERVER_NAME, title: 'Strix', version: pkg.version },
+    { name: MCP_SERVER_NAME, title: 'Strix', version: STRIX_VERSION },
     { capabilities: { tools: {} }, instructions: INSTRUCTIONS }
   );
 

@@ -70,8 +70,11 @@ RUN for old in tyto hapm; do \
 VOLUME ["/data", "/etc/haproxy", "/run/haproxy", "/var/log/haproxy", "/root/.acme.sh"]
 EXPOSE 7080
 
+# Gefragt wird dort, wo die Oberfläche lauscht (STRIX_BIND): mit einer festen Adresse des
+# Servers antwortet 127.0.0.1 nicht, Strix gälte als krank, und HAProxy startete nie.
 HEALTHCHECK --interval=10s --timeout=5s --start-period=60s --retries=6 \
-  CMD curl -fsS "http://127.0.0.1:${PORT}/api/health" >/dev/null || exit 1
+  CMD case "$HOSTNAME" in ""|0.0.0.0|::) host=127.0.0.1 ;; *:*) host="[$HOSTNAME]" ;; *) host="$HOSTNAME" ;; esac; \
+    curl -fsS --noproxy '*' "http://$host:${PORT}/api/health" >/dev/null || exit 1
 
 # Der Vorlader trägt die echte Gegenstelle in jede Anfrage ein, siehe bin/remote-addr.mjs.
 CMD ["node", "--import", "/app/bin/remote-addr.mjs", "server.js"]

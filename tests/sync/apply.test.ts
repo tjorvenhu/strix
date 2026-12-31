@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { collect, fingerprintOf, pack, unpack, type RootName } from '@/lib/sync/bundle';
+import { collect, fingerprintOf, describeState, pack, unpack, type RootName } from '@/lib/sync/bundle';
 import { APPLY_WAIT_MS, CHECK_MS, RELOAD_MS, applyUnpacked, type ApplyDeps } from '@/lib/sync/apply-core';
 import { recoverInterrupted, stage, swapBack, swapIn } from '@/lib/sync/swap';
 
@@ -76,8 +76,8 @@ afterEach(() => {
   fs.rmSync(base, { recursive: true, force: true });
 });
 
-function bundleOf(dirs: Record<RootName, string> = primary) {
-  return unpack(pack({ seq: Date.now(), sender: SENDER }, collect(dirs)).bundle);
+async function bundleOf(dirs: Record<RootName, string> = primary) {
+  return unpack((await pack(Date.now(), describeState(SENDER, collect(dirs)))).bundle);
 }
 
 function deps(patch: Partial<ApplyDeps> = {}): ApplyDeps {
@@ -91,7 +91,7 @@ function deps(patch: Partial<ApplyDeps> = {}): ApplyDeps {
 
 describe('ein Paket anwenden', () => {
   it('macht den Folgeknoten zum Abbild des Hauptknotens', async () => {
-    const result = await applyUnpacked(bundleOf(), deps());
+    const result = await applyUnpacked(await bundleOf(), deps());
     expect(result.ok).toBe(true);
     expect(result.changed).toBe(true);
     expect(read(replica.haproxy, 'haproxy.cfg')).toBe(PRIMARY_CFG);
@@ -104,28 +104,28 @@ describe('ein Paket anwenden', () => {
   });
 
   it('lässt liegen, was jeder Knoten selbst führt', async () => {
-    await applyUnpacked(bundleOf(), deps());
+    await applyUnpacked(await bundleOf(), deps());
     expect(read(replica.haproxy, 'haproxy.cfg.backup-20261126-101500')).toBe('Sicherungskopie von hier');
     expect(read(replica.acme, 'acme.sh')).toBe('acme.sh dieses Knotens');
     expect(read(replica.acme, 'dnsapi/dns_cf.sh')).toBe('Hook dieses Knotens');
   });
 
   it('räumt hinter sich auf', async () => {
-    await applyUnpacked(bundleOf(), deps());
+    await applyUnpacked(await bundleOf(), deps());
     for (const dir of [replica.haproxy, replica.acme]) {
       expect(fs.readdirSync(dir).filter((name) => name.startsWith('.strix-sync'))).toEqual([]);
     }
   });
 
   it('meldet danach denselben Fingerabdruck wie der Hauptknoten', async () => {
-    const result = await applyUnpacked(bundleOf(), deps());
+    const result = await applyUnpacked(await bundleOf(), deps());
     expect(result.localFingerprint).toBe(fingerprintOf(collect(primary).entries));
   });
 
   it('prüft erst nach dem Tausch und lädt erst nach der Prüfung', async () => {
     const order: string[] = [];
     await applyUnpacked(
-      bundleOf(),
+      await bundleOf(),
       deps({
         check: async () => {
           // `haproxy -c` muss den neuen Stand sehen: die Datei nennt ihre Zertifikate mit festen Pfaden.
@@ -142,9 +142,9 @@ describe('ein Paket anwenden', () => {
   });
 
   it('tut nichts, wenn der Stand schon so vorliegt', async () => {
-    await applyUnpacked(bundleOf(), deps());
+    await applyUnpacked(await bundleOf(), deps());
     const reload = vi.fn(async () => ({ ok: true, detail: '' }));
-    const again = await applyUnpacked(bundleOf(), deps({ reload }));
+    const again = await applyUnpacked(await bundleOf(), deps({ reload }));
     expect(again.ok).toBe(true);
     expect(again.changed).toBe(false);
     expect(reload).not.toHaveBeenCalled();
@@ -153,7 +153,7 @@ describe('ein Paket anwenden', () => {
   it('tauscht nur die Ordner, die das Paket nennt', async () => {
     fs.rmSync(primary.acme, { recursive: true, force: true });
     const before = tree(replica.acme);
-    const result = await applyUnpacked(bundleOf(), deps());
+    const result = await applyUnpacked(await bundleOf(), deps());
     expect(result.ok).toBe(true);
     expect(tree(replica.acme)).toEqual(before);
   });
@@ -164,7 +164,7 @@ describe('wenn es scheitert, gilt wieder der alte Stand', () => {
     const before = { haproxy: tree(replica.haproxy), acme: tree(replica.acme) };
     const reload = vi.fn(async () => ({ ok: true, detail: '' }));
     const result = await applyUnpacked(
-      bundleOf(),
+      await bundleOf(),
       deps({ check: async () => ({ ok: false, detail: "[ALERT] parsing [/etc/haproxy/haproxy.cfg:4] : unknown keyword 'quic'" }), reload })
     );
     expect(result.ok).toBe(false);
@@ -180,7 +180,7 @@ describe('wenn es scheitert, gilt wieder der alte Stand', () => {
     const before = tree(replica.haproxy);
     const seen: (string | null)[] = [];
     const result = await applyUnpacked(
-      bundleOf(),
+      await bundleOf(),
       deps({
         reload: async () => {
           seen.push(read(replica.haproxy, 'haproxy.cfg'));
@@ -198,7 +198,7 @@ describe('wenn es scheitert, gilt wieder der alte Stand', () => {
   it('nach einer Prüfung, die wirft', async () => {
     const before = tree(replica.haproxy);
     const result = await applyUnpacked(
-      bundleOf(),
+      await bundleOf(),
       deps({
         check: async () => {
           throw new Error('Zeitüberschreitung nach 60 s');
@@ -212,7 +212,7 @@ describe('wenn es scheitert, gilt wieder der alte Stand', () => {
 
   it('meldet den Fingerabdruck des alten Stands', async () => {
     const before = fingerprintOf(collect(replica).entries);
-    const result = await applyUnpacked(bundleOf(), deps({ check: async () => ({ ok: false, detail: 'nein' }) }));
+    const result = await applyUnpacked(await bundleOf(), deps({ check: async () => ({ ok: false, detail: 'nein' }) }));
     expect(result.localFingerprint).toBe(before);
   });
 });
@@ -220,21 +220,21 @@ describe('wenn es scheitert, gilt wieder der alte Stand', () => {
 describe('ein Abbruch mitten im Tausch', () => {
   it('wird beim nächsten Anwenden zurückgenommen, bevor der neue Stand kommt', async () => {
     // Strix wurde beendet, nachdem getauscht, aber bevor neu geladen war.
-    const unpacked = bundleOf();
+    const unpacked = await bundleOf();
     stage('haproxy', replica.haproxy, unpacked.entries, unpacked.contents);
     swapIn('haproxy', replica.haproxy);
     expect(fs.existsSync(path.join(replica.haproxy, '.strix-sync-old'))).toBe(true);
 
-    const result = await applyUnpacked(bundleOf(), deps());
+    const result = await applyUnpacked(await bundleOf(), deps());
     expect(result.ok).toBe(true);
     expect(result.steps[0]).toMatchObject({ label: 'Abgebrochenen Abgleich zurückgenommen', ok: true });
     expect(read(replica.haproxy, 'haproxy.cfg')).toBe(PRIMARY_CFG);
     expect(fs.existsSync(path.join(replica.haproxy, '.strix-sync-old'))).toBe(false);
   });
 
-  it('stellt beim Start den alten Stand wieder her', () => {
+  it('stellt beim Start den alten Stand wieder her', async () => {
     const before = tree(replica.haproxy);
-    const unpacked = bundleOf();
+    const unpacked = await bundleOf();
     stage('haproxy', replica.haproxy, unpacked.entries, unpacked.contents);
     swapIn('haproxy', replica.haproxy);
     expect(recoverInterrupted('haproxy', replica.haproxy)).toBe(true);
@@ -242,9 +242,9 @@ describe('ein Abbruch mitten im Tausch', () => {
     expect(recoverInterrupted('haproxy', replica.haproxy)).toBe(false);
   });
 
-  it('räumt einen nur bereitgelegten Stand weg, ohne etwas zu tauschen', () => {
+  it('räumt einen nur bereitgelegten Stand weg, ohne etwas zu tauschen', async () => {
     const before = tree(replica.haproxy);
-    const unpacked = bundleOf();
+    const unpacked = await bundleOf();
     stage('haproxy', replica.haproxy, unpacked.entries, unpacked.contents);
     expect(recoverInterrupted('haproxy', replica.haproxy)).toBe(false);
     expect(tree(replica.haproxy)).toEqual(before);
@@ -273,10 +273,10 @@ describe('ein Abbruch mitten im Tausch', () => {
     }
   }
 
-  it('verliert an keiner Stelle des Tauschs etwas vom alten Stand', () => {
+  it('verliert an keiner Stelle des Tauschs etwas vom alten Stand', async () => {
     const before = tree(replica.haproxy);
     for (let count = 0; count < 12; count++) {
-      const unpacked = bundleOf();
+      const unpacked = await bundleOf();
       stage('haproxy', replica.haproxy, unpacked.entries, unpacked.contents);
       dieAfter(count, () => swapIn('haproxy', replica.haproxy));
       recoverInterrupted('haproxy', replica.haproxy);
@@ -285,10 +285,10 @@ describe('ein Abbruch mitten im Tausch', () => {
     }
   });
 
-  it('macht weiter, wenn auch das Zurücktauschen abbricht', () => {
+  it('macht weiter, wenn auch das Zurücktauschen abbricht', async () => {
     const before = tree(replica.haproxy);
     for (let count = 0; count < 12; count++) {
-      const unpacked = bundleOf();
+      const unpacked = await bundleOf();
       stage('haproxy', replica.haproxy, unpacked.entries, unpacked.contents);
       swapIn('haproxy', replica.haproxy);
       dieAfter(count, () => swapBack('haproxy', replica.haproxy));
@@ -308,9 +308,9 @@ describe('ein Abbruch mitten im Tausch', () => {
     expect(tree(replica.haproxy)).toEqual(before);
   });
 
-  it('holt ohne Merker auch einen vollständig getauschten Stand zurück', () => {
+  it('holt ohne Merker auch einen vollständig getauschten Stand zurück', async () => {
     const before = tree(replica.haproxy);
-    const unpacked = bundleOf();
+    const unpacked = await bundleOf();
     stage('haproxy', replica.haproxy, unpacked.entries, unpacked.contents);
     swapIn('haproxy', replica.haproxy);
     fs.rmSync(path.join(replica.haproxy, '.strix-sync-moved'));
