@@ -170,6 +170,15 @@ describe('Verkehr je Ziel', () => {
     expect(ids(sortTargets(rows, by('name'))).at(-1)).toBe('tcp_22');
   });
 
+  it('hält die Adressen einer Domain beisammen, sie selbst zuerst', () => {
+    const [row] = targetRows(proxy(), traffic).filter((entry) => entry.id === 'app');
+    const named = (names: string[]) => names.map((name) => ({ ...row, id: name, name }));
+    const names = ['app.firma.example', 'api.beispiel.org', 'www.shop.co.uk', 'beispiel.org', 'zeit.beispiel.org', 'shop.co.uk', 'a.shop.co.uk', 'app.beispiel.org', '*.beispiel.org'];
+    expect(ids(sortTargets(named(names), by('name')))).toEqual([
+      'beispiel.org', '*.beispiel.org', 'api.beispiel.org', 'app.beispiel.org', 'zeit.beispiel.org', 'app.firma.example', 'shop.co.uk', 'a.shop.co.uk', 'www.shop.co.uk',
+    ]);
+  });
+
   it('dreht die Reihenfolge um, lässt Gestörtes aber oben und Unbekanntes unten', () => {
     const rows = targetRows(proxy(), traffic);
     const up = ids(sortTargets(rows, { by: 'requests', reversed: true }));

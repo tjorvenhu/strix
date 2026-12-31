@@ -150,11 +150,23 @@ export function matchesQuery(row: TargetRow, query: string): boolean {
   ].some((text) => text.toLowerCase().includes(needle));
 }
 
+/**
+ * Die Hauptdomain und was davorsteht: `shop.example.org` ist `example.org` und `shop`. Endungen wie
+ * `co.uk` erkennt sie an den zwei kurzen Teilen, eine Liste aller Endungen braucht es dafür nicht.
+ */
+function domainParts(name: string): [base: string, rest: string] {
+  const labels = name.split('.');
+  const suffix = labels.length > 2 && labels.at(-1)!.length === 2 && labels.at(-2)!.length <= 3 ? 3 : 2;
+  return [labels.slice(-suffix).join('.'), labels.slice(0, -suffix).join('.')];
+}
+
+/** Erst nach Hauptdomain, dann nach dem Rest: alle Adressen einer Domain stehen beisammen, sie selbst zuerst. */
 function byName(a: TargetRow, b: TargetRow): number {
   if (a.stream && b.stream) return (a.stream.port ?? 0) - (b.stream.port ?? 0);
   // Ports stehen hinter den Domains.
   if (a.stream || b.stream) return a.stream ? 1 : -1;
-  return a.name.localeCompare(b.name, 'de');
+  const [left, right] = [domainParts(a.name), domainParts(b.name)];
+  return left[0].localeCompare(right[0], 'de') || left[1].localeCompare(right[1], 'de');
 }
 
 const VALUE: Record<Exclude<TargetSort, 'name'>, (row: TargetRow) => number | null> = {

@@ -629,11 +629,11 @@ export const proxyPages: Dictionary = {
   'Womit andere Dienste und KI-Assistenten Ziele verwalten.': 'How other services and AI assistants manage targets.',
 
   // Liste „Ziele“ und das Fenster „Offene Verbindungen“
-  'Nach Name': 'By name',
+  'Nach Domain': 'By domain',
   'Meiste Anfragen': 'Most requests',
   'Langsamste zuerst': 'Slowest first',
   'Meiste Fehler': 'Most errors',
-  'Nach Name, Z bis A': 'By name, Z to A',
+  'Nach Domain, Z bis A': 'By domain, Z to A',
   'Wenigste Anfragen': 'Fewest requests',
   'Schnellste zuerst': 'Fastest first',
   'Wenigste Fehler': 'Fewest errors',

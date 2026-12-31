@@ -110,7 +110,7 @@
  * Element, das kürzt: dessen `overflow: hidden` schnitte die Sprechblase mit
  * ab. Linksbündig und mit Umbruch, damit ein langer Pfad nicht über den Rand
  * des Fensters hinauswächst. */
-.logs-tip { display: block; min-width: 0; }
+.logs-tip { display: block; width: fit-content; min-width: 0; max-width: 100%; }
 
 .logs-tip[data-tooltip]::before {
   left: 0; transform: translateY(4px);

@@ -15,6 +15,30 @@ interface Shown {
 }
 
 /**
+ * Woran der Tooltip hängt: seitlich an dem, was im Element zu sehen ist, und nicht an seinem Kasten.
+ * Ein Text in einer breiten Spalte füllt sie selten aus, und der Tooltip stand sonst über der Leere daneben.
+ */
+function anchorOf(el: HTMLElement): DOMRect {
+  const box = el.getBoundingClientRect()
+  const rects: DOMRect[] = []
+  const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT)
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    if (node instanceof Text) {
+      if (!node.data.trim()) continue
+      const range = document.createRange()
+      range.selectNodeContents(node)
+      rects.push(...range.getClientRects())
+    } else if (/^(svg|img|input)$/i.test(node.nodeName)) rects.push((node as Element).getBoundingClientRect())
+  }
+  const seen = rects.filter((rect) => rect.width > 0)
+  if (seen.length === 0) return box
+  // Abgeschnittener Text ragt über den Kasten hinaus.
+  const left = Math.max(box.left, Math.min(...seen.map((rect) => rect.left)))
+  const right = Math.min(box.right, Math.max(...seen.map((rect) => rect.right)))
+  return right > left ? new DOMRect(left, box.top, right - left, box.height) : box
+}
+
+/**
  * Zeigt jedes `data-tooltip` der Seite in einer eigenen Ebene über allem.
  *
  * Die Tooltips aus reinem CSS (`[data-tooltip]::before`) stehen mittig über
@@ -50,7 +74,7 @@ export function TooltipLayer() {
       setPlace(null)
       setShown({
         text,
-        anchor: el.getBoundingClientRect(),
+        anchor: anchorOf(el),
         side: el.getAttribute("data-tooltip-pos") === "left" ? "left" : "top",
         wide: el.classList.contains("info-hint"),
       })

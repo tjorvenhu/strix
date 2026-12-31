@@ -69,7 +69,7 @@ const GROUPING_KEY = 'strix.targets.grouping';
 const NEW_GROUP = '+';
 
 const SORT_LABELS: Record<TargetSort, string> = {
-  name: msgid('Nach Name'),
+  name: msgid('Nach Domain'),
   requests: msgid('Meiste Anfragen'),
   response: msgid('Langsamste zuerst'),
   errors: msgid('Meiste Fehler'),
@@ -77,7 +77,7 @@ const SORT_LABELS: Record<TargetSort, string> = {
 
 /** Andersherum sortiert, über den Kopf der Spalte: die Auswahl nennt dann, was wirklich gilt. */
 const REVERSED_LABELS: Record<TargetSort, string> = {
-  name: msgid('Nach Name, Z bis A'),
+  name: msgid('Nach Domain, Z bis A'),
   requests: msgid('Wenigste Anfragen'),
   response: msgid('Schnellste zuerst'),
   errors: msgid('Wenigste Fehler'),
