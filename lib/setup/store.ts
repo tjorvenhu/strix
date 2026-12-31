@@ -17,6 +17,7 @@ export async function getSetupState(): Promise<SetupChoices> {
     wildcardBase: row.wildcardBase ?? null,
     surfaceIps: Array.isArray(row.surfaceIps) ? row.surfaceIps : [],
     execution: row.execution ?? null,
+    login: row.login ?? EMPTY_SETUP.login,
   };
 }
 

@@ -37,6 +37,7 @@ Next.js (App Router) mit TypeScript strict, pnpm. Drei Container: Strix, HAProxy
 | `lib/backup/`, `app/(app)/backup/` | [`docs/betrieb.md`](docs/betrieb.md), Abschnitt „Sicherung“, auch für „HAProxy ohne Strix“ |
 | `lib/branding/`, `app/(app)/system/darstellung/`, `app/branding.css`, `ui/primitives/Logo.tsx` | [`docs/betrieb.md`](docs/betrieb.md), Abschnitt „Darstellung" |
 | `lib/access.ts`, `lib/auth/roles.ts`, `app/api/users/`, `components/useAllowed.ts` | [`docs/betrieb.md`](docs/betrieb.md), Abschnitt „Rollen der Konten“ |
+| `lib/auth/oidc/`, `lib/auth/groups.ts`, `group-actions.ts`, `components/users/`, `app/api/identity-providers/`, `app/api/user-groups/` | [`docs/betrieb.md`](docs/betrieb.md), Abschnitte „Benutzergruppen“ und „Anmeldung über OIDC“: eine Rückkehradresse für alle Websites, wann eine Änderung beim Anbieter wirkt, warum ein Konto mit Passwort bleibt |
 | `lib/auth/`, `lib/session.ts`, `lib/two-factor.ts`, `app/api/auth/`, `app/api/account/` | die Köpfe der Dateien: dort steht zu jeder Stelle, warum sie so ist |
 | `ui/`, `components/`, jede Seite unter `app/`, `app/globals.css`, `app/strix.css` | [`docs/oberflaeche.md`](docs/oberflaeche.md): Seitenkopf, lange Texte hinter dem „i", Wortwahl, Meldungen, Layout. Dazu unten „Regeln, die überall gelten", Punkte „Oberfläche" und „Design" |
 | `README.md`, `README.en.md`, `docs/installation*.md`, `docs/images/` | Beide Sprachen gemeinsam ändern. Die README zeigt und wirbt, Anleitungen stehen in `docs/installation*.md`. Aufnahmen nur mit Beispieldaten (`example.org`, Dokumentations-IPs) |
@@ -187,8 +188,8 @@ Next.js (App Router) mit TypeScript strict, pnpm. Drei Container: Strix, HAProxy
 - Kennungen, die in `haproxy.cfg` oder auf der Platte stehen (`strix_lock_…`, die ACLs `lock_…`, `pass_…` und `allow_…`,
   `/etc/haproxy/strix-lock`, `/etc/haproxy/strix-ca/<name>.pem`, `/etc/haproxy/strix-geo`,
   `/etc/haproxy/strix-shield`, `strix_blocked_…`, die Backends `strix_bans`, `strix_watch` und
-  `strix_caught`, Cookie `strix_bot`, Cookie `strix_user`, das Backend `strix_login` und die Pfade
-  `/.strix/anmelden` und `/.strix/abmelden`, die Gruppe `STRIX`, Cookie `STRIXSRV`, der Kommentar `# STRIX PROBE:`, `.strix-original`),
+  `strix_caught`, Cookie `strix_bot`, Cookie `strix_user`, die Cookies `strix_oidc_…`, das Backend `strix_login` und die Pfade
+  `/.strix/anmelden`, `/.strix/abmelden` und `/.strix/rueckkehr`, die Gruppe `STRIX`, Cookie `STRIXSRV`, der Kommentar `# STRIX PROBE:`, `.strix-original`),
   werden nicht einfach umbenannt: bestehende Konfigurationen hängen daran. Eine
   Umbenennung braucht eine Umstellung in `lib/legacy/config.ts`.
 
@@ -206,5 +207,5 @@ Was nur ein echtes HAProxy zeigen kann (Passwortsperre, Fehlerseiten), prüft
 `pnpm haproxy:verify-pages` mit Docker, HTTPS zum Ziel `pnpm haproxy:verify-tls`, die Schutzregeln `pnpm haproxy:verify-shield`, die Sperre auf Benutzer `pnpm haproxy:verify-access`, die ganze Konfiguration mit jedem Zusatz `pnpm haproxy:verify-config`,
 den Abgleich zwischen Knoten (anwenden, ablehnen,
 zurücktauschen) `pnpm sync:verify`, DNS über RFC 2136 gegen BIND `pnpm dns:verify`,
-das Ausstellen von Zertifikaten gegen Pebble und BIND `pnpm acme:verify`. Den ganzen Stack lokal:
+das Ausstellen von Zertifikaten gegen Pebble und BIND `pnpm acme:verify`, die Anmeldung über einen Anbieter gegen Keycloak `pnpm oidc:verify`. Den ganzen Stack lokal:
 `docker compose -f docker-compose.dev.yml up -d --build`.

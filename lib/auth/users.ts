@@ -1,9 +1,9 @@
 /**
  * Konten. Ein Konto entsteht, ändert sich und vergeht nur über diese Datei.
  *
- * Wer in die Oberfläche kommt, darf dort alles: Strix verwaltet eine Maschine, und
- * wer ihre Konfiguration schreiben darf, hat sie ohnehin ganz. Daneben gibt es Konten,
- * die nur durch die Anmeldung vor Websites kommen (`roles.ts`).
+ * Was ein Konto darf, steht in `roles.ts`. Mindestens eines darf immer alles und meldet
+ * sich mit Passwort an (`managing`): fällt ein Anbieter für die Anmeldung aus, bleibt
+ * Strix bedienbar.
  *
  * ── Warum nicht über `auth().api.*` ──
  *
@@ -32,18 +32,21 @@
  */
 
 import { randomBytes } from 'node:crypto';
-import { deleteDocument, findDocument, listAll, upsertDocument } from '../db';
+import { deleteDocument, deleteWhere, findDocument, listAll, Query, updateDocument, upsertDocument } from '../db';
+import { readAccountRows } from '../db/account-rows';
 import { countPasskeysByUser } from '../db/auth-tables';
 import { ApiError } from '../api';
 import { isLocale, msg, type Locale } from '../i18n';
 import { has2FAEnabled, remove2FA } from '../two-factor';
 import { assertDataWritable } from '../sync/role';
 import { validateEmail, validatePassword } from '../validation';
-import { COLLECTIONS, type TwoFactorConfig, type UserState } from '../types';
+import { COLLECTIONS, type TwoFactorConfig, type UserGroup, type UserIdentity, type UserState } from '../types';
 import { auth } from './config';
 import type { UserRole } from '../access';
 import { exclusive } from '../exclusive';
-import { limitedRoles, roleOf, writeRole } from './roles';
+import { listGroups, listIdentities, listProviders } from './groups';
+import { groupsOf, strongestRole } from './oidc/rules';
+import { clearRole, limitedRoles, ownRole, roleOf, writeRole, type OwnRole } from './roles';
 import { sessionsChanged } from './session-cache';
 
 /** Better-Auths Name für die Anmeldung mit E-Mail und Passwort. */
@@ -61,7 +64,17 @@ export interface PublicUser {
   $createdAt: string;
   email: string;
   name: string;
+  /** Die eigene Rolle, wie sie am Konto eingestellt ist. */
   role: UserRole;
+  /** Was es damit und mit seinen Benutzergruppen darf. */
+  effectiveRole: UserRole;
+  blocked: boolean;
+  /** Die Namen seiner Benutzergruppen. */
+  groups: string[];
+  /** Ohne Passwort geht die Anmeldung nur über einen Anbieter. */
+  hasPassword: boolean;
+  /** Die Anbieter, mit denen es verbunden ist. */
+  providers: string[];
   totpEnabled: boolean;
   passkeyCount: number;
   lastLoginAt: string | null;
@@ -120,12 +133,16 @@ export async function countUsers(): Promise<number> {
  */
 export async function listUsers(): Promise<PublicUser[]> {
   const ctx = await context();
-  const [users, twoFactor, states, passkeys, roles] = await Promise.all([
+  const [users, twoFactor, states, passkeys, roles, passwords, groups, identities, providers] = await Promise.all([
     ctx.internalAdapter.listUsers() as Promise<AdapterUser[]>,
     listAll<TwoFactorConfig>(COLLECTIONS.TWO_FACTOR),
     listAll<UserState>(COLLECTIONS.USER_STATE),
     countPasskeysByUser(),
     limitedRoles(),
+    passwordHolders(),
+    listGroups(),
+    listIdentities(),
+    listProviders(),
   ]);
   const withTotp = new Set(twoFactor.filter((row) => row.enabled).map((row) => row.userId));
   const lastLogin = new Map(states.map((row) => [row.$id, row.lastLoginAt]));
@@ -134,12 +151,35 @@ export async function listUsers(): Promise<PublicUser[]> {
     .map(toRecord)
     .map((user) => ({
       ...user,
-      role: roles.get(user.$id) ?? ('all' as const),
+      ...accessView(user.$id, roles.get(user.$id) ?? { role: 'all', blocked: false }, groups, identities.filter((row) => row.userId === user.$id), providers),
+      hasPassword: passwords.has(user.$id),
       totpEnabled: withTotp.has(user.$id),
       passkeyCount: passkeys.get(user.$id) ?? 0,
       lastLoginAt: lastLogin.get(user.$id) ?? null,
     }))
     .sort((a, b) => a.email.localeCompare(b.email));
+}
+
+function accessView(
+  userId: string,
+  { role, blocked }: OwnRole,
+  groups: readonly UserGroup[],
+  identities: readonly UserIdentity[],
+  providers: readonly { $id: string; name: string }[]
+) {
+  const own = groupsOf(userId, groups, identities);
+  return {
+    role,
+    blocked,
+    effectiveRole: strongestRole(role, own),
+    groups: own.map((group) => group.name),
+    providers: providers.filter((provider) => identities.some((row) => row.provider === provider.$id)).map((provider) => provider.name),
+  };
+}
+
+/** Die Konten, die ein Passwort haben. */
+async function passwordHolders(): Promise<Set<string>> {
+  return new Set((await readAccountRows()).accounts.flatMap((row) => (row.password ? [row.userId] : [])));
 }
 
 /** Für wen sich eine Website freigeben lässt, nach Adresse sortiert. */
@@ -155,15 +195,20 @@ export async function listSiteUsers(): Promise<{ $id: string; name: string; emai
 export async function getUser(id: string): Promise<PublicUser | null> {
   const user = (await (await context()).internalAdapter.findUserById(id)) as AdapterUser | null;
   if (!user) return null;
-  const [totpEnabled, state, passkeys, role] = await Promise.all([
+  const [totpEnabled, state, passkeys, own, hash, groups, identities, providers] = await Promise.all([
     has2FAEnabled(id),
     userState(id),
     countPasskeysByUser(),
-    roleOf(id),
+    ownRole(id),
+    credentialHash(id),
+    listGroups(),
+    listIdentities(id),
+    listProviders(),
   ]);
   return {
     ...toRecord(user),
-    role,
+    ...accessView(id, own, groups, identities, providers),
+    hasPassword: hash !== null,
     totpEnabled,
     passkeyCount: passkeys.get(id) ?? 0,
     lastLoginAt: state?.lastLoginAt ?? null,
@@ -177,10 +222,11 @@ export async function findUserByEmail(email: string): Promise<{ $id: string; ema
 }
 
 /**
- * Konto anlegen, mit Passwort.
+ * Konto anlegen.
  *
  * Zwei Zeilen, in dieser Reihenfolge: das Konto in `auth_users`, der Zugang in
- * `auth_accounts`. Genau das macht `signUpEmail` intern auch.
+ * `auth_accounts`. Genau das macht `signUpEmail` intern auch. Ohne Passwort fehlt
+ * der Zugang: so entsteht ein Konto bei der ersten Anmeldung über einen Anbieter.
  *
  * `emailVerified: true`: Konten legt an, wer schon eines hat, eine
  * Bestätigungsmail fordert niemand an.
@@ -195,7 +241,8 @@ export async function findUserByEmail(email: string): Promise<{ $id: string; ema
 export async function createUser(input: {
   email: string;
   name: string;
-  password: string;
+  /** `null`: die Anmeldung geht nur über einen Anbieter. */
+  password: string | null;
   id?: string;
   role?: UserRole;
 }): Promise<PublicUser> {
@@ -204,44 +251,55 @@ export async function createUser(input: {
   const name = input.name.trim();
   if (!validateEmail(email)) throw new ApiError(msg('Die E-Mail-Adresse ist ungültig.'));
   if (!name || name.length > 100) throw new ApiError(msg('Der Name fehlt oder ist zu lang.'));
-  const passwordError = validatePassword(input.password);
+  const passwordError = input.password === null ? null : validatePassword(input.password);
   if (passwordError) throw new ApiError(passwordError);
 
   const duplicate = new ApiError(msg('Für diese E-Mail-Adresse gibt es schon ein Konto.'), 409);
   if (await findUserByEmail(email)) throw duplicate;
 
   const ctx = await context();
-  const hash = await ctx.password.hash(input.password);
+  const hash = input.password === null ? null : await ctx.password.hash(input.password);
 
   const id = input.id ?? randomBytes(16).toString('hex');
   const role = input.role ?? 'all';
   let created: AdapterUser | null = null;
   try {
-    if (role !== 'all') await writeRole(id, role);
+    if (role !== 'all') await writeRole(id, { role, blocked: false });
     created = (await ctx.internalAdapter.createUser(
       { id, name, email, emailVerified: true },
       { method: 'email-password' }
     )) as AdapterUser | null;
     // Ohne Zeile darf kein Zugang entstehen, sonst stünde ein Passwort ohne Konto da.
     if (!created) throw new Error('Das Konto konnte nicht angelegt werden.');
-    await ctx.internalAdapter.linkAccount({
-      userId: created.id,
-      providerId: CREDENTIAL_PROVIDER,
-      accountId: created.id,
-      password: hash,
-    });
+    if (hash !== null) await createCredential(created.id, hash);
   } catch (err) {
     try {
       // Erst das Konto, dann seine Einschränkung. Ein vorhandenes mit dieser Kennung bleibt stehen.
       if (created) await ctx.internalAdapter.deleteUser(id);
-      if (role !== 'all') await writeRole(id, 'all');
+      if (role !== 'all') await clearRole(id);
     } catch (undoErr) {
       console.error('[auth] Ein halb angelegtes Konto ließ sich nicht entfernen:', undoErr);
     }
     throw isUniqueViolation(err) ? duplicate : err;
   }
 
-  return { ...toRecord(created), role, totpEnabled: false, passkeyCount: 0, lastLoginAt: null };
+  return {
+    ...toRecord(created),
+    ...accessView(id, { role, blocked: false }, [], [], []),
+    hasPassword: hash !== null,
+    totpEnabled: false,
+    passkeyCount: 0,
+    lastLoginAt: null,
+  };
+}
+
+async function createCredential(userId: string, hash: string): Promise<void> {
+  await (await context()).internalAdapter.linkAccount({ userId, providerId: CREDENTIAL_PROVIDER, accountId: userId, password: hash });
+}
+
+/** Ob es ein Passwort hat. Wer keins hat, darf auch keins bekommen, außer von jemandem, der Konten verwaltet. */
+export async function hasPassword(userId: string): Promise<boolean> {
+  return (await credentialHash(userId)) !== null;
 }
 
 async function credentialHash(userId: string): Promise<string | null> {
@@ -279,9 +337,9 @@ export async function verifyPassword(userId: string, password: string): Promise<
 /**
  * Das eigene Passwort ändern. Verlangt das aktuelle.
  *
- * Ein Konto ohne `credential`-Zeile bekäme über `updatePassword` stillschweigend
- * kein Passwort. Das gibt es hier nicht (jedes Konto entsteht mit einem), und
- * ohne Zeile scheitert schon die Prüfung des aktuellen.
+ * Wer sich nur über einen Anbieter anmeldet, hat keines, und schon die Prüfung des
+ * aktuellen scheitert. Das ist gewollt: mit einem eigenen Passwort käme er noch herein,
+ * wenn der Anbieter ihn längst gesperrt hat.
  */
 export async function changePassword(userId: string, current: string, next: string): Promise<void> {
   await assertDataWritable('accounts');
@@ -297,6 +355,7 @@ export async function changePassword(userId: string, current: string, next: stri
 /**
  * Das Passwort eines anderen Kontos setzen, ohne das alte zu kennen. Seine Sitzungen
  * enden, und mit dem nächsten Angleichen gilt auch keine Anmeldung vor Websites mehr.
+ * Hatte es keines, kann es sich danach auch ohne seinen Anbieter anmelden.
  */
 export async function setPassword(userId: string, actingUserId: string, next: string): Promise<void> {
   await assertDataWritable('accounts');
@@ -305,7 +364,9 @@ export async function setPassword(userId: string, actingUserId: string, next: st
   if (passwordError) throw new ApiError(passwordError);
 
   const ctx = await context();
-  await ctx.internalAdapter.updatePassword(userId, await ctx.password.hash(next));
+  const hash = await ctx.password.hash(next);
+  if (await hasPassword(userId)) await ctx.internalAdapter.updatePassword(userId, hash);
+  else await createCredential(userId, hash);
   await ctx.internalAdapter.deleteUserSessions(userId);
   sessionsChanged();
 }
@@ -317,25 +378,34 @@ export async function endSessions(userId: string): Promise<void> {
 }
 
 /**
- * Ein anderes Konto herabstufen oder entfernen. Dass danach noch jemand alles darf, folgt daraus, wer
- * es tut: das eigene Konto ist tabu, und wer es tut, darf in diesem Augenblick selbst alles. Dafür
- * geht es nacheinander, sonst nähmen zwei Konten einander gleichzeitig die Rechte.
+ * Konten verwalten, nacheinander: sonst nähmen zwei einander gleichzeitig die Rechte.
+ *
+ * `without`: das Konto, das danach fehlt oder weniger darf. Übrig bleiben muss eines, das von sich aus
+ * alles darf und ein Passwort hat. Dass der Handelnde alles darf, genügt dafür nicht: er kann es durch
+ * eine Benutzergruppe dürfen und sich über einen Anbieter anmelden, der morgen ausfällt.
  */
-function managing<T>(actingUserId: string, task: () => Promise<T>): Promise<T> {
+function managing<T>(actingUserId: string, without: string | null, task: () => Promise<T>): Promise<T> {
   return exclusive('accounts', async () => {
     const [role, known] = await Promise.all([roleOf(actingUserId), context().then((ctx) => ctx.internalAdapter.findUserById(actingUserId))]);
     // Ein eben entferntes Konto hat keine Zeile, und keine Zeile heißt „Alles“.
     if (!known || role !== 'all') throw new ApiError(msg('Ihr Konto darf keine Konten mehr verwalten. Laden Sie die Seite neu.'), 403);
+    if (without !== null) {
+      const [holders, limited] = await Promise.all([passwordHolders(), limitedRoles()]);
+      if (![...holders].some((id) => id !== without && !limited.has(id))) {
+        throw new ApiError(msg('Das ist das letzte Konto mit „Alles“ und eigenem Passwort. Es bleibt als Notzugang.'), 409);
+      }
+    }
     return task();
   });
 }
 
-/** Was ein Konto darf. Gilt sofort, auch in offenen Sitzungen. */
-export async function setRole(userId: string, actingUserId: string, role: UserRole): Promise<void> {
+/** Was ein Konto darf und ob es gesperrt ist. Gilt sofort, auch in offenen Sitzungen. */
+export async function setRole(userId: string, actingUserId: string, change: Partial<OwnRole>): Promise<void> {
   await assertDataWritable('accounts');
   if (userId === actingUserId) throw new ApiError(msg('Die Rolle des eigenen Kontos lässt sich nicht ändern.'));
-  await managing(actingUserId, () => writeRole(userId, role));
-  if (role === 'website') await endSessions(userId);
+  const next = { ...(await ownRole(userId)), ...change };
+  await managing(actingUserId, next.role === 'all' && !next.blocked ? null : userId, () => writeRole(userId, next));
+  if (next.role === 'website' || next.blocked) await endSessions(userId);
   sessionsChanged();
 }
 
@@ -400,11 +470,18 @@ export async function deleteUser(userId: string, actingUserId: string): Promise<
   await assertDataWritable('accounts');
   if (userId === actingUserId) throw new ApiError(msg('Das eigene Konto lässt sich nicht entfernen.'));
 
-  await managing(actingUserId, async () => (await context()).internalAdapter.deleteUser(userId));
+  await managing(actingUserId, userId, async () => (await context()).internalAdapter.deleteUser(userId));
   sessionsChanged();
+
+  await deleteWhere(COLLECTIONS.USER_IDENTITIES, [Query.equal('userId', userId)]);
+  for (const group of await listGroups()) {
+    if (group.members.includes(userId)) {
+      await updateDocument<UserGroup>(COLLECTIONS.USER_GROUPS, group.$id, { members: group.members.filter((id) => id !== userId) });
+    }
+  }
 
   await remove2FA(userId);
   await deleteDocument(COLLECTIONS.USER_STATE, userId);
   // Zuletzt: bis das Konto weg ist, bleibt es, was es war.
-  await writeRole(userId, 'all');
+  await clearRole(userId);
 }

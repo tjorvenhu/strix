@@ -75,8 +75,8 @@ describe('jede Route sagt, welches Recht sie verlangt', () => {
       .filter((file) => !/requireServiceToken|require(Verified)?Session\(request\)/.test(readFileSync(file, 'utf8')))
       .map((file) => `/${relative('app', dirname(file)).replaceAll('\\', '/')}`);
     expect(open.sort()).toEqual([
-      '/api/access/login', '/api/access/logout',
-      '/api/auth/2fa/validate', '/api/auth/forgot-password', '/api/auth/login', '/api/auth/logout', '/api/auth/me', '/api/auth/options',
+      '/api/access/login', '/api/access/logout', '/api/access/return',
+      '/api/auth/2fa/validate', '/api/auth/forgot-password', '/api/auth/login', '/api/auth/logout', '/api/auth/me', '/api/auth/oidc/callback', '/api/auth/oidc/start', '/api/auth/options',
       '/api/auth/passkey/login/options', '/api/auth/passkey/login/verify', '/api/auth/reset-password',
       '/api/branding/favicon', '/api/branding/logo/[slot]', '/api/health', '/api/setup', '/api/sync/node',
     ]);

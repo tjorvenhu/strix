@@ -32,6 +32,8 @@ export interface SetupView extends Omit<SetupChoices, 'execution'> {
   status: SetupStatus | null;
   /** Der Schritt, bei dem es weitergeht. */
   step: SetupStep;
+  /** Der Enterprise-Modus, derselbe Schalter wie unter „Allgemein“. */
+  enterprise: boolean;
   /** Was in den Einstellungen gilt. Vor der Wahl im Assistenten die Vorgabe. */
   activeExposure: Exposure;
   /** Die eingerichteten DNS-Anbieter. `null` heißt unbekannt. */
@@ -108,7 +110,8 @@ export async function readSetupView(): Promise<SetupView> {
   return {
     ...choices,
     status: settings.setupStatus,
-    step: resumeStep(state, { hasAccount: true, dnsHooks, certificates: certificateFactsOf(settings) }),
+    step: resumeStep(state, { hasAccount: true, dnsHooks, certificates: certificateFactsOf(settings), enterprise: settings.enterprise }),
+    enterprise: settings.enterprise,
     activeExposure: settings.exposure,
     dnsHooks,
     acmeReady: probe ? probe.acmeReady : null,

@@ -1,3 +1,4 @@
+import { HTTPS_MARKER } from '@/lib/haproxy/blocks';
 import { describe, it, expect } from 'vitest';
 import {
   parseGlobalSettings,
@@ -5,7 +6,6 @@ import {
   validateGlobalSettings,
   readGlobalSettingsPatch,
   settingsEditable,
-  HTTPS_MARKER,
   HaproxyConfigError,
   type GlobalSettings,
   type GlobalSettingsInput,

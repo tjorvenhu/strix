@@ -44,11 +44,10 @@
  */
 
 import { msg, msgid } from '../i18n/translate';
-import { clean, SECTION_KEYWORDS } from './blocks';
+import { clean, HTTPS_MARKER, SECTION_KEYWORDS } from './blocks';
 import {
   FORMER_ADMIN_ACL,
   protectionBlockRange,
-  HTTPS_MARKER,
   HaproxyConfigError,
   httpsBlockRange,
   scopeMarkers,

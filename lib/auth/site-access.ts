@@ -3,8 +3,13 @@
  * (`lib/haproxy/user-lock.ts` sagt, wie HAProxy sie prüft).
  *
  * Hier entsteht der Cookie, und hier steht, welcher Stand eines Kontos gerade gilt. Der Stand
- * hängt am Hash des Passworts: ein neues Passwort ändert ihn, und nach dem nächsten Vorgang
- * am Proxy gilt kein alter Cookie mehr. Den Vorgang stößt `refreshSiteAccess` an.
+ * hängt am Hash des Passworts und an den verbundenen Anbietern: ein neues Passwort, eine getrennte
+ * Verbindung oder ein ausgeschalteter Anbieter ändert ihn, und nach dem nächsten Vorgang am Proxy
+ * gilt kein alter Cookie mehr. Den Vorgang stößt `refreshSiteAccess` an. Ein gesperrtes Konto hat
+ * keinen Stand.
+ *
+ * Was sich beim Anbieter ändert, erfährt Strix erst bei der nächsten Anmeldung. Deshalb gilt ein
+ * Cookie nach einer Anmeldung über einen Anbieter nur einen Tag (`EXTERNAL_SECONDS`).
  */
 
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
@@ -14,26 +19,57 @@ import { HAPROXY_CFG, ownsDomain, parseHaproxyConfig, type HaproxyService } from
 import {
   ACCESS_COOKIE,
   ACCESS_SECONDS,
+  isListed,
   sealedText,
   syncAccess,
   usesUserLock,
   type AccessContext,
 } from '../haproxy/user-lock';
 import { secrets } from '../secrets';
+import { getSettings } from '../settings';
 import { listenPort } from '../setup/rules';
+import { listGroups, listIdentities, loginProviders } from './groups';
+import { surfaceHost } from './oidc/address';
+import { groupsOf } from './oidc/rules';
+import { limitedRoles, ownRole } from './roles';
 
-function generationOf(passwordHash: string): string {
-  return createHash('sha256').update(`strix-access:${passwordHash}`).digest('hex').slice(0, 10);
-}
+/** So lange gilt eine Anmeldung über einen Anbieter, an der Website wie an der Oberfläche (`lib/auth/core`). */
+export const EXTERNAL_SECONDS = 24 * 60 * 60;
 
-/** Der Stand jedes Kontos mit Passwort. Ein Konto ohne kommt nirgends durch. */
-async function generations(): Promise<Map<string, string>> {
-  const { accounts } = await readAccountRows();
-  return new Map(accounts.flatMap((row) => (row.password ? [[row.userId, generationOf(row.password)] as const] : [])));
+/** `null`: kein Passwort und kein Anbieter, also kommt das Konto nirgends durch. */
+function generationOf(passwordHash: string | null, identities: readonly { $id: string }[]): string | null {
+  if (!passwordHash && identities.length === 0) return null;
+  const seed = [passwordHash ?? '', ...identities.map((row) => row.$id).sort()].join('|');
+  return createHash('sha256').update(`strix-access:${seed}`).digest('hex').slice(0, 10);
 }
 
 export async function accessContext(): Promise<AccessContext> {
-  return { port: listenPort(process.env.PORT), generations: await generations() };
+  const [{ users, accounts }, limited, identities, groups, providers, settings] = await Promise.all([
+    readAccountRows(),
+    limitedRoles(),
+    listIdentities(),
+    listGroups(),
+    loginProviders(),
+    getSettings(),
+  ]);
+  const passwords = new Map(accounts.map((row) => [row.userId, row.password]));
+  const generations = new Map<string, string>();
+  const members = new Map<string, string[]>(groups.map((group) => [group.$id, []]));
+  for (const { id } of users) {
+    if (limited.get(id)?.blocked) continue;
+    const own = identities.filter((row) => row.userId === id);
+    const generation = generationOf(passwords.get(id) ?? null, own);
+    if (!generation) continue;
+    generations.set(id, generation);
+    for (const group of groupsOf(id, groups, own)) members.get(group.$id)!.push(id);
+  }
+  const host = settings.oidcReturnHost ?? surfaceHost(settings);
+  return {
+    port: listenPort(process.env.PORT),
+    generations,
+    groups: members,
+    returnTo: host && providers.length > 0 ? { host: host.replace(/:\d+$/, ''), needed: settings.oidcReturnHost !== null } : null,
+  };
 }
 
 /** Das gesperrte Ziel hinter einem Host. `null`: dort braucht niemand eine Anmeldung. */
@@ -53,16 +89,34 @@ function seal(key: string, subject: string, until: number, serviceId: string): s
   return createHmac('sha256', Buffer.from(key, 'base64')).update(sealedText(subject, until, serviceId)).digest('hex');
 }
 
+export interface SiteAccess {
+  cookie: string;
+  /** Ob HAProxy ihn schon annimmt. Wer eben erst in eine Benutzergruppe kam, steht noch nicht in der Datei. */
+  listed: boolean;
+}
+
 /** Der Cookie, mit dem HAProxy dieses Konto zu diesem Ziel durchlässt. `null`: es darf nicht. */
-export async function issueAccess(service: HaproxyService, userId: string, now = Date.now()): Promise<string | null> {
+export async function issueAccess(
+  service: HaproxyService,
+  userId: string,
+  { external = false, now = Date.now() }: { external?: boolean; now?: number } = {}
+): Promise<SiteAccess | null> {
   const lock = service.userLock;
-  if (!lock || !lock.users.includes(userId)) return null;
-  const hash = await readPasswordHash(userId);
-  if (!hash) return null;
-  const subject = `${userId}.${generationOf(hash)}`;
-  const until = Math.floor(now / 1000) + ACCESS_SECONDS;
+  if (!lock || (await ownRole(userId)).blocked) return null;
+  const identities = await listIdentities(userId);
+  if (!lock.users.includes(userId) && !groupsOf(userId, await listGroups(), identities).some((group) => lock.groups.includes(group.$id))) return null;
+  const generation = generationOf(await readPasswordHash(userId), identities);
+  if (!generation) return null;
+  const subject = `${userId}.${generation}`;
+  const seconds = external ? EXTERNAL_SECONDS : ACCESS_SECONDS;
+  const until = Math.floor(now / 1000) + seconds;
   const value = `${subject}|${until}|${seal(lock.key, subject, until, service.id)}`;
-  return `${ACCESS_COOKIE}=${value}; Path=/; Max-Age=${ACCESS_SECONDS}; HttpOnly; Secure; SameSite=Lax`;
+  const text = await fs.readFile(HAPROXY_CFG, 'utf8').catch(() => null);
+  return {
+    cookie: `${ACCESS_COOKIE}=${value}; Path=/; Max-Age=${seconds}; HttpOnly; Secure; SameSite=Lax`,
+    // Ohne lesbare Datei weiß es niemand. Dann entscheidet HAProxy, wie bei jeder Anfrage.
+    listed: text === null || isListed(text, service.id, subject),
+  };
 }
 
 export const CLEAR_ACCESS = `${ACCESS_COOKIE}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax`;
@@ -107,5 +161,5 @@ export function readTicket(ticket: string, serviceId: string, now = Date.now()):
 /** Ob die Datei andere Konten oder Stände nennt als die Datenbank. */
 export async function siteAccessOutdated(): Promise<boolean> {
   const text = await fs.readFile(HAPROXY_CFG, 'utf8').catch(() => '');
-  return usesUserLock(text) && syncAccess(text, await accessContext()) !== text;
+  return text !== '' && syncAccess(text, await accessContext()) !== text;
 }

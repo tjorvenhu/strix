@@ -20,6 +20,9 @@ export function unquoted(inner: string): string | null {
   return /^(?:[^\\"$]|\\[\\"$])*$/.test(inner) ? inner.replace(/\\(.)/g, '$1') : null;
 }
 
+/** Die Überschrift der globalen Einstellungen. Sie steht genau in dem Frontend, in dem die Ziele stehen. */
+export const HTTPS_MARKER = '# Globale HTTPS-Settings';
+
 /** Wo ein Konfigurationsabschnitt endet: jedes dieser Wörter beginnt einen neuen. */
 export const SECTION_KEYWORDS =
   /^(global|defaults|frontend|backend|listen|resolvers|peers|userlist|mailers|cache|ring|http-errors|program)\b/;

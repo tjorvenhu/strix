@@ -60,7 +60,7 @@ frontend strix
 
 const service = (id: string, patch: Partial<CreateServiceInput> = {}): CreateServiceInput => ({
   scope: 'TEST', id, domains: [`${id}.test`], servers: [{ name: '', target: '127.0.0.1:9001', weight: null }], redirect: null, routes: [],
-  balance: null, sticky: false, lockedDomains: [`${id}.test`], passwordLock: null, userLock: { users: ['ada'], key: KEY },
+  balance: null, sticky: false, lockedDomains: [`${id}.test`], passwordLock: null, userLock: { users: ['ada'], groups: [], key: KEY },
   responseHeaders: [], requestHeaders: [], tunnel: false, healthcheck: false, backendTls: 'off', ...patch,
 });
 
@@ -142,7 +142,7 @@ async function verify(version: string) {
   const dir = mkdtempSync(join(tmpdir(), 'strix-access-'));
   const generations = new Map([['ada', 'aaaaaaaaaa'], ['ben', 'bbbbbbbbbb']]);
   let text = addService(BASE, service('fotos'));
-  text = addService(text, service('wiki', { userLock: { users: ['ada', 'ben'], key: KEY } }));
+  text = addService(text, service('wiki', { userLock: { users: ['ada', 'ben'], groups: [], key: KEY } }));
   text = addService(text, service('offen', { lockedDomains: [], userLock: null }));
   // Dieselben Ausnahmen an beiden Sperren. `netz` und `netz-passwort` lassen dazu jede Adresse durch.
   const password = { userLock: null, passwordLock: createPasswordLock('Geheim-12345') };
@@ -165,12 +165,17 @@ async function verify(version: string) {
     openPaths: Array.from({ length: 50 }, (_, i) => `/offen/abschnitt/${i}/*`),
     deniedPaths: Array.from({ length: 50 }, (_, i) => `/zu/abschnitt/unterabschnitt/${i}/*`),
   }));
-  text = addService(text, service('leer', { userLock: { users: ['weg'], key: KEY } }));
+  // Zwei Benutzergruppen, eine größer als eine Zeile von HAProxy, eine ohne Mitglied.
+  const crowd = Array.from({ length: 90 }, (_, i) => `u${i}`);
+  for (const id of crowd) generations.set(id, 'cccccccccc');
+  const groups = new Map([['viele', crowd], ['niemand', []]]);
+  text = addService(text, service('team', { userLock: { users: ['ada'], groups: ['viele', 'niemand'], key: KEY } }));
+  text = addService(text, service('leer', { userLock: { users: ['weg'], groups: [], key: KEY } }));
   try {
     mkdirSync(join(dir, 'strix-lock'));
     for (const page of lockPages()) writeFileSync(join(dir, 'strix-lock', page.file), page.html);
     writeFileSync(join(dir, 'websocket.pl'), WEBSOCKET);
-    writeFileSync(join(dir, 'haproxy.cfg'), syncAccess(text, { port: 7080, generations }));
+    writeFileSync(join(dir, 'haproxy.cfg'), syncAccess(text, { port: 7080, generations, groups, returnTo: { host: 'ip.test', needed: true } }));
     remove();
     // Als root wie im Stack: `mkdtemp` legt den Ordner unter Linux nur für den Besitzer lesbar an.
     docker('run', '-d', '--name', NAME, '--user', 'root', '-p', `127.0.0.1:${PORT}:8080`, '-v', `${dir.replaceAll('\\', '/')}:/etc/haproxy:ro`,
@@ -268,6 +273,22 @@ async function verify(version: string) {
     check('von jeder anderen Adresse zur Anmeldung', (await get('fremd.test', '/')).status === 302);
     check('lange Listen gelten bis zum Ende',
       outcome(await get('lang.test', '/offen/abschnitt/49/x')) === 'open' && outcome(await get('lang.test', '/zu/abschnitt/unterabschnitt/49/x')) === 'denied');
+
+    const member = (id: string) => cookie(`${id}.cccccccccc`, 'team');
+    const inside = await Promise.all([cookie('ada.aaaaaaaaaa', 'team'), member('u0'), member('u45'), member('u89')].map((value) => get('team.test', '/', value)));
+    check('Mitglieder einer Benutzergruppe kommen hinein, auch die in der dritten Zeile', inside.every((reply) => reply.body === 'drin'));
+    for (const subject of ['ben.bbbbbbbbbb', '', '|', '|viele', '|niemand', 'u90.cccccccccc']) {
+      check(`und ${subject} nicht`, (await get('team.test', '/', cookie(subject, 'team'))).status === 302);
+    }
+
+    // Die Domain der Rückkehradresse ist hier von außen gesperrt, wie es die der Oberfläche oft ist.
+    const returned = await get('ip.test', '/.strix/rueckkehr?code=a&state=b');
+    check('die Rückkehr vom Anbieter kommt trotz Sperre durch', returned.body === 'strix /api/access/return code=a&state=b', `${returned.status} ${returned.body}`);
+    for (const path of ['/.strix/rueckkehr/', '/.strix/rueckkehr/../../api/users', '/.strix/anmelden', '/.strix/', '/api/access/return', '/.STRIX/rueckkehr']) {
+      const reply = await get('ip.test', path);
+      check(`und sonst nichts von Strix: ${path}`, !reply.body.startsWith('strix'), `${reply.status} ${reply.body}`);
+    }
+    check('auf keiner anderen Domain', (await get('offen.test', '/.strix/rueckkehr')).body === 'drin' && (await get('fotos.test', '/.strix/rueckkehr')).status === 302);
 
     check('ohne übriges Konto kommt niemand durch', (await get('leer.test', '/', cookie('', 'leer'))).status === 302);
   } finally {

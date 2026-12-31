@@ -32,6 +32,8 @@ import IpAllowList from '@/components/IpAllowList';
 import FormHint from '@/components/FormHint';
 import CredentialFields from '@/components/dns/CredentialFields';
 import { ProviderLogo as DnsProviderLogo } from '@/components/dns/ProviderName';
+import ProviderFields, { useProviderForm } from '@/components/users/ProviderFields';
+import { RETURN_PATH } from '@/lib/auth/oidc/rules';
 import { usePolling } from '@/components/usePolling';
 import CertificateUploadDialog, { type UploadBody } from '@/components/reverse-proxy/CertificateUploadDialog';
 import { useToast } from '@/components/Toast';
@@ -95,6 +97,7 @@ const STEP_LABELS: Record<Shown, string> = {
   dns: msgid('DNS'),
   certificates: msgid('Zertifikate'),
   address: msgid('Adresse'),
+  login: msgid('Anmeldung'),
   run: msgid('Einrichten'),
 };
 
@@ -104,6 +107,7 @@ const TITLES: Record<Shown, string> = {
   dns: msgid('DNS-Anbieter'),
   certificates: msgid('Zertifikate'),
   address: msgid('Adresse der Oberfläche'),
+  login: msgid('Anmeldung über einen Anbieter'),
   run: msgid('Einrichten'),
 };
 
@@ -219,7 +223,7 @@ export default function SetupPage() {
     );
   }
 
-  const path = setupPath(setup ?? EMPTY_SETUP, setup ? certificateFactsOf(setup) : DEFAULT_CERTIFICATE_FACTS, shown);
+  const path = setupPath(setup ?? EMPTY_SETUP, setup ? certificateFactsOf(setup) : DEFAULT_CERTIFICATE_FACTS, shown, setup?.enterprise);
   const index = path.indexOf(shown);
   const progress = <SetupStepper labels={path.map((step) => t(STEP_LABELS[step]))} current={index} />;
   const previous = path[index - 1] ?? 'exposure';
@@ -325,6 +329,14 @@ export default function SetupPage() {
     return (
       <Frame step={shown} motion={motion} progress={progress} subtitle={t('Unter dieser Domain ist Strix danach per HTTPS erreichbar.')}>
         <AddressStep setup={setup} csrf={csrf} onSaved={advance} back={back} />
+      </Frame>
+    );
+  }
+
+  if (shown === 'login') {
+    return (
+      <Frame step={shown} motion={motion} progress={progress} subtitle={t('Entra, Google, Authentik, Keycloak. Das geht auch später unter „Benutzer“.')}>
+        <LoginStep setup={setup} csrf={csrf} onSaved={advance} back={back} />
       </Frame>
     );
   }
@@ -509,6 +521,7 @@ function ExposureStep({
 }) {
   const { t, rich } = useT();
   const [choice, setChoice] = useState<Exposure | null>(setup.exposure);
+  const [enterprise, setEnterprise] = useState(setup.enterprise);
   const [error, setError] = useState('');
   const { notify } = useToast();
   const [saving, setSaving] = useState(false);
@@ -523,7 +536,7 @@ function ExposureStep({
     try {
       const data = await call<{ setup: SetupView }>(csrf, '/api/setup/exposure', {
         method: 'PUT',
-        body: JSON.stringify({ exposure: choice }),
+        body: JSON.stringify({ exposure: choice, enterprise }),
       });
       onSaved(data.setup);
     } catch (err: unknown) {
@@ -558,6 +571,13 @@ function ExposureStep({
         ))}
       </div>
       {error && <FormHint>{error}</FormHint>}
+      <SwitchRow
+        label={t('Enterprise-Modus')}
+        hint={t('Für Firmennetze: eigener Anmeldedienst, zweiter Knoten, eigene CA.')}
+        checked={enterprise}
+        disabled={saving}
+        onChange={setEnterprise}
+      />
       <p className="form-hint">
         {rich('Strix löst ein HAProxy ab, das schon läuft? {link} geht auch ohne diesen Assistenten.', {
           link: <Link href="/reverse-proxy/uebernahme">{t('Die Übernahme')}</Link>,
@@ -571,6 +591,48 @@ function ExposureStep({
         </button>
       </div>
     </>
+  );
+}
+
+/* ── Anmeldung über einen Anbieter, nur im Enterprise-Modus ── */
+
+function LoginStep({ setup, csrf, onSaved, back }: { setup: SetupView; csrf: string; onSaved: (next: SetupView) => void; back: ReactNode }) {
+  const { t } = useT();
+  const { notify } = useToast();
+  const form = useProviderForm(null);
+  const [saving, setSaving] = useState(false);
+
+  async function save(body: Record<string, unknown>) {
+    setSaving(true);
+    try {
+      onSaved((await call<{ setup: SetupView }>(csrf, '/api/setup/login', { method: 'PUT', body: JSON.stringify(body) })).setup);
+    } catch (err: unknown) {
+      notify({ variant: 'error', title: t('Fehlgeschlagen'), message: message(err, msgid('Der Anbieter ließ sich nicht speichern.'), t) });
+      setSaving(false);
+    }
+  }
+
+  return (
+    <form
+      className="auth-form"
+      onSubmit={(event) => {
+        event.preventDefault();
+        void save(form.body);
+      }}
+    >
+      <ProviderFields form={form} returnUrl={`https://${setup.domain}${RETURN_PATH}`} saving={saving} send={(path, init) => call(csrf, path, init)} />
+      <p className="form-hint">{t('Ihr Konto mit Passwort bleibt der Zugang, falls der Anbieter ausfällt.')}</p>
+      <div className="strix-setup-nav">
+        {back}
+        <button className="btn btn-secondary" type="button" disabled={saving} onClick={() => save({ skip: true })}>
+          {t('Überspringen')}
+        </button>
+        <button className="auth-submit" type="submit" disabled={saving}>
+          {saving ? <span className="btn-spinner" aria-hidden="true" /> : <ArrowRight size={15} />}
+          {t('Weiter')}
+        </button>
+      </div>
+    </form>
   );
 }
 

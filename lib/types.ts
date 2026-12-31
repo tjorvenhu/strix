@@ -1,5 +1,6 @@
 import type { StatRates } from './haproxy/stats-parse';
 import type { AccessLevel, UserRole } from './access';
+import type { KnownIdentity, ProviderSettings, UserGroupData } from './auth/oidc/rules';
 import type { EnterpriseFeature } from './enterprise-features';
 import type { BundleRelation } from './updates/bundle';
 
@@ -19,6 +20,11 @@ export interface SessionData {
   csrfToken: string;
   /** Was das Konto in der Oberfläche darf. */
   access: AccessLevel;
+  /**
+   * Gesetzt heißt: das Konto hat kein Passwort und meldet sich über diesen Anbieter an. Wo sonst das eigene
+   * Passwort gefragt wird, zählt eine frische Anmeldung. Nur in `/api/auth/me`.
+   */
+  signsInWith?: string | null;
   /** Die gewählte Sprache der Oberfläche, `null` ohne Wahl. Nur in `/api/auth/me`. */
   locale?: 'de' | 'en' | null;
   /** Die eingetragene Adresse von Strix (Protokoll und Host), `null` ohne. Nur in `/api/auth/me`. */
@@ -66,10 +72,29 @@ export interface UserState extends DbDoc {
   securityPromptDismissedAt?: string | null;
 }
 
-/** Kennung ist die des Kontos. Wer alles darf, hat keine Zeile. */
+/** Kennung ist die des Kontos. Wer alles darf und nicht gesperrt ist, hat keine Zeile. */
 export interface UserRoleRow extends DbDoc {
-  role: Exclude<UserRole, 'all'>;
+  role: UserRole;
+  /** Gesperrt: keine Anmeldung, weder an der Oberfläche noch vor einer Website. */
+  blocked?: boolean;
 }
+
+/** Ein Anbieter für die Anmeldung über OIDC (`lib/auth/oidc/`). */
+export interface IdentityProvider extends DbDoc, ProviderSettings {
+  /** Verschlüsselt (`lib/crypto.ts`). */
+  clientSecret: string;
+}
+
+/** Ein Konto bei einem Anbieter und der Benutzer dazu. Kennung ist ein Hash aus beidem (`identityId`). */
+export interface UserIdentity extends DbDoc, KnownIdentity {
+  subject: string;
+  /** Die Adresse beim Anbieter, zum Wiedererkennen unter „Konto“. */
+  email: string;
+  lastLoginAt: string;
+}
+
+/** Eine Benutzergruppe. Nicht zu verwechseln mit den Gruppen von Zielen (`HaproxyScope`). */
+export interface UserGroup extends DbDoc, UserGroupData {}
 
 /* ── Die Maschine ──
  *
@@ -321,6 +346,11 @@ export interface Settings extends DbDoc {
    * eigenen Server bedeutungslos.
    */
   acmeHttpReachable: boolean;
+  /**
+   * Die Domain der Rückkehradresse für die Anmeldung über einen Anbieter, wenn es nicht die von Strix ist:
+   * von außen erreichbar, wo Strix es nicht ist (`lib/auth/oidc/flow.ts`).
+   */
+  oidcReturnHost: string | null;
   /** Funktionen für größere Umgebungen zeigen (Abgleich, Weiterleitung an ein SIEM). Vorgabe aus. */
   enterprise: boolean;
   /** Ob experimentelle Funktionen wirken dürfen (`lib/haproxy/experimental.ts`). Vorgabe an: jede ist für sich aus. */
@@ -421,6 +451,8 @@ export interface SetupState extends DbDoc {
    */
   surfaceIps?: string[];
   execution: SetupExecution | null;
+  /** Ob die Frage nach einem Anbieter für die Anmeldung beantwortet ist. Nur im Enterprise-Modus gestellt. */
+  login?: 'pending' | 'set' | 'skipped';
   /**
    * Das Token des gewählten DNS-Anbieter, verschlüsselt, und nur solange die
    * Einrichtung offen ist. Zwischen Schritt 3 (Token) und Schritt 4 (Domain)
@@ -567,6 +599,9 @@ export const COLLECTIONS = {
   TWO_FACTOR: 'two_factor',
   USER_STATE: 'user_state',
   USER_ROLES: 'user_roles',
+  USER_GROUPS: 'user_groups',
+  USER_IDENTITIES: 'user_identities',
+  IDENTITY_PROVIDERS: 'identity_providers',
   SETTINGS: 'settings',
   AUDIT_LOGS: 'audit_logs',
   AUDIT_SETTINGS: 'audit_settings',

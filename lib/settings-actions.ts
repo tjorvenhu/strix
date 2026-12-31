@@ -45,7 +45,7 @@ export interface SettingsActor {
   ip?: string;
 }
 
-const TEXT_FIELDS = ['acmeEmail', 'publicUrl'] as const;
+const TEXT_FIELDS = ['acmeEmail', 'publicUrl', 'oidcReturnHost'] as const;
 
 const FIELD_LABELS: Record<keyof SettingsInput, string> = {
   acmeEmail: 'E-Mail für Let\'s Encrypt',
@@ -65,6 +65,7 @@ const FIELD_LABELS: Record<keyof SettingsInput, string> = {
   certificateSource: 'Herkunft der Zertifikate',
   acmeDirectory: 'ACME-Server',
   acmeHttpReachable: 'ACME-Server erreicht Strix über Port 80',
+  oidcReturnHost: 'Domain für die Rückkehr vom Anbieter',
   enterprise: 'Enterprise-Modus',
   experimental: 'Experimentelle Funktionen',
   shieldParked: 'Aufgehobene Schutzregeln',

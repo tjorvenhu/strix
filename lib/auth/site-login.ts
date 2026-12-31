@@ -3,22 +3,32 @@
  * Domain der Website (`ACCESS_PATHS`), im Aussehen der übrigen Seiten für Besucher.
  *
  * Kein JavaScript nötig, keine Sitzung: der einzige Zustand ist der Zettel zwischen Passwort
- * und Code (`issueTicket`), am Ende steht der Cookie, den HAProxy prüft.
+ * und Code (`issueTicket`) oder der auf dem Weg zu einem Anbieter (`oidc/flow.ts`), am Ende steht
+ * der Cookie, den HAProxy prüft.
  */
 
-import { both, renderStaticPage, staticButton, staticForm, staticNote, type Said } from '@/ui/static/page';
+import { both, renderStaticPage, staticAlternatives, staticButton, staticForm, staticNote, type Said } from '@/ui/static/page';
 import { getClientIP, logAudit } from '../audit';
 import { activeBrand } from '../haproxy/page-brand';
 import { loadPageDesign } from '../haproxy/page-design-store';
 import { builtInDesign } from '../haproxy/page-design';
 import { pageTheme } from '../haproxy/page-theme';
 import type { HaproxyService } from '../haproxy/config';
+import { refreshSiteAccess } from '../haproxy/site-access-refresh';
 import { ACCESS_PATHS } from '../haproxy/user-lock';
 import { msgid } from '../i18n/translate';
+import { getSettings } from '../settings';
 import { clearFailures, failuresBlocked, rateKey, rateLimit, recordFailure } from '../rate-limit';
 import { normaliseRecoveryCode } from '../recovery-codes';
 import { consumeRecoveryCode, consumeTOTPCode, has2FAEnabled } from '../two-factor';
 import { FAILURE_WINDOW_MS, failureKeyFor, loginLocked } from './login-guard';
+import { LoginRefused } from './oidc/accounts';
+import { auditNewIdentity } from './oidc/surface';
+import { loginProviders } from './groups';
+import { returnUrl } from './oidc/address';
+import { beginLogin, dropSlip, finishLogin, isReturn, signedIn } from './oidc/flow';
+import { LOGIN_PROBLEMS } from './oidc/rules';
+import { roleOf } from './roles';
 import { issueAccess, issueTicket, readTicket, safeReturn } from './site-access';
 import { checkCredentials, getUser, recordLogin } from './users';
 
@@ -56,7 +66,9 @@ async function render(page: Page, status: number): Promise<Response> {
 
 const label = (key: string): Said => both(key);
 
-export function passwordPage(options: { status?: number; note?: Page['note']; email?: string } = {}): Promise<Response> {
+export async function passwordPage(options: { status?: number; note?: Page['note']; email?: string; target?: string } = {}): Promise<Response> {
+  const providers = await loginProviders();
+  const back = options.target && options.target !== '/' ? `&weiter=${encodeURIComponent(options.target)}` : '';
   return render(
     {
       title: msgid('Anmelden'),
@@ -68,7 +80,10 @@ export function passwordPage(options: { status?: number; note?: Page['note']; em
           { name: 'password', label: label(msgid('Passwort')), type: 'password', autocomplete: 'current-password' },
         ],
         submit: label(msgid('Anmelden')),
-      }),
+      }) + staticAlternatives(
+        both(msgid('oder')),
+        providers.map(({ id, name }) => ({ label: both(msgid('Mit {name} anmelden'), { name }), href: `${ACCESS_PATHS.login}?anbieter=${id}${back}` }))
+      ),
     },
     options.status ?? 200
   );
@@ -136,18 +151,39 @@ interface Visitor {
   target: string;
 }
 
-async function letIn(visitor: Visitor, userId: string, email: string): Promise<Response> {
-  const cookie = await issueAccess(visitor.service, userId);
+/** Bis hierhin war eben jemand noch nicht in der Datei: HAProxy ließe ihn nicht durch. */
+function waitPage(target: string): Promise<Response> {
+  return render(
+    {
+      title: msgid('Einen Augenblick'),
+      subtitle: msgid('Ihr Zugang wird gerade eingerichtet. Versuchen Sie es in einer Minute noch einmal.'),
+      body: staticButton(both(msgid('Erneut versuchen')), target),
+    },
+    503
+  );
+}
+
+async function letIn(visitor: Visitor, userId: string, email: string, provider: string | null = null): Promise<Response> {
+  let access = await issueAccess(visitor.service, userId, { external: provider !== null });
+  if (access && !access.listed) {
+    await refreshSiteAccess();
+    access = await issueAccess(visitor.service, userId, { external: provider !== null });
+  }
   const audit = { userId, userEmail: email, ip: visitor.ip };
-  if (!cookie) {
+  if (!access) {
     await logAudit({ ...audit, action: 'login_failed', details: `Website ${visitor.host}: nicht freigegeben` });
     return deniedPage();
   }
   await recordLogin(userId);
-  await logAudit({ ...audit, action: 'login', details: `Website ${visitor.host}` });
+  await logAudit({ ...audit, action: 'login', details: `Website ${visitor.host}${provider ? `, ${provider}` : ''}` });
+  if (!access.listed) {
+    const wait = await waitPage(visitor.target);
+    wait.headers.append('Set-Cookie', access.cookie);
+    return wait;
+  }
   return new Response(null, {
     status: 303,
-    headers: { Location: visitor.target, 'Set-Cookie': cookie, 'Cache-Control': 'no-store' },
+    headers: { Location: visitor.target, 'Set-Cookie': access.cookie, 'Cache-Control': 'no-store' },
   });
 }
 
@@ -160,7 +196,7 @@ async function passwordStep(visitor: Visitor, email: string, password: string): 
     (visitor.ip !== 'unknown' && !rateLimit(`site-login:${rateKey(visitor.ip)}`, PER_IP, WINDOW_MS).success) ||
     (await loginLocked(account)) ||
     !rateLimit(`site-login-account:${account}`, PER_ACCOUNT, WINDOW_MS).success;
-  if (blocked) return passwordPage({ status: 429, note: TOO_MANY, email: account });
+  if (blocked) return passwordPage({ status: 429, note: TOO_MANY, email: account, target: visitor.target });
 
   const user = account && password ? await checkCredentials(account, password) : null;
   if (!user) {
@@ -170,9 +206,11 @@ async function passwordStep(visitor: Visitor, email: string, password: string): 
       status: 401,
       note: { text: msgid('E-Mail oder Passwort stimmt nicht.'), tone: 'error' },
       email: account,
+      target: visitor.target,
     });
   }
   clearFailures(failureKey);
+  if ((await roleOf(user.$id)) === 'blocked') return refusedPage(visitor, new LoginRefused('gesperrt', 'Konto gesperrt'), user);
   if (await has2FAEnabled(user.$id)) return codePage(issueTicket(user.$id, visitor.service.id));
   return letIn(visitor, user.$id, user.email);
 }
@@ -209,6 +247,58 @@ async function codeStep(visitor: Visitor, ticket: string, given: string): Promis
     await logAudit({ userId: user.$id, userEmail: user.email, action: '2fa_recovery_code_used', ip: visitor.ip, details: `Website ${visitor.host}` });
   }
   return letIn(visitor, user.$id, user.email);
+}
+
+async function refusedPage(visitor: Visitor, { problem, detail }: LoginRefused, user?: { $id: string; email: string }): Promise<Response> {
+  await logAudit({ userId: user?.$id ?? '', userEmail: user?.email ?? 'unbekannt', action: 'login_failed', ip: visitor.ip, details: `Website ${visitor.host}: ${detail}` });
+  return passwordPage({ status: 403, note: { text: LOGIN_PROBLEMS[problem], tone: problem === 'abgebrochen' || problem === 'abgelaufen' ? 'warning' : 'error' }, target: visitor.target });
+}
+
+/**
+ * Hin zum Anbieter und zurück. Gezählt wird je Adresse wie beim Passwort: jeder Versuch kostet einen
+ * Abruf beim Anbieter, und die Seite steht offen im Netz.
+ */
+async function externalLogin(request: Request, visitor: Visitor, provider: string | null): Promise<Response> {
+  if (visitor.ip !== 'unknown' && !rateLimit(`site-oidc:${rateKey(visitor.ip)}`, PER_IP * 2, WINDOW_MS).success) {
+    return passwordPage({ status: 429, note: TOO_MANY, target: visitor.target });
+  }
+  const settings = await getSettings();
+  const redirectUri = returnUrl(settings, settings.oidcReturnHost);
+  const url = new URL(request.url);
+  let response: Response;
+  try {
+    if (!redirectUri) throw new LoginRefused('anbieter', 'Strix hat keine Adresse, zu der ein Anbieter zurückschicken kann');
+    if (provider !== null) {
+      const { location, cookie } = await beginLogin({ provider, purpose: 'site', host: visitor.host, target: visitor.target }, redirectUri).catch((err: unknown) => {
+        throw err instanceof LoginRefused ? err : new LoginRefused('anbieter', err instanceof Error ? err.message : String(err));
+      });
+      return new Response(null, { status: 303, headers: { Location: location, 'Set-Cookie': cookie, 'Cache-Control': 'no-store' } });
+    }
+    const finished = await finishLogin(request, visitor.host, redirectUri);
+    const { user, outcome } = await signedIn(finished);
+    const returned = { ...visitor, target: finished.attempt.target };
+    if (outcome !== 'known') await auditNewIdentity(user, finished.provider.name, outcome, visitor.ip);
+    // Den zweiten Faktor verlangt der Anbieter, nicht Strix.
+    response =
+      (await roleOf(user.$id)) === 'blocked'
+        ? await refusedPage(returned, new LoginRefused('gesperrt', 'Konto gesperrt'), user)
+        : await letIn(returned, user.$id, user.email, finished.provider.name);
+  } catch (err) {
+    if (!(err instanceof LoginRefused)) throw err;
+    response = await refusedPage(visitor, err);
+  }
+  const drop = dropSlip(url);
+  if (drop) response.headers.append('Set-Cookie', drop);
+  return response;
+}
+
+/** Die Seite unter `ACCESS_PATHS.login`, gelesen: das Formular, oder ein Schritt der Anmeldung über einen Anbieter. */
+export async function showSiteLogin(request: Request, service: HaproxyService, host: string): Promise<Response> {
+  const url = new URL(request.url);
+  const visitor: Visitor = { service, host: host.toLowerCase(), ip: getClientIP(request), target: safeReturn(url.searchParams.get('weiter')) };
+  const provider = url.searchParams.get('anbieter');
+  if (provider !== null || isReturn(url)) return externalLogin(request, visitor, provider);
+  return passwordPage({ target: visitor.target });
 }
 
 /** E-Mail, Passwort, Code und Zettel zusammen brauchen einen Bruchteil davon. */

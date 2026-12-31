@@ -1,7 +1,7 @@
 import { isAPIError } from 'better-auth/api';
 import { auth, sessionHeaders } from '@/lib/auth/config';
 import { forwardAuthCookies } from '@/lib/auth/passkeys';
-import { failureKeyFor, LOCKED, loginLocked, TOO_MANY } from '@/lib/auth/login-guard';
+import { CLOSED, failureKeyFor, LOCKED, loginLocked, TOO_MANY } from '@/lib/auth/login-guard';
 import { roleOf } from '@/lib/auth/roles';
 import { endSessions, getUserLocale, recordLogin } from '@/lib/auth/users';
 import { csrfFor } from '@/lib/session';
@@ -10,6 +10,7 @@ import { logAudit, getClientIP } from '@/lib/audit';
 import { clearFailures, rateKey, rateLimit, recordFailure } from '@/lib/rate-limit';
 import { ok, handleError, publicJsonBody, ApiError } from '@/lib/api';
 import { msg } from '@/lib/i18n';
+import { germanText } from '@/lib/i18n/translate';
 import { setLocaleCookie } from '@/lib/i18n/server';
 
 /**
@@ -37,7 +38,6 @@ const WINDOW_MS = 15 * 60 * 1000;
  */
 const CREDENTIAL_ERRORS = new Set(['INVALID_EMAIL_OR_PASSWORD', 'INVALID_EMAIL']);
 
-const WEBSITE_ONLY = msg('Dieses Konto ist nur für Websites da. Melden Sie sich direkt auf der Website an.');
 
 export async function POST(request: Request) {
   try {
@@ -88,10 +88,11 @@ export async function POST(request: Request) {
 
     clearFailures(failureKey);
     const { token, user } = signIn.response;
-    if ((await roleOf(user.id)) === 'website') {
+    const closed = CLOSED[await roleOf(user.id)];
+    if (closed) {
       await endSessions(user.id);
-      await logAudit({ userId: user.id, userEmail: user.email, action: 'login_failed', ip, details: 'Konto ist nur für Websites' });
-      throw new ApiError(WEBSITE_ONLY, 403);
+      await logAudit({ userId: user.id, userEmail: user.email, action: 'login_failed', ip, details: germanText(closed) });
+      throw new ApiError(closed, 403);
     }
     const has2FA = await has2FAEnabled(user.id);
 

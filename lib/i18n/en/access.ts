@@ -177,7 +177,6 @@ export const access: Dictionary = {
   'Wählen Sie mindestens einen Benutzer aus.': 'Select at least one user.',
   'Die Angaben zu den Benutzern haben nicht die erwartete Form.': 'The user selection does not have the expected form.',
   'Die Anmeldung vor einer Website braucht HAProxy 2.4 oder neuer. Hier läuft {version}.': 'Signing in to a website needs HAProxy 2.4 or later. This one runs {version}.',
-  'Einen der ausgewählten Benutzer gibt es nicht mehr. Bitte die Auswahl prüfen.': 'One of the selected users no longer exists. Please check the selection.',
   'Adresse gesperrt': 'Address blocked',
   'Land gesperrt': 'Country blocked',
   'Steht auf einer Sperrliste': 'On a blocklist',

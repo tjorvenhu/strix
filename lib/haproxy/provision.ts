@@ -80,7 +80,7 @@ import {
   validateGlobalSettings,
 } from './config';
 import { FORMER_ADMIN_ACL, settleAdminIps } from './config';
-import { ACCESS_MARKER, INHERIT_USERS, syncAccess, usesUserLock } from './user-lock';
+import { INHERIT_USERS, syncAccess, usesAccess } from './user-lock';
 import { accessContext } from '../auth/site-access';
 import { guessShield, parseShield, patternFile, SHIELD_DIR, SHIELD_FILES, shieldListFiles, shieldOutdated, usesShieldFiles } from './shield';
 import { ensureBlocklists, fetchBlocklist } from './blocklist-fetch';
@@ -1123,9 +1123,12 @@ function assertLockSupported(server: Server, probe: ProxyProbe, input: CreateSer
 /** Ein Konto, das es nicht gibt, fiele beim Schreiben still heraus, und niemand käme durch. */
 async function assertUsersExist(input: CreateServiceInput): Promise<void> {
   if (!input.userLock || input.userLock === INHERIT_USERS) return;
-  const { generations } = await accessContext();
+  const { generations, groups } = await accessContext();
   if (input.userLock.users.some((id) => !generations.has(id))) {
-    throw new ApiError(msg('Einen der ausgewählten Benutzer gibt es nicht mehr. Bitte die Auswahl prüfen.'), 409);
+    throw new ApiError(msg('Einen der ausgewählten Benutzer gibt es nicht mehr, oder er ist gesperrt. Bitte die Auswahl prüfen.'), 409);
+  }
+  if (input.userLock.groups.some((id) => !groups.has(id))) {
+    throw new ApiError(msg('Eine der ausgewählten Benutzergruppen gibt es nicht mehr. Bitte die Auswahl prüfen.'), 409);
   }
 }
 
@@ -1202,7 +1205,7 @@ export async function prepareConfig(
     if (!shield.ok) return { ok: false, detail: shield.detail };
   }
   // Wer durch darf, hängt am heutigen Stand seines Kontos: ein neues Passwort meldet ab.
-  if (usesUserLock(text) || text.includes(ACCESS_MARKER)) text = syncAccess(text, await accessContext());
+  if (usesAccess(text)) text = syncAccess(text, await accessContext());
   const countries = geoBlockCountries(text);
   if (countries.length > 0) {
     const lists = await ensureGeoBlockFiles(ssh, countries);

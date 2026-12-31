@@ -83,7 +83,7 @@ suite('Konten', () => {
     expect(new Date(user.$createdAt).toISOString()).toBe(user.$createdAt);
     expect(JSON.stringify(user)).not.toContain(PASSWORD);
     expect(Object.keys(user).sort()).toEqual(
-      ['$createdAt', '$id', 'email', 'lastLoginAt', 'name', 'passkeyCount', 'role', 'totpEnabled'].sort()
+      ['$createdAt', '$id', 'blocked', 'effectiveRole', 'email', 'groups', 'hasPassword', 'lastLoginAt', 'name', 'passkeyCount', 'providers', 'role', 'totpEnabled'].sort()
     );
     expect(await users.countUsers()).toBe(1);
   });
@@ -268,7 +268,7 @@ suite('Konten', () => {
     const output = execFileSync(process.execPath, ['bin/strix-admin.mjs', 'reset-password', email], { env: process.env, encoding: 'utf8' });
     const service = {
       id: 'fotos',
-      userLock: { users: [carla.$id], key: Buffer.from('0123456789abcdef0123456789abcdef').toString('base64') },
+      userLock: { users: [carla.$id], groups: [], key: Buffer.from('0123456789abcdef0123456789abcdef').toString('base64') },
     } as never;
     const site = async (password: string) =>
       (await submitSiteLogin(
@@ -296,13 +296,13 @@ suite('Konten', () => {
     expect(await users.checkCredentials('gast@example.com', 'falsch')).toBeNull();
     expect(await users.checkCredentials('niemand@example.com', PASSWORD)).toBeNull();
 
-    await expect(users.setRole(firstId, firstId, 'website')).rejects.toThrow(/eigenen Kontos/);
+    await expect(users.setRole(firstId, firstId, { role: 'website' })).rejects.toThrow(/eigenen Kontos/);
     await expect(users.setPassword(firstId, firstId, NEW_PASSWORD)).rejects.toThrow(/eigene Passwort/);
     await users.setPassword(guest.$id, firstId, NEW_PASSWORD);
     expect(await users.checkCredentials('gast@example.com', PASSWORD)).toBeNull();
-    await users.setRole(guest.$id, firstId, 'all');
+    await users.setRole(guest.$id, firstId, { role: 'all' });
     expect(await roles.roleOf(guest.$id)).toBe('all');
-    await users.setRole(guest.$id, firstId, 'website');
+    await users.setRole(guest.$id, firstId, { role: 'website' });
     await users.deleteUser(guest.$id, firstId);
     expect([...(await roles.limitedRoles())]).toEqual([]);
   });
@@ -310,27 +310,27 @@ suite('Konten', () => {
   it('lässt immer jemanden übrig, der alles darf, auch wenn zwei gleichzeitig zugreifen', async () => {
     const roles = await import('@/lib/auth/roles');
     const second = await users.createUser({ email: 'zwei@example.com', name: 'Zwei', password: PASSWORD });
-    const both = await Promise.allSettled([users.setRole(second.$id, firstId, 'read'), users.setRole(firstId, second.$id, 'read')]);
+    const both = await Promise.allSettled([users.setRole(second.$id, firstId, { role: 'read' }), users.setRole(firstId, second.$id, { role: 'read' })]);
     expect(both.map((result) => result.status).sort()).toEqual(['fulfilled', 'rejected']);
     const loser = (await roles.roleOf(firstId)) === 'all' ? second.$id : firstId;
     const winner = loser === firstId ? second.$id : firstId;
     await expect(users.deleteUser(winner, loser)).rejects.toMatchObject({ status: 403 });
-    await expect(users.setRole(winner, loser, 'read')).rejects.toMatchObject({ status: 403 });
-    await users.setRole(loser, winner, 'all');
+    await expect(users.setRole(winner, loser, { role: 'read' })).rejects.toMatchObject({ status: 403 });
+    await users.setRole(loser, winner, { role: 'all' });
 
     // Ein eben entferntes Konto hat keine Rolle mehr und darf trotzdem nichts.
     const removed = await Promise.allSettled([users.deleteUser(second.$id, firstId), users.deleteUser(firstId, second.$id)]);
     expect(removed.map((result) => result.status).sort()).toEqual(['fulfilled', 'rejected']);
     expect(await users.countUsers()).toBe(1);
-    // Die übrigen Fälle rechnen mit dem ersten Konto.
-    if (!(await users.getUser(firstId))) throw new Error('Das erste Konto sollte zuerst an der Reihe sein.');
+    // Wer von beiden zuerst dran war, ist Zufall. Die übrigen Fälle rechnen mit dem, der blieb.
+    if (!(await users.getUser(firstId))) firstId = second.$id;
   });
 
   it('gibt einer Rolle, die sie nicht kennt, so wenig wie möglich', async () => {
     const roles = await import('@/lib/auth/roles');
-    await roles.writeRole('aus-der-zukunft', 'superkraft' as never);
+    await roles.writeRole('aus-der-zukunft', { role: 'superkraft' as never, blocked: false });
     expect(await roles.roleOf('aus-der-zukunft')).toBe('website');
-    await roles.writeRole('aus-der-zukunft', 'all');
+    await roles.clearRole('aus-der-zukunft');
     expect((await roles.limitedRoles()).size).toBe(0);
   });
 
@@ -358,9 +358,9 @@ suite('Konten', () => {
     const access = await import('@/lib/auth/site-access');
     const key = Buffer.from('0123456789abcdef0123456789abcdef').toString('base64');
     const guest = await users.createUser({ email: 'gast@example.com', name: 'Gast', password: PASSWORD, role: 'website' });
-    const service = { id: 'fotos', userLock: { users: [guest.$id], key } } as never;
+    const service = { id: 'fotos', userLock: { users: [guest.$id], groups: [], key } } as never;
 
-    const cookie = (await access.issueAccess(service, guest.$id))!;
+    const { cookie } = (await access.issueAccess(service, guest.$id))!;
     expect(cookie).toMatch(/^strix_user=\S+\.[0-9a-f]{10}\|\d+\|[0-9a-f]{64}; .*HttpOnly; Secure; SameSite=Lax$/);
     expect(await access.issueAccess(service, firstId)).toBeNull();
     const before = (await access.accessContext()).generations.get(guest.$id);
@@ -387,6 +387,8 @@ suite('Konten', () => {
   it('räumt abgelaufene Sitzungen ab und lässt gültige stehen', async () => {
     const { sql } = await import('@/lib/db/postgres-driver');
     const { pruneAuthTables } = await import('@/lib/db/auth-tables');
+    await signIn('zwei@example.com', PASSWORD);
+    await signIn('anna@example.com', NEW_PASSWORD);
     const before = await sql()<{ count: number }[]>`select count(*)::int as count from auth_sessions`;
     expect(before[0].count).toBeGreaterThan(0);
 

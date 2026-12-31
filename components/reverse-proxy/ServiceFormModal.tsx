@@ -399,6 +399,7 @@ export default function ServiceFormModal({
   const [lockPassword, setLockPassword] = useState('');
   /** Wer hineindarf, bei der Sperre auf Benutzer. */
   const [lockUsers, setLockUsers] = useState<string[]>(source?.userLock?.users ?? []);
+  const [lockGroups, setLockGroups] = useState<string[]>(source?.userLock?.groups ?? []);
   /** Von wo man hineindarf, bei der Sperre auf Adressen. Vorschlag: die eigene. */
   const clientIp = proxies.find((p) => p.$id === serverId)?.clientIp ?? null;
   const [allowedIps, setAllowedIps] = useState<string[]>(
@@ -557,7 +558,7 @@ export default function ServiceFormModal({
     // Nie ein Hash: hier steht nur der Verweis, und ein neues Passwort geht als
     // `lockPassword` daneben mit. Hash und Cookie-Wert entstehen in der Route.
     passwordLock: lockingByPassword ? KEEP_PASSWORD : null,
-    userLock: lockingByUsers ? { users: lockUsers, key: '' } : null,
+    userLock: lockingByUsers ? { users: lockUsers, groups: lockGroups, key: '' } : null,
     ...(lockingByIp ? { allowedIps: allowedIps.map((ip) => ip.trim()).filter(Boolean) } : {}),
     ...(effectiveLocked.length > 0 ? readExceptionsInput({ ...exceptions }) : NO_EXCEPTIONS),
     // Eine Weiterleitung hat kein Backend, in dem die Zeilen stünden, und ihr
@@ -885,6 +886,7 @@ export default function ServiceFormModal({
             ...input,
             lockPassword: lockingByPassword ? lockPassword : '',
             lockUsers: lockingByUsers ? lockUsers : [],
+            lockGroups: lockingByUsers ? lockGroups : [],
             // Was das Formular nicht zeigt, schickt es nicht: ohne Auswahl
             // nimmt die Route den einen eingerichteten Hook selbst.
             dnsHook: dnsHookSelectShown ? effectiveDnsHook : '',
@@ -1790,7 +1792,7 @@ export default function ServiceFormModal({
                   )}
                 </div>
 
-                {access === 'users' && <UserPicker selected={lockUsers} onChange={setLockUsers} />}
+                {access === 'users' && <UserPicker selected={lockUsers} onChange={setLockUsers} groups={lockGroups} onGroups={setLockGroups} />}
 
                 {access === 'ip' && (
                   <IpAllowList

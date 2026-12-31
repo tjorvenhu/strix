@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowLeftRight, BadgeCheck, Building2, Globe, Palette, Send, ShieldCheck, type LucideIcon } from 'lucide-react';
+import { ArrowLeftRight, BadgeCheck, Building2, Fingerprint, Globe, Palette, Send, ShieldCheck, type LucideIcon } from 'lucide-react';
 import { useApp } from '@/components/AppShell';
 import FeatureSwitchCard from '@/components/system/FeatureSwitchCard';
 import { ENTERPRISE_FEATURES, type EnterpriseFeature } from '@/lib/enterprise-features';
@@ -9,6 +9,11 @@ import { useT } from '@/lib/i18n/react';
 
 /** Was dazukommt, und wo es dann steht. */
 const FEATURES: Record<EnterpriseFeature, { icon: LucideIcon; title: string; text: string }> = {
+  oidc: {
+    icon: Fingerprint,
+    title: msgid('Anmeldung über OIDC'),
+    text: msgid('Entra, Google, Authentik, Keycloak. Steht unter „Benutzer“.'),
+  },
   sync: {
     icon: ArrowLeftRight,
     title: msgid('Abgleich'),

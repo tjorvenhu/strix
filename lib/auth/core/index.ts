@@ -15,7 +15,9 @@
  */
 
 import { betterAuth, type BetterAuthPlugin } from 'better-auth';
-import { APIError } from 'better-auth/api';
+import { APIError, createAuthEndpoint } from 'better-auth/api';
+import { setSessionCookie } from 'better-auth/cookies';
+import { z } from 'zod';
 import { passkey } from '@better-auth/passkey';
 import { drizzleAdapter } from '@better-auth/drizzle-adapter';
 import { authSchemaMap } from './schema';
@@ -142,6 +144,28 @@ function passkeyPlugin(options: AuthOptions, support: PasskeySupport) {
   });
 }
 
+/**
+ * Eine Sitzung für jemanden, den Strix selbst geprüft hat: die Anmeldung über einen fremden Anbieter
+ * (`lib/auth/oidc`). Nur serverseitig aufrufbar, und einen HTTP-Handler hängt Strix nirgends ein.
+ *
+ * Sie gilt einen Tag und nicht eine Woche: wer beim Anbieter gesperrt wird, soll nicht so lange
+ * weiterarbeiten. Beim Anbieter noch angemeldet, kostet die nächste Anmeldung einen Klick.
+ */
+function externalSignIn() {
+  return {
+    id: 'strix-external-sign-in',
+    endpoints: {
+      signInExternal: createAuthEndpoint({ method: 'POST', body: z.object({ userId: z.string() }) }, async (ctx) => {
+        const user = await ctx.context.internalAdapter.findUserById(ctx.body.userId);
+        if (!user) throw new APIError('UNAUTHORIZED');
+        const session = await ctx.context.internalAdapter.createSession(user.id, true);
+        await setSessionCookie(ctx, { session, user }, true);
+        return { token: session.token };
+      }),
+    },
+  } satisfies BetterAuthPlugin;
+}
+
 export function createAuth(options: AuthOptions) {
   return betterAuth({
     // Die Zuordnung steht ausdrücklich da: Better-Auth sucht `user`, `session`,
@@ -199,7 +223,10 @@ export function createAuth(options: AuthOptions) {
      * kann einen solchen Typ nicht benennen (TS2742). Die Endpunkte sind deshalb über
      * `passkeyApi()` typisiert und nicht über `auth.api`.
      */
-    plugins: options.passkey ? [passkeyPlugin(options, options.passkey) as BetterAuthPlugin] : [],
+    plugins: [
+      externalSignIn(),
+      ...(options.passkey ? [passkeyPlugin(options, options.passkey) as BetterAuthPlugin] : []),
+    ],
 
     advanced: {
       useSecureCookies: options.useSecureCookies ?? true,

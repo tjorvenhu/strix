@@ -2081,7 +2081,7 @@ ein Kommando ab 64 KB deshalb als Datei an `bash` statt als Argument
 ### Die Sperre auf Benutzer: `lib/haproxy/user-lock.ts`
 
 Die dritte Art: nur bestimmte Konten von Strix kommen durch (`userLock`, in der API
-`lockUsers`). Gedacht für alles, was einzelnen Menschen gehört, wo ein gemeinsames Passwort
+`lockUsers` und `lockGroups`). Gedacht für alles, was einzelnen Menschen gehört, wo ein gemeinsames Passwort
 zu wenig ist, weil sich niemand daraus wieder herausnehmen lässt. Eine Art je Eintrag, wie
 bei der Passwortsperre, beides zusammen geht nicht.
 
@@ -2097,6 +2097,12 @@ siegel = HMAC-SHA256(schlüssel, "<konto>.<stand>|<bis>|<ziel>")
   ihrem heutigen Stand: ein neues Passwort oder ein entferntes Konto ändert die Zeile, und
   jeder alte Cookie gilt nicht mehr. Sonst wäre eine Anmeldung sieben Tage lang nicht
   zurückzunehmen.
+- **Eine Benutzergruppe steht mit ihren heutigen Mitgliedern da**, in eigenen Zeilen, die mit
+  `|<gruppe>` beginnen: dem Trennzeichen des Cookies kann kein Feld gleichen. HAProxy prüft damit
+  jeden einzeln. Verlässt jemand die Gruppe, ist er draußen, und die übrigen bleiben angemeldet. Der
+  Preis: kommt jemand neu dazu, lädt HAProxy einmal neu. Wer sich zum ersten Mal anmeldet, wartet
+  darauf (`isListed`, `letIn`), sonst liefe er im Kreis. Lange Listen verteilen sich auf mehrere
+  Zeilen, HAProxy liest 64 Wörter je Zeile.
 - **`ziel` steht im Siegel**, damit der Cookie einer Website keine andere öffnet. Jedes Ziel
   bekommt den Cookie seiner Besucher mitgeschickt und könnte ihn sonst woanders benutzen.
 - **Ein Schlüssel je Datei**, in `haproxy.cfg`. An den Browser geht er nie
@@ -2104,7 +2110,8 @@ siegel = HMAC-SHA256(schlüssel, "<konto>.<stand>|<bis>|<ziel>")
 - **Die Anmeldung läuft unter der Domain der Website** (`/.strix/anmelden`,
   `/.strix/abmelden`), nicht unter der von Strix: die Oberfläche ist oft nur intern
   erreichbar, die Besucher kommen von außen. Das Backend `strix_login` leitet diese zwei
-  Pfade an `/api/access/login` und `/api/access/logout` weiter. **Genaue Pfade, nie ein
+  Pfade an `/api/access/login` und `/api/access/logout` weiter, dazu die Rückkehr vom Anbieter
+  ([`betrieb.md`](betrieb.md), „Anmeldung über OIDC“) an `/api/access/return`. **Genaue Pfade, nie ein
   Anfang:** hinter einem Anfang läge die ganze Oberfläche offen.
 - **Wer eine Seite aufruft, wird zur Anmeldung geschickt, alles andere bekommt 401.** Ein
   Formular oder ein Programm könnte mit einer Umleitung nichts anfangen. Programme, die sich

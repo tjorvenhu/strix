@@ -13,7 +13,7 @@ vi.mock('@/lib/settings', async (original) => ({
   ...(await original<typeof import('@/lib/settings')>()),
   getSettings: async () => ({ experimental: true, publicUrl: null }),
 }));
-vi.mock('@/lib/auth/site-access', () => ({ siteAccessOutdated: async () => false, accessContext: async () => ({ port: 3000, generations: new Map() }) }));
+vi.mock('@/lib/auth/site-access', () => ({ siteAccessOutdated: async () => false, accessContext: async () => ({ port: 3000, generations: new Map(), groups: new Map(), returnTo: null }) }));
 vi.mock('@/lib/haproxy/config-version-store', () => ({
   captureConfig: async () => true,
   withConfigOrigin: (origin: unknown, fn: () => Promise<unknown>) => (machine.origins.push(origin), fn()),

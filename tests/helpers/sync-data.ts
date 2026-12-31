@@ -9,8 +9,8 @@ export function sampleSyncData(): SyncData {
   return {
     accounts: {
       users: [
-        { id: 'user-a', name: 'Ada', email: 'ada@example.org', emailVerified: true, image: null, createdAt: '2026-11-01T08:00:00.000Z', role: 'all' },
-        { id: 'user-b', name: 'Ben', email: 'ben@example.org', emailVerified: true, image: null, createdAt: '2026-11-02T08:00:00.000Z', role: 'all' },
+        { id: 'user-a', name: 'Ada', email: 'ada@example.org', emailVerified: true, image: null, createdAt: '2026-11-01T08:00:00.000Z', role: 'all', blocked: false },
+        { id: 'user-b', name: 'Ben', email: 'ben@example.org', emailVerified: true, image: null, createdAt: '2026-11-02T08:00:00.000Z', role: 'all', blocked: false },
       ],
       accounts: [
         { id: 'acc-a', accountId: 'user-a', providerId: 'credential', userId: 'user-a', password: 'salz-a:hash-a', createdAt: '2026-11-01T08:00:00.000Z' },
@@ -34,6 +34,15 @@ export function sampleSyncData(): SyncData {
       twoFactor: [
         { userId: 'user-a', secret: 'JBSWY3DPEHPK3PXP', enabled: true, recoveryCodes: ['h2', 'h1'], recoveryCodesCreatedAt: '2026-11-03T09:00:00.000Z' },
       ],
+      providers: [
+        {
+          id: 'idp-a',
+          settings: { name: 'Firma', kind: 'keycloak', issuer: 'https://sso.example.org/realms/firma', clientId: 'strix', enabled: true, autoCreate: true, allowedDomains: ['example.org'], allowedGroups: [], groupsClaim: 'groups' },
+          clientSecret: 'geheim-beim-anbieter',
+        },
+      ],
+      identities: [{ id: 'verbindung-a', provider: 'idp-a', userId: 'user-b', subject: 's-1', email: 'ben@example.org', groups: ['technik'] }],
+      groups: [{ id: 'gruppe-a', group: { name: 'Technik', role: 'proxy', members: ['user-b'], claims: [{ provider: 'idp-a', value: 'technik' }] } }],
     },
     settings: {
       acmeEmail: 'acme@example.org',
@@ -53,6 +62,7 @@ export function sampleSyncData(): SyncData {
       certificateSource: 'acme',
       acmeDirectory: null,
       acmeHttpReachable: false,
+    oidcReturnHost: null,
       dnsWait: 60,
     },
     channels: [

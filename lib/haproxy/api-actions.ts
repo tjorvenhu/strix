@@ -61,6 +61,7 @@ import {
   type HaproxyService,
 } from './config';
 import { readServiceRequest } from './password-lock';
+import { listGroups } from '../auth/groups';
 import { findUserByEmail } from '../auth/users';
 import { readStreamInput, validateNewStream, validateStreamInput, type CreateStreamInput, type HaproxyStream } from './streams';
 import { surfaceTarget } from './protected';
@@ -227,8 +228,19 @@ export interface ServiceRunStarted {
   serviceId: string;
 }
 
-/** `lockUsers` nennt Konten mit Kennung oder E-Mail-Adresse. In die Datei kommt die Kennung. */
-async function withUserIds(body: Record<string, unknown>): Promise<Record<string, unknown>> {
+/** `lockUsers` nennt Konten mit Kennung oder E-Mail-Adresse, `lockGroups` Benutzergruppen mit Kennung oder Namen. In die Datei kommt die Kennung. */
+async function withUserIds(given: Record<string, unknown>): Promise<Record<string, unknown>> {
+  let body = given;
+  if (Array.isArray(body.lockGroups) && body.lockGroups.length > 0) {
+    const groups = await listGroups();
+    const lockGroups = body.lockGroups.map((entry) => {
+      const name = String(entry).trim();
+      const group = groups.find(({ $id }) => $id === name) ?? groups.find((other) => other.name.toLowerCase() === name.toLowerCase());
+      if (!group) throw new ApiError(msg('Eine Benutzergruppe „{name}“ gibt es nicht.', { name }));
+      return group.$id;
+    });
+    body = { ...body, lockGroups };
+  }
   if (!Array.isArray(body.lockUsers)) return body;
   const lockUsers = await Promise.all(
     body.lockUsers.map(async (entry) => {
@@ -318,7 +330,7 @@ export async function updateServiceRun(
   };
   const resolve = (current: HaproxyService): CreateServiceInput => {
     const merged = mergeServicePatch(current, patch);
-    const locks = merged.lockPassword || [merged.allowedIps, merged.lockUsers, merged.openPaths, merged.bypassIps, merged.deniedPaths].some((list) => Array.isArray(list) && list.length > 0);
+    const locks = merged.lockPassword || [merged.allowedIps, merged.lockUsers, merged.lockGroups, merged.openPaths, merged.bypassIps, merged.deniedPaths].some((list) => Array.isArray(list) && list.length > 0);
     if (locks && patch.lockedDomains === undefined && current.lockedDomains.length === 0) throw LOCK_WITHOUT_DOMAINS();
     const next = readServiceRequest(merged);
     const invalid = validateCreateInput(next);

@@ -26,7 +26,7 @@
 
 import { createDocument, deleteDocument, listAll, updateDocument } from '../db';
 import { replaceAccountRows } from '../db/account-rows';
-import { limitedRoles, writeRole } from '../auth/roles';
+import { clearRole, limitedRoles, writeRole } from '../auth/roles';
 import { encrypt } from '../crypto';
 import { msgid } from '../i18n/translate';
 import { getSettings, settingsPatch, type SettingsInput } from '../settings';
@@ -41,6 +41,9 @@ import {
   type ServiceToken,
   type Settings,
   type TwoFactorConfig,
+  type IdentityProvider,
+  type UserGroup,
+  type UserIdentity,
 } from '../types';
 import { parseAccess } from '../notifications/channel-access';
 import { readAccess, readChannelKind, readChannelName } from '../notifications/channels';
@@ -135,18 +138,62 @@ async function applyTwoFactor(wanted: readonly SyncTwoFactor[]): Promise<{ chang
   return { changes, surplus };
 }
 
+/**
+ * Eine Sammlung so aussehen lassen wie auf dem Hauptknoten: Überzähliges weg, Neues an, Geändertes nach.
+ * `keep`: was dieser Knoten an einer neuen Zeile selbst ergänzt. Liefert, was sich geändert hat.
+ */
+async function replaceRows<T>(collection: string, wanted: ReadonlyMap<string, Partial<T>>, same: (row: T, want: Partial<T>) => boolean, keep: Partial<T> = {}): Promise<number> {
+  const local = await listAll<T>(collection);
+  let changes = 0;
+  for (const row of local) {
+    if (wanted.has(row.$id)) continue;
+    await deleteDocument(collection, row.$id);
+    changes++;
+  }
+  const kept = new Map(local.map((row) => [row.$id, row]));
+  for (const [id, want] of wanted) {
+    const row = kept.get(id);
+    if (row && same(row, want)) continue;
+    if (row) await updateDocument<T>(collection, id, want);
+    else await createDocument<T>(collection, { ...keep, ...want }, id);
+    changes++;
+  }
+  return changes;
+}
+
+const matches = <T,>(row: T, want: Partial<T>) => (Object.keys(want) as (keyof T)[]).every((key) => canonical(row[key]) === canonical(want[key]));
+
+/** Anbieter, Benutzergruppen und die Verbindungen der Konten. Nach den Konten: sie zeigen auf sie. */
+async function applyIdentities({ providers, identities, groups }: SyncData['accounts']): Promise<string[]> {
+  const parts: string[] = [];
+  const changed = {
+    providers: await replaceRows<IdentityProvider>(
+      COLLECTIONS.IDENTITY_PROVIDERS,
+      new Map(providers.map((row) => [row.id, { ...row.settings, clientSecret: seal(row.clientSecret) ?? '' }])),
+      // Verschlüsselt sieht dasselbe Secret jedes Mal anders aus.
+      (row, { clientSecret, ...want }) => matches<IdentityProvider>(row, want) && openKey(row.clientSecret) === openKey(clientSecret ?? null)
+    ),
+    groups: await replaceRows<UserGroup>(COLLECTIONS.USER_GROUPS, new Map(groups.map((row) => [row.id, row.group])), matches),
+    identities: await replaceRows<UserIdentity>(COLLECTIONS.USER_IDENTITIES, new Map(identities.map(({ id, ...row }) => [id, row])), matches, { lastLoginAt: new Date(0).toISOString() }),
+  };
+  if (changed.providers > 0) parts.push(`${count(changed.providers, 'Anbieter', 'Anbieter')} geändert`);
+  if (changed.groups > 0) parts.push(`${count(changed.groups, 'Benutzergruppe', 'Benutzergruppen')} geändert`);
+  if (changed.identities > 0) parts.push(`${count(changed.identities, 'Verbindung', 'Verbindungen')} zu Anbietern geändert`);
+  return parts;
+}
+
 async function applyAccounts(accounts: SyncData['accounts']): Promise<PartResult> {
   // Die Einschränkungen zuerst, die Aufhebungen zuletzt: dazwischen darf kein Konto mehr dürfen,
   // als es hier wie dort darf.
-  const wanted = new Map(accounts.users.filter((user) => user.role !== 'all').map((user) => [user.id, user.role]));
+  const wanted = new Map(accounts.users.filter((user) => user.role !== 'all' || user.blocked).map(({ id, role, blocked }) => [id, { role, blocked }]));
   const before = await limitedRoles();
-  for (const [id, role] of wanted) await writeRole(id, role);
+  for (const [id, own] of wanted) await writeRole(id, own);
   // Vor den Konten, überzählige danach: ein Konto mit Passwort soll nie ohne den zweiten
   // Faktor dastehen, den es auf dem Hauptknoten hat, auch nicht, wenn hier etwas scheitert.
   const { changes, surplus } = await applyTwoFactor(accounts.twoFactor);
   const change = await replaceAccountRows(accounts);
-  for (const id of before.keys()) if (!wanted.has(id)) await writeRole(id, 'all');
-  const roles = accounts.users.filter((user) => !change.added.includes(user.id) && before.get(user.id) !== wanted.get(user.id)).length;
+  for (const id of before.keys()) if (!wanted.has(id)) await clearRole(id);
+  const roles = accounts.users.filter((user) => !change.added.includes(user.id) && canonical(before.get(user.id)) !== canonical(wanted.get(user.id))).length;
   for (const id of surplus) await deleteDocument(COLLECTIONS.TWO_FACTOR, id);
   const twoFactor = changes + surplus.length;
   for (const userId of change.removed) await deleteDocument(COLLECTIONS.USER_STATE, userId).catch(() => undefined);
@@ -156,6 +203,7 @@ async function applyAccounts(accounts: SyncData['accounts']): Promise<PartResult
   if (change.passwordChanged.length > 0) parts.push(`${count(change.passwordChanged.length, 'Passwort', 'Passwörter')} geändert`);
   if (roles > 0) parts.push(`${count(roles, 'Rolle', 'Rollen')} geändert`);
   if (twoFactor > 0) parts.push(`${count(twoFactor, 'zweiter Faktor', 'zweite Faktoren')} geändert`);
+  parts.push(...(await applyIdentities(accounts)));
   return { detail: parts.join(', '), changed: parts.length > 1 };
 }
 
@@ -253,28 +301,13 @@ async function applyZones(wanted: readonly SyncDnsZone[]): Promise<PartResult> {
 const TOKEN_FIELDS = ['name', 'tokenHash', 'prefix', 'description', 'createdBy', 'revokedAt', 'scopes', 'areas', 'allowedIps'] as const;
 
 async function applyTokens(wanted: readonly SyncServiceToken[]): Promise<PartResult> {
-  const local = await listAll<ServiceToken>(COLLECTIONS.SERVICE_TOKENS);
-  const byId = new Map(wanted.map((token) => [token.id, token]));
-  let changes = 0;
-  for (const row of local) {
-    if (byId.has(row.$id)) continue;
-    await deleteDocument(COLLECTIONS.SERVICE_TOKENS, row.$id);
-    changes++;
-  }
-  const kept = new Map(local.filter((row) => byId.has(row.$id)).map((row) => [row.$id, row]));
-  for (const token of wanted) {
-    const fields = Object.fromEntries(TOKEN_FIELDS.map((field) => [field, token[field]])) as Pick<ServiceToken, (typeof TOKEN_FIELDS)[number]>;
-    const row = kept.get(token.id);
-    if (!row) {
-      // Wann und von wo ein Key benutzt wurde, zählt jeder Knoten selbst.
-      await createDocument<ServiceToken>(COLLECTIONS.SERVICE_TOKENS, { ...fields, lastUsedAt: null, lastUsedIp: null }, token.id);
-      changes++;
-      continue;
-    }
-    if (TOKEN_FIELDS.every((field) => (row[field] ?? null) === token[field])) continue;
-    await updateDocument<ServiceToken>(COLLECTIONS.SERVICE_TOKENS, row.$id, fields);
-    changes++;
-  }
+  const changes = await replaceRows<ServiceToken>(
+    COLLECTIONS.SERVICE_TOKENS,
+    new Map(wanted.map((token) => [token.id, Object.fromEntries(TOKEN_FIELDS.map((field) => [field, token[field]])) as Partial<ServiceToken>])),
+    matches,
+    // Wann und von wo ein Key benutzt wurde, zählt jeder Knoten selbst.
+    { lastUsedAt: null, lastUsedIp: null }
+  );
   const keys = count(wanted.length, 'API-Key', 'API-Keys');
   return { detail: changes === 0 ? `${keys}, unverändert` : `${keys}, ${changes} geändert`, changed: changes > 0 };
 }

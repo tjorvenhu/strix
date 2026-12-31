@@ -28,6 +28,7 @@ const STEP_NAMES: Record<Exclude<SetupStep, 'account' | 'done'>, string> = {
   dns: msgid('DNS-Anbieter'),
   certificates: msgid('Zertifikate'),
   address: msgid('Adresse der Oberfläche'),
+  login: msgid('Anmeldung über einen Anbieter'),
   run: msgid('Einrichten'),
 };
 

@@ -606,6 +606,7 @@
 .user-picker-text { display: grid; flex: 1; min-width: 0; font-size: 0.875rem; line-height: 1.35; }
 .user-picker-text > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .user-picker-mail { color: var(--text-tertiary); font-size: 0.8125rem; }
+.user-picker-empty { padding: 1rem; color: var(--text-tertiary); font-size: 0.8125rem; }
 .user-picker-wait { height: 3.25rem; margin: 0.25rem; }
 
 /* ── Zuletzt abgewiesen (`RejectionsPanel.tsx`) ── */
@@ -748,3 +749,13 @@
 .strix-switch-row.is-choice > .strix-switch-text { flex: 1 1 16rem; align-items: flex-start; }
 .origin-seen { color: var(--accent); }
 .origin-seen:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+/* ── Anbieter für die Anmeldung ── */
+.form-steps-list { display: grid; gap: 0.375rem; margin: 0.625rem 0 0; padding-left: 1.25rem; color: var(--text-secondary); font-size: 0.8125rem; line-height: 1.5; }
+.form-more { border: 1px solid var(--border); border-radius: var(--radius-lg); }
+.form-more > summary { display: flex; align-items: center; gap: 0.5rem; padding: 0.75rem 1rem; border-radius: var(--radius-lg); font-size: 0.875rem; font-weight: 500; cursor: pointer; }
+.form-more > summary::-webkit-details-marker { display: none; }
+.form-more > summary > svg { color: var(--text-tertiary); transition: transform var(--shell-base); }
+.form-more[open] > summary > svg { transform: rotate(90deg); }
+.form-more > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.form-more > .form-group { margin: 0; padding: 0 1rem 1rem; }

@@ -15,7 +15,8 @@ import { useToast } from '@/components/Toast';
 import { errorText } from '@/components/errorText';
 import { usePolling } from '@/components/usePolling';
 import { startRun, subscribeRunFinished } from '@/components/runs/runs';
-import { HTTPS_MARKER, type GlobalSettings } from '@/lib/haproxy/config';
+import { HTTPS_MARKER } from '@/lib/haproxy/blocks';
+import type { GlobalSettings } from '@/lib/haproxy/config';
 import { SkeletonDetail, SkeletonRows } from '@/components/Skeleton';
 
 import AreaTabs, { useArea, type Area as AreaEntry } from '@/components/AreaTabs';

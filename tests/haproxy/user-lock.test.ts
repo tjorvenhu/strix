@@ -11,8 +11,9 @@ import {
   withoutLockSecret,
   type CreateServiceInput,
 } from '@/lib/haproxy/config';
-import { ACCESS_BACKEND, ACCESS_MARKER, INHERIT_USERS, syncAccess, usersInConfig, usesUserLock } from '@/lib/haproxy/user-lock';
+import { ACCESS_BACKEND, ACCESS_MARKER, INHERIT_USERS, isListed, syncAccess, usersInConfig, usesUserLock } from '@/lib/haproxy/user-lock';
 import { deniedPathTest, isOpenPath, NO_EXCEPTIONS } from '@/lib/haproxy/lock-exceptions';
+import { mergeServicePatch } from '@/lib/haproxy/patch';
 import { readServiceRequest } from '@/lib/haproxy/password-lock';
 import { PATH_CASES, PATH_EXCEPTIONS } from '../helpers/lock-paths';
 import { maskSecrets } from '@/lib/haproxy/config-secrets';
@@ -53,14 +54,14 @@ const SERVICE: CreateServiceInput = {
   sticky: false,
   lockedDomains: ['fotos.example.org'],
   passwordLock: null,
-  userLock: { users: ['ada', 'ben'], key: KEY },
+  userLock: { users: ['ada', 'ben'], groups: [], key: KEY },
   responseHeaders: [],
   requestHeaders: [],
   tunnel: false,
   healthcheck: true,
   backendTls: 'off',
 };
-const context = (entries: [string, string][]) => ({ port: 7080, generations: new Map(entries) });
+const context = (entries: [string, string][]) => ({ port: 7080, generations: new Map(entries), groups: new Map<string, string[]>(), returnTo: null });
 const BOTH = context([['ada', 'aaaaaaaaaa'], ['ben', 'bbbbbbbbbb']]);
 const find = (text: string, id = 'fotos') => parseHaproxyConfig(text).find((service) => service.id === id)!;
 
@@ -69,7 +70,7 @@ describe('Nur bestimmte Benutzer', () => {
 
   it('liest zurück, was geschrieben wurde, und braucht keine Adressen', () => {
     const service = find(locked);
-    expect(service.userLock).toEqual({ users: ['ada', 'ben'], key: KEY });
+    expect(service.userLock).toEqual({ users: ['ada', 'ben'], groups: [], key: KEY });
     expect(service.lockedDomains).toEqual(SERVICE.lockedDomains);
     expect(service.passwordLock).toBeNull();
     expect(service.extras).toEqual([]);
@@ -98,11 +99,11 @@ describe('Nur bestimmte Benutzer', () => {
   });
 
   it('nimmt je Datei einen Schlüssel und behält ihn', () => {
-    const second = addService(locked, { ...SERVICE, id: 'wiki', domains: ['wiki.example.org'], lockedDomains: ['wiki.example.org'], userLock: { users: ['ada'], key: OTHER_KEY } });
+    const second = addService(locked, { ...SERVICE, id: 'wiki', domains: ['wiki.example.org'], lockedDomains: ['wiki.example.org'], userLock: { users: ['ada'], groups: [], key: OTHER_KEY } });
     expect(find(second, 'wiki').userLock?.key).toBe(KEY);
-    const changed = replaceService(second, 'wiki', { ...toCreateInput(find(second, 'wiki')), userLock: { users: ['ben'], key: '' } });
-    expect(find(changed, 'wiki').userLock).toEqual({ users: ['ben'], key: KEY });
-    expect(() => addService(CONFIG, { ...SERVICE, userLock: { users: ['ada'], key: '' } })).toThrow();
+    const changed = replaceService(second, 'wiki', { ...toCreateInput(find(second, 'wiki')), userLock: { users: ['ben'], groups: [], key: '' } });
+    expect(find(changed, 'wiki').userLock).toEqual({ users: ['ben'], groups: [], key: KEY });
+    expect(() => addService(CONFIG, { ...SERVICE, userLock: { users: ['ada'], groups: [], key: '' } })).toThrow();
   });
 
   it('bleibt, wenn ein Aufrufer das Feld nicht kennt, und wechselt die Art', () => {
@@ -235,7 +236,7 @@ describe('Eingabe', () => {
 
   it('nimmt Benutzer als Liste, auch ohne das Feld der Passwortsperre', () => {
     const input = readServiceInput({ ...body, lockUsers: ['ada', 'ada'] });
-    expect(input.userLock).toEqual({ users: ['ada'], key: '' });
+    expect(input.userLock).toEqual({ users: ['ada'], groups: [], key: '' });
     expect(validateCreateInput(input)).toBeNull();
     expect(readServiceInput(body).userLock).toBe(INHERIT_USERS);
     expect(readServiceInput({ ...body, lockUsers: [], passwordLock: null }).userLock).toBeNull();
@@ -249,7 +250,71 @@ describe('Eingabe', () => {
 
   it('lehnt beides zugleich und fremde Zeichen ab', () => {
     expect(validateCreateInput({ ...SERVICE, passwordLock: 'unchanged' })).not.toBeNull();
-    expect(validateCreateInput({ ...SERVICE, userLock: { users: ['a } if TRUE'], key: KEY } })).not.toBeNull();
-    expect(validateCreateInput({ ...SERVICE, userLock: { users: [], key: KEY } })).not.toBeNull();
+    expect(validateCreateInput({ ...SERVICE, userLock: { users: ['a } if TRUE'], groups: [], key: KEY } })).not.toBeNull();
+    expect(validateCreateInput({ ...SERVICE, userLock: { users: [], groups: [], key: KEY } })).not.toBeNull();
+  });
+});
+
+describe('Benutzergruppen', () => {
+  const GROUPED: CreateServiceInput = { ...SERVICE, userLock: { users: ['ada'], groups: ['technik', 'leer'], key: KEY } };
+  const crowd = Array.from({ length: 100 }, (_, i) => `m${i}`);
+  const everyone = {
+    port: 7080,
+    generations: new Map([['ada', 'aaaaaaaaaa'], ...crowd.map((id) => [id, 'bbbbbbbbbb'] as const)]),
+    groups: new Map<string, string[]>([['technik', crowd], ['leer', []]]),
+    returnTo: null,
+  };
+  const text = syncAccess(addService(CONFIG, GROUPED), everyone);
+
+  it('stehen mit ihren Mitgliedern da und werden als Gruppe gelesen', () => {
+    expect(find(text).userLock).toEqual(GROUPED.userLock);
+    expect(find(text).editable).toBe(true);
+    expect(syncAccess(text, everyone)).toBe(text);
+    expect(syncAccess(replaceService(text, 'fotos', toCreateInput(find(text))), everyone)).toBe(text);
+    expect(syncAccess(removeService(text, 'fotos'), everyone)).toBe(CONFIG);
+    expect(Math.max(...text.split('\n').map((line) => line.trim().split(/\s+/).length))).toBeLessThanOrEqual(64);
+    expect(isListed(text, 'fotos', 'm99.bbbbbbbbbb')).toBe(true);
+    expect(isListed(text, 'fotos', 'm99.cccccccccc')).toBe(false);
+    expect(isListed(text, 'wiki', 'm99.bbbbbbbbbb')).toBe(false);
+  });
+
+  it('verlieren, wer sie verlässt, und gehen mit der letzten Gruppe zu', () => {
+    const smaller = syncAccess(text, { ...everyone, groups: new Map([['technik', ['m1']], ['leer', []]]) });
+    expect(smaller).toContain('|technik m1.bbbbbbbbbb }');
+    expect(smaller).not.toContain('m2.');
+    const none = syncAccess(syncAccess(addService(CONFIG, { ...GROUPED, userLock: { users: [], groups: ['technik'], key: KEY } }), everyone), { ...everyone, groups: new Map() });
+    expect(find(none).userLock).toEqual({ users: [], groups: [], key: KEY });
+    expect(none).toContain('-m str -- | }');
+  });
+
+  it('bleiben, wenn ein Aufrufer nur die Benutzer nennt', () => {
+    const merged = readServiceInput(mergeServicePatch(find(text), { lockUsers: ['m1'] }));
+    expect(merged.userLock).toMatchObject({ users: ['m1'], groups: ['technik', 'leer'] });
+    expect(readServiceInput(mergeServicePatch(find(text), { lockUsers: null, lockGroups: [] })).userLock).toBeNull();
+  });
+});
+
+describe('Rückkehr vom Anbieter', () => {
+  const to = (needed: boolean) => ({ ...BOTH, returnTo: { host: 'strix.example.org', needed } });
+
+  it('steht vor allen Regeln, und nur, solange sie jemand braucht', () => {
+    const text = syncAccess(addService(CONFIG, SERVICE), to(false));
+    const lines = text.split('\n').map((line) => line.trim());
+    const at = 'if { req.hdr(host),host_only -i strix.example.org } { path /.strix/rueckkehr }';
+    expect(lines.indexOf(`http-request allow ${at}`)).toBeLessThan(lines.findIndex((line) => /^(http-request|acl)/.test(line) && !line.includes('allow')));
+    expect(text).toContain(`use_backend ${ACCESS_BACKEND} ${at}`);
+    expect(find(text).editable).toBe(true);
+    expect(syncAccess(text, to(false))).toBe(text);
+    expect(syncAccess(text, BOTH)).toBe(syncAccess(addService(CONFIG, SERVICE), BOTH));
+    expect(syncAccess(removeService(text, 'fotos'), to(false))).toBe(CONFIG);
+    // Ohne Ziel mit Benutzersperre reicht die Oberfläche selbst, außer die Rückkehr liegt woanders.
+    expect(syncAccess(CONFIG, to(false))).toBe(CONFIG);
+    const elsewhere = syncAccess(CONFIG, to(true));
+    expect(elsewhere).toContain('set-path /api/access/return');
+    expect(syncAccess(elsewhere, to(false))).toBe(CONFIG);
+  });
+
+  it('ändert ohne Anbieter nichts an einer bestehenden Datei', () => {
+    expect(syncAccess(addService(CONFIG, SERVICE), BOTH)).not.toMatch(/rueckkehr|access\/return/);
   });
 });

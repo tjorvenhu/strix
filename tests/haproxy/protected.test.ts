@@ -177,7 +177,7 @@ describe('refuseSurfaceLockout', () => {
     const others = ['198.51.100.4'];
     expect(refuseSurfaceLockout(target(), 'strix', lock(others, { lockedDomains: [] }), OWN)).toBeNull();
     expect(refuseSurfaceLockout(target(), 'strix', lock(others, { lockedDomains: ['shop.example.org'] }), OWN)).toBeNull();
-    expect(refuseSurfaceLockout(target(), 'strix', lock(others, { userLock: { users: ['a'], key: 'k' } }), OWN)).toBeNull();
+    expect(refuseSurfaceLockout(target(), 'strix', lock(others, { userLock: { users: ['a'], groups: [], key: 'k' } }), OWN)).toBeNull();
   });
 
   it('erkennt die Sperre auch über eine Wildcard', () => {

@@ -6,6 +6,7 @@ import {
   isAuthRejection,
   isMissingUserVerification,
 } from '@/lib/auth/passkeys';
+import { CLOSED } from '@/lib/auth/login-guard';
 import { roleOf } from '@/lib/auth/roles';
 import { endSessions, getUserLocale, recordLogin } from '@/lib/auth/users';
 import { set2FACookie } from '@/lib/two-factor';
@@ -93,9 +94,10 @@ export async function POST(request: Request) {
       throw new Error('Die Anmeldung mit Passkey hat keine Sitzung geliefert.');
     }
 
-    if ((await roleOf(user.id)) === 'website') {
+    const closed = CLOSED[await roleOf(user.id)];
+    if (closed) {
       await endSessions(user.id);
-      throw new ApiError(msg('Dieses Konto ist nur für Websites da. Melden Sie sich direkt auf der Website an.'), 403);
+      throw new ApiError(closed, 403);
     }
     await set2FACookie(user.id, token);
     await recordLogin(user.id);

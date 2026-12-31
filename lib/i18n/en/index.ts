@@ -28,6 +28,7 @@ import { channels } from './channels';
 import { shield } from './shield';
 import { runs } from './runs';
 import { access } from './access';
+import { identity } from './identity';
 
 export type Dictionary = Readonly<Record<string, string>>;
 
@@ -54,6 +55,7 @@ export const PARTS: Readonly<Record<string, Dictionary>> = {
   shield,
   runs,
   access,
+  identity,
 };
 
 export const en: Dictionary = Object.freeze(Object.assign({}, ...Object.values(PARTS)));

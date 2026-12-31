@@ -1839,6 +1839,8 @@ button.kpi { display: flex; flex-direction: column; justify-content: flex-start;
 /* Anmelden mit Passkey: unter dem Formular, durch „oder" abgesetzt. */
 .auth-passkey { margin-top: 1.25rem; line-height: 1.6; }
 
+.auth-providers { display: grid; gap: 0.625rem; }
+
 .auth-divider {
   display: flex; align-items: center; gap: 0.75rem; margin-bottom: 1.25rem;
   color: var(--text-tertiary); font-size: 0.8125rem;

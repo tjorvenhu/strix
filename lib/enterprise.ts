@@ -10,6 +10,7 @@
 
 import { readdir } from 'fs/promises';
 import { getAuditSettings } from './audit-log/settings';
+import { listGroups, listProviders } from './auth/groups';
 import { hasBranding } from './branding/branding';
 import { loadBranding } from './branding/store';
 import { COLLECTIONS, listAll } from './db';
@@ -27,17 +28,20 @@ async function hasAuthorities(): Promise<boolean> {
 }
 
 export async function enterpriseState(): Promise<EnterpriseState> {
-  const [settings, sync, audit, authorities, zones, branding] = await Promise.all([
+  const [settings, sync, audit, authorities, zones, branding, providers, groups] = await Promise.all([
     getSettings(),
     getSyncSettings(),
     getAuditSettings(),
     hasAuthorities(),
     listAll<{ $id: string; provider?: string | null }>(COLLECTIONS.DNS_ZONES),
     loadBranding(),
+    listProviders(),
+    listGroups(),
   ]);
   return {
     enabled: settings.enterprise,
     used: {
+      oidc: providers.length + groups.length > 0,
       sync: sync.role !== 'single',
       siem: audit.syslog.enabled || audit.http.enabled,
       authorities,

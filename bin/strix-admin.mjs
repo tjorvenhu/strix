@@ -5,12 +5,16 @@
  *
  *   docker exec -it strix strix-admin users
  *   docker exec -it strix strix-admin reset-password <e-mail>
+ *   docker exec -it strix strix-admin disable-oidc
  *
  * `reset-password` setzt ein neues, zufälliges Passwort, schaltet den zweiten
  * Faktor des Kontos ab, entfernt seine Passkeys und beendet seine Sitzungen.
  * Das neue Passwort steht danach einmal in der Ausgabe. Die
  * Wiederherstellungscodes liegen in derselben Zeile von `two_factor` und gehen
  * mit ihr: sie sind der Weg ohne Server, dieses Kommando der danach.
+ *
+ * `disable-oidc` schaltet jeden Anbieter für die Anmeldung aus (`lib/auth/oidc/`) und
+ * beendet die Sitzungen der Konten, die kein Passwort haben. Eingetragen bleiben sie.
  *
  * Wer dieses Kommando ausführen kann, hat ohnehin root auf dem Server: es ist
  * kein zusätzlicher Zugang, nur der kürzere Weg als ein Eingriff in die
@@ -139,6 +143,14 @@ async function resetPassword(db, email) {
   console.log('Der zweite Faktor ist abgeschaltet, die Passkeys des Kontos sind entfernt,');
   console.log('alle seine Sitzungen sind beendet.');
   console.log('Bitte nach der Anmeldung unter „Konto" ein eigenes Passwort setzen.');
+  const [role] = await orIfMissing(
+    () => db`select data->>'role' as role, data->'blocked' = 'true'::jsonb as blocked from user_roles where id = ${userId}`,
+    /** @type {any[]} */ ([])
+  );
+  if (role) {
+    console.log('');
+    console.log(role.blocked ? 'Achtung: das Konto ist gesperrt. Damit meldet es sich nicht an.' : `Hinweis: das Konto darf nicht alles (${role.role}).`);
+  }
   if (await isReplica(db)) {
     console.log('');
     console.log('Achtung: dieser Knoten ist ein Folgeknoten, seine Konten kommen vom Hauptknoten.');
@@ -146,6 +158,29 @@ async function resetPassword(db, email) {
     console.log('(spätestens nach einer Stunde). Läuft der Hauptknoten noch: dort zurücksetzen.');
     console.log('Ist er ausgefallen: anmelden und unter „Abgleich" die Rolle umstellen.');
   }
+  return 0;
+}
+
+/** @param {ReturnType<typeof postgres>} db */
+async function disableOidc(db) {
+  const switched = await orIfMissing(
+    () => db`
+      update identity_providers set data = data || '{"enabled": false}'::jsonb, updated_at = now()
+      where data->'enabled' = 'true'::jsonb returning data->>'name' as name
+    `,
+    /** @type {any[]} */ ([])
+  );
+  if (switched.length === 0) {
+    console.log('Es ist kein Anbieter eingeschaltet.');
+    return 0;
+  }
+  await db`
+    delete from auth_sessions where user_id not in
+      (select user_id from auth_accounts where provider_id = 'credential' and password is not null)
+  `;
+  console.log(`Ausgeschaltet: ${switched.map((row) => row.name).join(', ')}.`);
+  console.log('Die Anmeldung geht jetzt nur noch mit E-Mail und Passwort. Vor Websites gilt es');
+  console.log('spätestens nach fünf Minuten. Wieder einschalten unter „Benutzer", „Anbieter".');
   return 0;
 }
 
@@ -173,7 +208,8 @@ const db = connect();
 try {
   if (command === 'users') code = await users(db);
   else if (command === 'reset-password') code = await resetPassword(db, argument);
-  else console.error('Aufruf: strix-admin users | reset-password <e-mail>');
+  else if (command === 'disable-oidc') code = await disableOidc(db);
+  else console.error('Aufruf: strix-admin users | reset-password <e-mail> | disable-oidc');
 } catch (err) {
   const message = err instanceof Error ? err.message : String(err);
   console.error(

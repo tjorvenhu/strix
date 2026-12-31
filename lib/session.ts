@@ -60,16 +60,17 @@ interface Loaded {
   session: Session;
   /** Steht mit Absicht nicht in `SessionData`, damit es in keiner Antwort und in keinem Protokoll landet. */
   token: string;
+  startedAt: number;
 }
 
 async function readSession(requestHeaders: Headers): Promise<Loaded> {
   const result = await (await auth()).api.getSession({ headers: requestHeaders });
-  if (!result?.session || !result.user) return { session: ANONYMOUS, token: '' };
+  if (!result?.session || !result.user) return { session: ANONYMOUS, token: '', startedAt: 0 };
 
   const userId = result.user.id;
   const [role, has2FA] = await Promise.all([roleOf(userId), has2FAEnabled(userId)]);
   // Ein Konto nur für Websites hat hier nichts verloren, auch mit gültiger Sitzung nicht.
-  if (role === 'website') return { session: ANONYMOUS, token: '' };
+  if (role === 'website' || role === 'blocked') return { session: ANONYMOUS, token: '', startedAt: 0 };
   const token = result.session.token;
 
   const session = Object.freeze({
@@ -81,7 +82,7 @@ async function readSession(requestHeaders: Headers): Promise<Loaded> {
     csrfToken: csrfFor(token),
     access: role,
   });
-  return { session, token };
+  return { session, token, startedAt: new Date(result.session.createdAt).getTime() };
 }
 
 async function loadSession(): Promise<Loaded> {
@@ -98,6 +99,11 @@ export async function currentSessionToken(): Promise<string> {
   const { token } = await loadSession();
   if (!token) throw new Error('Unauthorized');
   return token;
+}
+
+/** Wann sich das Konto in dieser Sitzung angemeldet hat, in Millisekunden. */
+export async function sessionStartedAt(): Promise<number> {
+  return (await loadSession()).startedAt;
 }
 
 /**

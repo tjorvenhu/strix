@@ -17,7 +17,7 @@ import {
   Download,
 } from 'lucide-react';
 import { useApp } from '@/components/AppShell';
-import OwnPasswordField from '@/components/OwnPasswordField';
+import OwnPasswordField, { useOwnPasswordGiven } from '@/components/OwnPasswordField';
 import { useConfirm } from '@/components/ConfirmDialog';
 import { useToast } from '@/components/Toast';
 import { errorText } from '@/components/errorText';
@@ -139,6 +139,7 @@ export default function RestorePanel({ files, filesAsOf, listedPath, hostPath }:
   const [offline, setOffline] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [password, setPassword] = useState('');
+  const given = useOwnPasswordGiven(password);
   /** Der Sicherungsschlüssel für ein verschlüsseltes Archiv, das auf ihn wartet. */
   const [passphrase, setPassphrase] = useState('');
   const fileInput = useRef<HTMLInputElement>(null);
@@ -439,7 +440,7 @@ export default function RestorePanel({ files, filesAsOf, listedPath, hostPath }:
 
             <div className="strix-form-actions">
               {staged.check.blockers.length === 0 && (
-                <button className="btn btn-danger" type="submit" disabled={locked || !password}>
+                <button className="btn btn-danger" type="submit" disabled={locked || !given}>
                   {busy === 'start' ? (
                     <Loader2 size={16} className="spin" />
                   ) : (

@@ -262,6 +262,34 @@ suite('der Datenteil gegen Postgres', () => {
     expect(await sessionsOf(ben)).toBe(sessions);
   });
 
+  it('übernimmt Anbieter, Verbindungen und Benutzergruppen und nimmt sie wieder weg', async () => {
+    const wanted = data.parseSyncData(JSON.parse(JSON.stringify(primary)));
+    wanted.accounts.providers = [
+      {
+        id: 'idp-1',
+        settings: { name: 'Firma', kind: 'keycloak', issuer: 'https://sso.example.org/realms/firma', clientId: 'strix', enabled: true, autoCreate: false, allowedDomains: [], allowedGroups: [], groupsClaim: 'groups' },
+        clientSecret: 'geheim-beim-anbieter',
+      },
+    ];
+    wanted.accounts.identities = [{ id: 'v-1', provider: 'idp-1', userId: ben, subject: 's-1', email: 'ben@example.org', groups: ['technik'] }];
+    wanted.accounts.groups = [{ id: 'g-1', group: { name: 'Technik', role: 'read', members: [], claims: [{ provider: 'idp-1', value: 'technik' }] } }];
+    const packed = data.parseSyncData(JSON.parse(JSON.stringify(wanted)));
+    const first = await apply.applyData(packed);
+    expect(first.steps[2]).toMatchObject({ ok: true, detail: '2 Konten, 1 Anbieter geändert, 1 Benutzergruppe geändert, 1 Verbindung zu Anbietern geändert' });
+    expect(first.localFingerprint).toBe(data.dataFingerprint(wanted));
+    const [provider] = await db.listAll<import('@/lib/types').IdentityProvider>(types.COLLECTIONS.IDENTITY_PROVIDERS);
+    expect(provider.clientSecret).not.toContain('geheim');
+    expect(crypto.decrypt(provider.clientSecret)).toBe('geheim-beim-anbieter');
+    // Die Benutzergruppe wirkt hier wie auf dem Hauptknoten.
+    const { roleOf } = await import('@/lib/auth/roles');
+    expect(await roleOf(ben)).toBe('read');
+    expect((await apply.applyData(packed)).steps[2].detail).toBe('2 Konten');
+
+    expect((await apply.applyData(data.parseSyncData(JSON.parse(JSON.stringify(primary))))).ok).toBe(true);
+    expect(await db.listAll(types.COLLECTIONS.USER_IDENTITIES)).toEqual([]);
+    expect(await roleOf(ben)).toBe('website');
+  });
+
   it('lässt ein Geheimnis, das der Hauptknoten nicht lesen konnte, auch hier unlesbar', async () => {
     const broken = data.parseSyncData(JSON.parse(JSON.stringify(primary)));
     broken.dnsZones[0].access = null;

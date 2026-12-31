@@ -16,7 +16,7 @@ import { sql, type Sql } from './postgres-driver';
 
 /** Die Rolle eines Kontos steht in `user_roles`, nicht in diesen Tabellen. */
 export interface AccountRows {
-  users: Omit<SyncUser, 'role'>[];
+  users: Omit<SyncUser, 'role' | 'blocked'>[];
   accounts: SyncAccount[];
   passkeys: SyncPasskey[];
 }

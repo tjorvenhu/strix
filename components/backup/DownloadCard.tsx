@@ -5,7 +5,7 @@ import { Archive, Download, Package } from 'lucide-react';
 import { InfoHint } from '@/ui/primitives/InfoHint';
 import { useApp } from '@/components/AppShell';
 import FormDialog from '@/components/FormDialog';
-import OwnPasswordField from '@/components/OwnPasswordField';
+import OwnPasswordField, { useOwnPasswordGiven } from '@/components/OwnPasswordField';
 import { useToast } from '@/components/Toast';
 import { errorText } from '@/components/errorText';
 import { saveResponse } from '@/components/saveResponse';
@@ -29,6 +29,7 @@ export function DownloadBackupDialog({
   const { notify } = useToast();
   const { t } = useT();
   const [password, setPassword] = useState('');
+  const given = useOwnPasswordGiven(password);
   const [busy, setBusy] = useState(false);
 
   async function submit() {
@@ -55,7 +56,7 @@ export function DownloadBackupDialog({
       icon={Download}
       submitLabel={busy ? t('Wird erstellt…') : t('Herunterladen')}
       busy={busy}
-      ready={password !== ''}
+      ready={given}
       onSubmit={submit}
       onClose={onClose}
     >

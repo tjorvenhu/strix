@@ -25,7 +25,7 @@ function machine(): { source: string; target: string } {
   const key = Buffer.from('0123456789abcdef0123456789abcdef').toString('base64');
   put('haproxy.cfg', addService(addScope(renderBaseConfig({ ipv6: false, errorStatuses: [503] }), 'WEB'), {
     scope: 'WEB', id: 'fotos', domains: ['fotos.example.org'], servers: [{ name: '', target: '10.0.0.5:80', weight: null }], redirect: null, routes: [],
-    balance: null, sticky: false, lockedDomains: ['fotos.example.org'], passwordLock: null, userLock: { users: ['ada'], key },
+    balance: null, sticky: false, lockedDomains: ['fotos.example.org'], passwordLock: null, userLock: { users: ['ada'], groups: [], key },
     responseHeaders: [], requestHeaders: [], tunnel: false, healthcheck: true, backendTls: 'off',
   }));
   put('haproxy.cfg.backup-20261222-100000', 'alt');

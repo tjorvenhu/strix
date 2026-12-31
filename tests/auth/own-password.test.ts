@@ -10,7 +10,9 @@ const db = vi.hoisted(() => ({
   createUser: vi.fn(async (input: object) => ({ $id: 'neu', name: 'Neu', email: 'neu@example.org', ...input })),
   setPassword: vi.fn(async () => undefined),
   setRole: vi.fn(async () => undefined),
-  user: { $id: 'k1', name: 'Kim', email: 'kim@example.org', role: 'website' },
+  user: { $id: 'k1', name: 'Kim', email: 'kim@example.org', role: 'website', blocked: false },
+  hasPassword: true,
+  startedAt: 0,
   createDocument: vi.fn(async (_c: string, doc: object) => ({ $id: 't1', prefix: 'strix_ab', ...doc })),
   updateDocument: vi.fn(async () => undefined),
   token: { $id: 't1', name: 'deploy', prefix: 'strix_ab', revokedAt: null, areas: 'proxy' as string | null },
@@ -20,9 +22,11 @@ vi.mock('@/lib/session', () => ({
   requireCsrf: async () => undefined,
   requireSession: async () => ({ userId: 'ich', email: 'ich@example.org' }),
   getSession: async () => null,
+  sessionStartedAt: async () => db.startedAt,
 }));
 vi.mock('@/lib/auth/users', () => ({
   verifyPassword: db.verify,
+  hasPassword: async () => db.hasPassword,
   createUser: db.createUser,
   setPassword: db.setPassword,
   setRole: db.setRole,
@@ -56,6 +60,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   db.user.role = 'website';
   db.token.areas = 'proxy';
+  Object.assign(db, { hasPassword: true, startedAt: 0 });
 });
 
 describe('die Prüfung', () => {
@@ -70,6 +75,18 @@ describe('die Prüfung', () => {
     expect(all.filter((code) => code === 429)).toHaveLength(3);
     expect(db.verify).toHaveBeenCalledTimes(5);
     expect(await status(RIGHT)).toBe(429);
+  });
+
+  it('nimmt von einem Konto ohne Passwort eine frische Anmeldung, sonst nichts', async () => {
+    db.hasPassword = false;
+    db.startedAt = Date.now() - 5 * 60_000;
+    expect(await status(undefined)).toBe(200);
+    expect(await status('geraten')).toBe(400);
+    db.startedAt = Date.now() - 16 * 60_000;
+    expect(await status(undefined)).toBe(403);
+    // Wer ein Passwort hat, kommt mit einer frischen Anmeldung allein nicht weiter.
+    Object.assign(db, { hasPassword: true, startedAt: Date.now() });
+    expect(await status(undefined)).toBe(400);
   });
 
   it('ein richtiges setzt den Zähler zurück, ein leeres zählt nicht', async () => {

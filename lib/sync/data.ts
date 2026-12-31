@@ -1,6 +1,7 @@
 /**
  * Der Datenteil eines Pakets: was nicht in einer Datei steht und trotzdem auf
- * beiden Knoten gleich sein soll. Konten, Einstellungen, DNS-Zonen und API-Keys.
+ * beiden Knoten gleich sein soll. Konten samt Benutzergruppen und Anbietern für die Anmeldung,
+ * Einstellungen, DNS-Zonen und API-Keys.
  *
  * ── Geheimnisse im Klartext ──
  *
@@ -25,6 +26,8 @@
 
 import { createHash } from 'node:crypto';
 import { isUserRole, type UserRole } from '../access';
+import { readGroup, readProviderSettings, validateGroup, validateProvider, type ProviderSettings, type UserGroupData } from '../auth/oidc/rules';
+import { germanText } from '../i18n/translate';
 import type { Settings } from '../types';
 
 /* ── Konten ── */
@@ -37,6 +40,7 @@ export interface SyncUser {
   image: string | null;
   createdAt: string;
   role: UserRole;
+  blocked: boolean;
 }
 
 /** Der Zugang eines Kontos (`auth_accounts`). `password` ist der Hash, wie Better-Auth ihn ablegt. */
@@ -77,11 +81,38 @@ export interface SyncTwoFactor {
   recoveryCodesCreatedAt: string | null;
 }
 
+/** Ein Anbieter für die Anmeldung (`lib/auth/oidc/`). */
+export interface SyncIdentityProvider {
+  id: string;
+  /** Die Einstellungen ohne das Secret, geprüft wie eine Eingabe in der Oberfläche. */
+  settings: ProviderSettings;
+  /** Im Klartext. `null`: auf dem Hauptknoten nicht lesbar. */
+  clientSecret: string | null;
+}
+
+/** Womit ein Konto bei einem Anbieter verbunden ist und welche Gruppen er zuletzt nannte. */
+export interface SyncIdentity {
+  id: string;
+  provider: string;
+  userId: string;
+  subject: string;
+  email: string;
+  groups: string[] | null;
+}
+
+export interface SyncUserGroup {
+  id: string;
+  group: UserGroupData;
+}
+
 export interface SyncAccounts {
   users: SyncUser[];
   accounts: SyncAccount[];
   passkeys: SyncPasskey[];
   twoFactor: SyncTwoFactor[];
+  providers: SyncIdentityProvider[];
+  identities: SyncIdentity[];
+  groups: SyncUserGroup[];
 }
 
 /* ── Einstellungen ── */
@@ -105,6 +136,7 @@ export const SYNCED_SETTINGS = [
   'certificateSource',
   'acmeDirectory',
   'acmeHttpReachable',
+  'oidcReturnHost',
   'dnsWait',
   // Zusammen mit der Datei: dort stehen die Schutzregeln nur, solange der Schalter an ist.
   'experimental',
@@ -206,6 +238,9 @@ export function dataFingerprint(data: Pick<SyncData, 'accounts' | 'settings' | '
       return rest;
     }),
     twoFactor: sorted(data.accounts.twoFactor, (row) => row.userId).map((row) => ({ ...row, recoveryCodes: [...row.recoveryCodes].sort() })),
+    providers: sorted(data.accounts.providers, (row) => row.id),
+    identities: sorted(data.accounts.identities, (row) => row.id),
+    groups: sorted(data.accounts.groups, (row) => row.id),
     settings: { ...data.settings, notifyRecipients: [...data.settings.notifyRecipients] },
     channels: sorted(data.channels, (row) => row.id).map((row) => ({ ...row, events: [...row.events].sort() })),
     dnsZones: sorted(data.dnsZones, (row) => row.id),
@@ -264,6 +299,11 @@ function textOrNull(row: Row, field: string, what: string, max = MAX_TEXT): stri
   return value;
 }
 
+function object(value: unknown, what: string): Row {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) fail(`${what}: die Angaben haben nicht die erwartete Form.`);
+  return value as Row;
+}
+
 function flag(row: Row, field: string, what: string): boolean {
   if (typeof row[field] !== 'boolean') fail(`${what}: das Feld ${field} kennt nur an und aus.`);
   return row[field] as boolean;
@@ -290,6 +330,7 @@ function parseAccounts(value: unknown): SyncAccounts {
     image: textOrNull(row, 'image', 'Konto'),
     createdAt: text(row, 'createdAt', 'Konto', 64),
     role: role(row.role),
+    blocked: flag(row, 'blocked', 'Konto'),
   }));
   // Ein Paket ohne Konto sperrte den Folgeknoten zu: dort käme niemand mehr hinein.
   if (users.length === 0) fail('Der Datenteil nennt kein Konto. Ein Knoten ohne Konto ließe sich nicht mehr bedienen.');
@@ -311,7 +352,7 @@ function parseAccounts(value: unknown): SyncAccounts {
     createdAt: text(row, 'createdAt', 'Zugang', 64),
   }));
   unique(accounts.map((account) => account.id), 'Zugänge');
-  const admins = new Set(users.filter((user) => user.role === 'all').map((user) => user.id));
+  const admins = new Set(users.filter((user) => user.role === 'all' && !user.blocked).map((user) => user.id));
   if (!accounts.some((account) => account.providerId === 'credential' && account.password && admins.has(account.userId))) {
     fail('Der Datenteil nennt kein Konto mit Passwort, das Strix verwaltet. Am Folgeknoten könnte sich niemand mehr anmelden.');
   }
@@ -347,7 +388,42 @@ function parseAccounts(value: unknown): SyncAccounts {
   });
   unique(twoFactor.map((row) => row.userId), 'zweite Faktoren');
 
-  return { users, accounts, passkeys, twoFactor };
+  const providers: SyncIdentityProvider[] = rows(raw.providers, 'Anbieter für die Anmeldung').map((row) => {
+    const settings = readProviderSettings(object(row.settings, 'Anbieter'), null);
+    const invalid = validateProvider(settings);
+    if (invalid) fail(`Anbieter für die Anmeldung: ${germanText(invalid)}`);
+    return { id: text(row, 'id', 'Anbieter', 200), settings, clientSecret: textOrNull(row, 'clientSecret', 'Anbieter', 4000) };
+  });
+  unique(providers.map((row) => row.id), 'Anbieter für die Anmeldung');
+  const offered = new Set(providers.map((row) => row.id));
+
+  const identities: SyncIdentity[] = rows(raw.identities, 'Verbindungen zu Anbietern').map((row) => {
+    const groups = row.groups;
+    if (groups !== null && (!Array.isArray(groups) || groups.length > 5000 || groups.some((entry) => typeof entry !== 'string'))) {
+      fail('Verbindung zu einem Anbieter: die Gruppen haben nicht die erwartete Form.');
+    }
+    const provider = text(row, 'provider', 'Verbindung', 200);
+    if (!offered.has(provider)) fail('Verbindung zu einem Anbieter: der Anbieter dazu steht nicht im Datenteil.');
+    return {
+      id: text(row, 'id', 'Verbindung', 200),
+      provider,
+      userId: owned(row, 'Verbindung'),
+      subject: text(row, 'subject', 'Verbindung', 1000),
+      email: typeof row.email === 'string' ? row.email.slice(0, 320) : '',
+      groups: groups as string[] | null,
+    };
+  });
+  unique(identities.map((row) => row.id), 'Verbindungen zu Anbietern');
+
+  const groups: SyncUserGroup[] = rows(raw.groups, 'Benutzergruppen').map((row) => {
+    const group = readGroup(object(row.group, 'Benutzergruppe'), null);
+    const invalid = validateGroup(group);
+    if (invalid) fail(`Benutzergruppe: ${germanText(invalid)}`);
+    return { id: text(row, 'id', 'Benutzergruppe', 200), group };
+  });
+  unique(groups.map((row) => row.id), 'Benutzergruppen');
+
+  return { users, accounts, passkeys, twoFactor, providers, identities, groups };
 }
 
 function parseSettings(value: unknown): SyncSettingsData {
@@ -372,7 +448,7 @@ function parseSettings(value: unknown): SyncSettingsData {
   for (const key of ['smtpSecurity', 'mailLocale', 'exposure', 'certificateSource'] as const) {
     if (typeof raw[key] !== 'string') fail(`Die Einstellung ${key} hat nicht die erwartete Form.`);
   }
-  for (const key of ['acmeEmail', 'publicUrl', 'smtpHost', 'smtpUser', 'mailFrom', 'acmeDirectory', 'shieldParked'] as const) {
+  for (const key of ['acmeEmail', 'publicUrl', 'smtpHost', 'smtpUser', 'mailFrom', 'acmeDirectory', 'oidcReturnHost', 'shieldParked'] as const) {
     if (raw[key] !== null && typeof raw[key] !== 'string') fail(`Die Einstellung ${key} hat nicht die erwartete Form.`);
   }
   return { ...(out as Pick<Settings, SyncedSettingKey>), smtpPass: textOrNull(raw, 'smtpPass', 'Einstellungen', 2000) };

@@ -22,7 +22,7 @@
  * lesbar daneben stehen.
  */
 
-import { blockRange, chunks, clean, quoted, SECTION_KEYWORDS, unquoted, VALUES_PER_LINE } from './blocks';
+import { blockRange, chunks, clean, HTTPS_MARKER, quoted, SECTION_KEYWORDS, unquoted, VALUES_PER_LINE } from './blocks';
 import { isValidSourceAddress } from './source-address';
 import { interpolate, msg, msgid, type Message, type Params } from '../i18n/translate';
 import {
@@ -1573,16 +1573,9 @@ function validateService(input: CreateServiceInput, idGiven: boolean): Message |
     if (input.passwordLock !== null) {
       return msg('Entweder Benutzer oder ein Passwort: beides zugleich geht nicht.');
     }
-    if (input.userLock.users.length === 0) return msg('Wählen Sie mindestens einen Benutzer aus.');
-    if (!input.userLock.users.every(isUserId)) return msg('Die Angaben zu den Benutzern haben nicht die erwartete Form.');
-    const { users, key } = input.userLock;
-    const over = Math.max(...userLockRules(input.id, 'acl', users, key).map(wordsOverLimit));
-    if (over > 0) {
-      return msg('Zu viele Benutzer an einem Ziel: {count}. In eine Zeile von HAProxy passen {max}.', {
-        count: users.length,
-        max: users.length - over,
-      });
-    }
+    const { users, groups } = input.userLock;
+    if (users.length + groups.length === 0) return msg('Wählen Sie mindestens einen Benutzer aus.');
+    if (![...users, ...groups].every(isUserId)) return msg('Die Angaben zu den Benutzern haben nicht die erwartete Form.');
   }
 
   // Fehlt die Liste, weiß erst `addService`, ob der Eintrag schon eine hat.
@@ -2722,7 +2715,7 @@ export function renderServiceBlock(input: CreateServiceInput): string[] {
     if (users) {
       // Ohne den Stand der Konten: den trägt `syncAccess` vor jeder Prüfung ein.
       lines.push(
-        ...userLockRules(input.id, target, users.users, users.key, exceptionsOf(input)).map((line) => `    ${line}`)
+        ...userLockRules(input.id, target, { users: users.users, groups: users.groups.map((id) => ({ id, members: [] })) }, users.key, exceptionsOf(input)).map((line) => `    ${line}`)
       );
       lines.push(`    ${userLockUse(target)}`);
     } else if (password) {
@@ -2993,7 +2986,6 @@ export function serviceHealth(
  * Datei steht, steht im Formular, und was im Formular steht, steht danach in
  * der Datei. */
 
-export const HTTPS_MARKER = '# Globale HTTPS-Settings';
 
 /* ── Die Sperre auf Adressen ──
  *
@@ -3396,7 +3388,7 @@ export function withoutLockSecret(service: HaproxyService): HaproxyService {
     ...service,
     passwordLock: service.passwordLock === null ? null : KEEP_PASSWORD,
     // Die Namen der Konten sind kein Geheimnis, der Schlüssel schon: mit ihm stellte sich jeder selbst einen Zugang aus.
-    userLock: service.userLock === null ? null : { users: service.userLock.users, key: '' },
+    userLock: service.userLock === null ? null : { ...service.userLock, key: '' },
   };
 }
 
@@ -4859,7 +4851,7 @@ export function toCreateInput(service: HaproxyService): CreateServiceInput {
       service.passwordLock !== null && typeof service.passwordLock === 'object'
         ? { ...service.passwordLock }
         : service.passwordLock,
-    ...(service.userLock ? { userLock: { users: [...service.userLock.users], key: service.userLock.key } } : {}),
+    ...(service.userLock ? { userLock: structuredClone(service.userLock) } : {}),
     ...(service.allowedIps.length > 0 ? { allowedIps: [...service.allowedIps] } : {}),
     ...(service.openPaths.length > 0 ? { openPaths: [...service.openPaths] } : {}),
     ...(service.bypassIps.length > 0 ? { bypassIps: [...service.bypassIps] } : {}),
@@ -4969,12 +4961,18 @@ export function readServiceInput(body: unknown): CreateServiceInput {
     ? raw.allowedIps.map((ip) => String(ip).trim()).filter(Boolean)
     : undefined;
   const lockUnsaid = raw.passwordLock === undefined && !wantsPassword && !sentIps?.length;
-  /* Benutzer kommen als `lockUsers`, eine Liste von Kennungen. Den Schlüssel setzt der Lauf
+  /* Benutzer kommen als `lockUsers`, Benutzergruppen als `lockGroups`, je eine Liste von Kennungen. Den Schlüssel setzt der Lauf
    * ein (`readServiceRequest`, `replaceService`). Eine ausdrückliche leere Liste oder `null`
    * heißt: nicht auf Benutzer. Fehlt das Feld, bleibt es, wie es ist. Ein zurückgeschickter
    * Eintrag (`toCreateInput`) nennt sie unter `userLock`. */
-  const sentUsers = raw.lockUsers ?? (raw.lockUsers === undefined ? (raw.userLock as { users?: unknown } | null | undefined)?.users : []);
-  const lockUsers = Array.isArray(sentUsers) ? [...new Set(sentUsers.map(String))] : sentUsers === undefined ? undefined : [];
+  const readLockIds = (sent: unknown, field: 'users' | 'groups') => {
+    const ids = sent === undefined ? (raw.userLock as Record<string, unknown> | null | undefined)?.[field] : (sent ?? []);
+    return Array.isArray(ids) ? [...new Set(ids.map(String))] : ids === undefined ? undefined : [];
+  };
+  const users = readLockIds(raw.lockUsers, 'users');
+  const groups = readLockIds(raw.lockGroups, 'groups');
+  const lockIds = users === undefined && groups === undefined ? undefined : { users: users ?? [], groups: groups ?? [], key: '' };
+  const picksUsers = lockIds !== undefined && lockIds.users.length + lockIds.groups.length > 0;
 
   /* Ein fehlendes Feld heißt „keine balance-Zeile" und nicht „roundrobin": ein
    * Aufrufer, der davon nichts weiß, soll den `defaults`-Block der Maschine
@@ -5020,22 +5018,22 @@ export function readServiceInput(body: unknown): CreateServiceInput {
         ? null
         : wantsPassword
           ? KEEP_PASSWORD
-          : lockUnsaid && !lockUsers?.length
+          : lockUnsaid && !picksUsers
             ? INHERIT_LOCK
             : null,
     userLock:
       lockedDomains.length === 0
         ? null
-        : lockUsers === undefined
+        : lockIds === undefined
           ? wantsPassword || !lockUnsaid
             ? null
             : INHERIT_USERS
-          : lockUsers.length > 0
-            ? { users: lockUsers, key: '' }
+          : picksUsers
+            ? lockIds
             : null,
     // Neben Passwort oder Benutzern gelten sie nicht: wer eine gelesene Definition mit einem
     // neuen Passwort zurückschickt, meint das Passwort.
-    ...(sentIps && lockedDomains.length > 0 && !wantsPassword && !lockUsers?.length ? { allowedIps: sentIps } : {}),
+    ...(sentIps && lockedDomains.length > 0 && !wantsPassword && !picksUsers ? { allowedIps: sentIps } : {}),
     ...readExceptionsInput(raw),
     responseHeaders,
     requestHeaders: readHeaders(raw.requestHeaders),

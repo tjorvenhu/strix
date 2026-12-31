@@ -25,21 +25,24 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     const { id } = await params;
 
     const user = await findAccount(id);
-    const { role, password, ownPassword } = await jsonBody<{ role?: unknown; password?: unknown; ownPassword?: unknown }>(request);
+    const { role, blocked, password, ownPassword } = await jsonBody<{ role?: unknown; blocked?: unknown; password?: unknown; ownPassword?: unknown }>(request);
     if (role !== undefined && !isUserRole(role)) throw new ApiError(msg('Diese Rolle gibt es nicht.'));
+    if (blocked !== undefined && typeof blocked !== 'boolean') throw new ApiError(msg('Gesperrt ist ein Konto oder nicht.'));
     if (password !== undefined && typeof password !== 'string') throw new ApiError(msg('Das Passwort fehlt.'));
 
-    const unchanged = user.role === 'all' && !password;
-    if ((role ?? user.role) === 'all' && !unchanged) await requireOwnPassword(session, ownPassword);
+    const unchanged = user.role === 'all' && !password && !(user.blocked && blocked === false);
+    if ((role ?? user.role) === 'all' && !(blocked ?? user.blocked) && !unchanged) await requireOwnPassword(session, ownPassword);
 
     const changes: string[] = [];
     if (password) {
       await setPassword(id, session.userId, password);
       changes.push('neues Passwort');
     }
-    if (role && role !== user.role) {
-      await setRole(id, session.userId, role);
-      changes.push(`${ROLE_LABELS[user.role]} → ${ROLE_LABELS[role]}`);
+    const next = { role: role ?? user.role, blocked: blocked ?? user.blocked };
+    if (next.role !== user.role || next.blocked !== user.blocked) {
+      await setRole(id, session.userId, next);
+      if (next.role !== user.role) changes.push(`${ROLE_LABELS[user.role]} → ${ROLE_LABELS[next.role]}`);
+      if (next.blocked !== user.blocked) changes.push(next.blocked ? 'gesperrt' : 'entsperrt');
     }
 
     if (changes.length > 0) {

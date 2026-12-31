@@ -576,7 +576,7 @@ docker exec -it strix strix-admin reset-password admin@example.org
 ```
 
 This sets a new password, turns off the account's second factor (its recovery
-codes become invalid) and removes its passkeys. `docker exec -it strix strix-admin users` lists all accounts.
+codes become invalid) and removes its passkeys. `docker exec -it strix strix-admin users` lists all accounts. If you cannot get in through a provider (OIDC), `docker exec -it strix strix-admin disable-oidc` turns it off.
 
 ### Uninstall
 

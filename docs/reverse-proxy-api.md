@@ -260,6 +260,7 @@ type Service = {
   lockedDomains: string[];     // die gesperrten Domains
   allowedIps: string[];                     // Adressen und Netze, die hineindürfen, mit lockMode "ip"
   lockUsers: string[];                      // Kennungen der erlaubten Konten, mit lockMode "users"
+  lockGroups: string[];                     // Kennungen der erlaubten Benutzergruppen, dito
   openPaths: string[];                      // Ausnahmen von der Sperre: für jeden offen
   bypassIps: string[];                      // Adressen, die immer durchkommen
   deniedPaths: string[];                    // immer 403, außer für bypassIps
@@ -873,6 +874,7 @@ Was hier „fehlt“ heißt, gilt beim Anlegen. Beim Ändern bleibt ein fehlende
 | `lockPassword` | Sperrt die Domains aus `lockedDomains` mit einer Passwortabfrage statt auf Adressen. 8 bis 128 Zeichen. Gespeichert wird nur ein Hash in `haproxy.cfg`; zurück kommt das Passwort nie, `lockMode` im GET sagt nur die Art. Ein neues Passwort meldet alle ab, die schon durchgelassen sind. Braucht HAProxy 2.4 oder neuer, sonst `400`. |
 | `lockUsers` | Beschränkt die Domains aus `lockedDomains` auf Konten von Strix, genannt mit E-Mail-Adresse oder Kennung. Besucher melden sich unter `/.strix/anmelden` derselben Domain an. Zurück kommen die Kennungen (`lockMode: "users"`). Nicht zusammen mit `lockPassword`. Eine leere Liste nimmt diese Art der Sperre weg, ein fehlendes Feld lässt sie stehen, solange auch `passwordLock` fehlt. Unbekannte Konten: `400`. Programme, die sich nicht im Browser anmelden, kommen nur über `openPaths` oder `bypassIps` durch. |
 | `openPaths` | Pfade der gesperrten Domains, die für jeden offen sind, mit jeder Methode und WebSocket: genau (`/health`) oder alles darunter (`/api/*`, nicht `/api` und nicht `/apifoo`). Ein Pfad mit `..`, `//`, `%2e` oder `%2f` bleibt gesperrt. Höchstens 50. |
+| `lockGroups` | Benutzergruppen, deren Mitglieder durchkommen, genannt mit Namen oder Kennung, neben oder statt `lockUsers`. Nicht die Gruppen von Zielen (`scope`). Wer beim Ändern nur eines der beiden Felder nennt, behält das andere. |
 | `bypassIps` | IPs und Netze, die immer durchkommen, ohne Anmeldung und auch auf `deniedPaths`. Mit `lockPassword` oder `lockUsers` sehen alle anderen die Anmeldung. Mit `allowedIps` lohnt sich das Feld nur neben `deniedPaths`. |
 | `deniedPaths` | Pfade, die immer 403 liefern, auch nach der Anmeldung und für `allowedIps`. Schreibweise wie `openPaths`, gewinnt gegen sie. `/admin/*` meint auch `/admin`, Groß- und Kleinschreibung zählt nicht. Ist einer gesetzt, bekommen auch Anfragen mit `..` oder kaputter Kodierung 403. Höchstens 50, nicht am Ziel der Oberfläche. |
 | | Für alle drei: mit jeder Art der Sperre, ohne gesperrte Domain `400`. **Fehlt ein Feld beim Ändern, bleibt die Liste, wie sie ist.** `[]` oder `null` leert sie. |

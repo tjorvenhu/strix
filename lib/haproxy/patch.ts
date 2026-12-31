@@ -116,6 +116,10 @@ export function mergeServicePatch(current: HaproxyService, body: Body): Record<s
     backendVerifyHost: current.backendVerifyHost,
     ...(becomesRedirect ? WITHOUT_TARGET : {}),
     ...given,
+    // Benutzer und Benutzergruppen sind eine Sperre in zwei Feldern: wer eines nennt, behält das andere.
+    ...(current.userLock && (given.lockUsers !== undefined || given.lockGroups !== undefined)
+      ? { lockUsers: given.lockUsers ?? (given.lockUsers === null ? [] : current.userLock.users), lockGroups: given.lockGroups ?? (given.lockGroups === null ? [] : current.userLock.groups) }
+      : {}),
     ...(given.servers !== undefined ? { servers: mergeServers(current.servers, given.servers) } : {}),
     ...(isObject(given.redirect) && current.redirect ? { redirect: { ...current.redirect, ...sent(given.redirect) } } : {}),
     ...(Array.isArray(given.routes)

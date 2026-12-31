@@ -53,7 +53,7 @@ describe('Passkeys', () => {
 
   it('gibt es ohne die Option nicht', () => {
     const auth = createAuth(baseOptions());
-    expect(optionsOf(auth).plugins).toEqual([]);
+    expect(optionsOf(auth).plugins.map((plugin: { id: string }) => plugin.id)).toEqual(['strix-external-sign-in']);
     expect(() => passkeyApi(auth)).toThrow(/keine Passkeys/);
   });
 

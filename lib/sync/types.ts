@@ -33,7 +33,8 @@ export const SYNC_ROLE_LABELS: Record<SyncRole, string> = {
  * Paket und Auskunft. Zwei Knoten mit verschiedenen Zahlen gleichen nicht ab,
  * statt einander halb zu verstehen. 4: Konten tragen ihre Art (`SyncUser.role`). Ein
  * älterer Knoten überläse sie und ließe Konten in die Oberfläche, die nur für Websites da sind.
- * 5: die Rolle kennt „Nur lesen“ und „Reverse-Proxy“.
+ * 5: die Rolle kennt „Nur lesen“ und „Reverse-Proxy“, ein Konto kann gesperrt sein, und Anbieter für die
+ * Anmeldung und Benutzergruppen gehen mit.
  */
 export const SYNC_PROTOCOL = 5;
 

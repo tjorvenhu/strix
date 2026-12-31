@@ -4,6 +4,7 @@ import { Suspense, useCallback, useEffect, useState, type FormEvent } from 'reac
 import ErrorNote from '@/components/ErrorNote';
 import Link from '@/ui/tool/Link';
 import {
+  Building2,
   Check,
   Copy,
   Download,
@@ -30,6 +31,7 @@ import { usePolling } from '@/components/usePolling';
 import { SkeletonRows } from '@/components/Skeleton';
 import AreaTabs, { useArea, type Area } from '@/components/AreaTabs';
 import TwoFactorSetup from '@/components/TwoFactorSetup';
+import OwnIdentities from '@/components/users/OwnIdentities';
 import { RecoveryCodeGrid, useRecoveryCodeActions } from '@/ui/auth/RecoveryCodes';
 import { InfoHint } from '@/ui/primitives/InfoHint';
 import Select from '@/components/Select';
@@ -43,6 +45,7 @@ import {
   type PasskeyRequirement,
 } from '@/lib/auth/passkey-rules';
 // Nur die Typen: die Dateien dahinter erreichen den Anmeldedienst und damit `lib/db`.
+import type { OwnIdentity } from '@/lib/auth/oidc/own';
 import type { PublicUser } from '@/lib/auth/users';
 import type { PasskeyView } from '@/lib/auth/passkeys';
 import { Overlay } from '@/ui/tool/Overlay';
@@ -50,7 +53,7 @@ import { Overlay } from '@/ui/tool/Overlay';
 type RegistrationOptions = Parameters<typeof startRegistration>[0]['optionsJSON'];
 
 /** `/api/account`: das Konto und wie viele Wiederherstellungscodes noch gelten. */
-type AccountView = PublicUser & { recoveryCodesLeft: number };
+type AccountView = PublicUser & { recoveryCodesLeft: number; identities: OwnIdentity[] };
 
 /** Ab hier steht die Zahl der übrigen Codes als Warnung da. */
 const FEW_RECOVERY_CODES = 3;
@@ -84,12 +87,13 @@ const REQUIREMENTS: Record<PasskeyRequirement, { label: string; href: string; re
  * `?bereich=` in der Adresse: nach einem Wiederherstellungscode führt die
  * Anmeldung auf „Zweiter Faktor", das Fenster „Konto absichern" auf „Passkeys".
  */
-type AccountArea = 'passwort' | 'zweiter-faktor' | 'passkeys' | 'sprache';
+type AccountArea = 'passwort' | 'zweiter-faktor' | 'passkeys' | 'anbieter' | 'sprache';
 
 const AREAS: Area<AccountArea>[] = [
   { key: 'passwort', label: msgid('Passwort'), icon: KeyRound },
   { key: 'zweiter-faktor', label: msgid('Zweiter Faktor'), icon: ShieldCheck },
   { key: 'passkeys', label: msgid('Passkeys'), icon: Fingerprint },
+  { key: 'anbieter', label: msgid('Anbieter'), icon: Building2 },
   { key: 'sprache', label: msgid('Sprache'), icon: Languages },
 ];
 
@@ -107,12 +111,16 @@ export default function AccountPage() {
 
 function Account() {
   const { apiFetch, session } = useApp();
-  const [area, selectArea] = useArea(AREAS, '/konto');
+
   const confirm = useConfirm();
   const { notify } = useToast();
   const { t, rich, plural, locale } = useT();
 
   const [account, setAccount] = useState<AccountView | null>(null);
+  // Ohne Passwort gibt es hier nichts von dem, was am Passwort hängt. Die Anbieter stehen nur da, wenn es welche gibt.
+  const providers = session.features?.oidc === true && account?.identities.length !== 0;
+  const areas = AREAS.filter(({ key }) => key === 'sprache' || (key === 'anbieter' ? providers : !session.signsInWith));
+  const [area, selectArea] = useArea(areas, '/konto');
   const [passkeyState, setPasskeyState] = useState<PasskeyState | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -448,7 +456,7 @@ function Account() {
         </div>
       )}
 
-      <AreaTabs areas={AREAS} value={area} onChange={selectArea} dirty={(key) => key === 'passwort' && Boolean(current || next || repeat)} />
+      <AreaTabs areas={areas} value={area} onChange={selectArea} dirty={(key) => key === 'passwort' && Boolean(current || next || repeat)} />
 
       {area === 'passwort' && (
         <div className="card sys-block">
@@ -586,6 +594,8 @@ function Account() {
           ) : null}
         </div>
       )}
+
+      {area === 'anbieter' && account && <OwnIdentities identities={account.identities} reload={load} />}
 
       {area === 'passkeys' && (
         <div className={`card sys-block${passkeysBlocked ? ' strix-card-blocked' : ''}`}>

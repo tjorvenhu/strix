@@ -7,8 +7,10 @@ import { LogIn, ShieldCheck, ArrowLeft, LifeBuoy, Smartphone } from 'lucide-reac
 import { AuthCard } from '@/ui/auth/AuthCard';
 import AuthFormSkeleton from '@/ui/auth/AuthFormSkeleton';
 import PasskeyLoginButton from '@/components/PasskeyLoginButton';
+import ProviderLoginButtons from '@/ui/auth/ProviderLoginButtons';
 import { useToast } from '@/components/Toast';
 import { errorText } from '@/components/errorText';
+import { isLoginProblem, LOGIN_PROBLEMS } from '@/lib/auth/oidc/rules';
 import { msgid } from '@/lib/i18n/translate';
 import { useT } from '@/lib/i18n/react';
 import { returnPathFrom } from '@/ui/tool/returnPath';
@@ -40,6 +42,8 @@ export default function LoginPage() {
   const [csrfToken, setCsrfToken] = useState('');
   // Passkeys gibt es nur, wenn die Adresse von Strix und ein SMTP-Konto eingerichtet sind.
   const [passkeys, setPasskeys] = useState(false);
+  /** Die Anbieter, über die man sich auch anmelden kann (`lib/auth/oidc/`). */
+  const [providers, setProviders] = useState<{ id: string; name: string }[]>([]);
   const codeInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -59,6 +63,7 @@ export default function LoginPage() {
         return;
       }
       setPasskeys(options?.data?.passkeys === true);
+      setProviders(options?.data?.providers ?? []);
       if (!me.ok) {
         setStep('credentials');
         return;
@@ -81,6 +86,16 @@ export default function LoginPage() {
       cancelled = true;
     };
   }, [router]);
+
+  // Zurück von einem Anbieter, ohne Erfolg: der Grund steht als Kennung in der Adresse.
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    const problem = url.searchParams.get('problem');
+    if (problem === null) return;
+    url.searchParams.delete('problem');
+    window.history.replaceState(window.history.state, '', url);
+    if (isLoginProblem(problem)) notify({ variant: 'error', title: t('Anmeldung fehlgeschlagen'), message: t(LOGIN_PROBLEMS[problem]) });
+  }, [notify, t]);
 
   useEffect(() => {
     if (step === 'twoFactor') codeInputRef.current?.focus();
@@ -206,6 +221,10 @@ export default function LoginPage() {
               {loading ? t('Anmelden…') : t('Anmelden')}
             </button>
           </form>
+          <ProviderLoginButtons
+            providers={providers}
+            hrefOf={(id) => `/api/auth/oidc/start?${new URLSearchParams({ anbieter: id, weiter: afterLogin() })}`}
+          />
           {/* Ersetzt Passwort und Code in einem Schritt. */}
           {passkeys && <PasskeyLoginButton onSuccess={() => router.push(afterLogin())} onError={(message) => {
                 if (message) notify({ variant: 'error', title: t('Anmeldung fehlgeschlagen'), message });

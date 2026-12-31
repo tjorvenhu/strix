@@ -309,6 +309,14 @@ const serviceFields = {
         'Not together with lockPassword. [] or null removes this lock type. Apps that do not sign in through a browser cannot get in, ' +
         'except through openPaths or bypassIps.'
     ),
+  lockGroups: z
+    .array(z.string())
+    .nullable()
+    .optional()
+    .describe(
+      'Strix user groups (name or ID) whose members may reach lockedDomains after signing in, together with or instead of lockUsers. ' +
+        'Not the scopes of targets. [] or null removes them.'
+    ),
   openPaths: z
     .array(z.string())
     .max(LOCK_PATHS_MAX)

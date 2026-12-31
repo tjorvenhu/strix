@@ -23,7 +23,8 @@
  * Ergebnis mit dem Parser zurück.
  */
 
-import { HAPROXY_CERT_DIR, HTTPS_MARKER } from './config';
+import { HTTPS_MARKER } from './blocks';
+import { HAPROXY_CERT_DIR } from './config';
 
 export const ERROR_DIR = '/etc/haproxy/errors';
 export const STATS_SOCKET = '/run/haproxy/admin.sock';

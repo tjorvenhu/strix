@@ -71,6 +71,7 @@ const DEFAULTS: SettingsData = {
   certificateSource: 'acme',
   acmeDirectory: null,
   acmeHttpReachable: false,
+  oidcReturnHost: null,
   enterprise: false,
   experimental: true,
   shieldParked: null,
@@ -108,6 +109,7 @@ export function withDefaults(row: Partial<Settings>): SettingsData {
       : DEFAULTS.certificateSource,
     acmeDirectory: typeof merged.acmeDirectory === 'string' && merged.acmeDirectory ? merged.acmeDirectory : null,
     acmeHttpReachable: merged.acmeHttpReachable === true,
+    oidcReturnHost: typeof merged.oidcReturnHost === 'string' && merged.oidcReturnHost ? merged.oidcReturnHost : null,
     enterprise: merged.enterprise === true,
     experimental: merged.experimental !== false,
     shieldParked: typeof merged.shieldParked === 'string' && merged.shieldParked ? merged.shieldParked : null,
@@ -155,6 +157,7 @@ export function settingsView(settings: Settings): SettingsView {
     certificateSource: settings.certificateSource,
     acmeDirectory: settings.acmeDirectory,
     acmeHttpReachable: settings.acmeHttpReachable,
+    oidcReturnHost: settings.oidcReturnHost,
     enterprise: settings.enterprise,
     experimental: settings.experimental,
     dnsWait: settings.dnsWait,
@@ -260,6 +263,8 @@ export interface SettingsInput {
   /** `null` heißt: zurück zu Let's Encrypt (oder `STRIX_ACME_SERVER`). */
   acmeDirectory?: string | null;
   acmeHttpReachable?: boolean;
+  /** `null`: die Domain von Strix. */
+  oidcReturnHost?: string | null;
   enterprise?: boolean;
   experimental?: boolean;
   /** Nur für `lib/haproxy/experimental.ts` und den Abgleich. */
@@ -407,6 +412,11 @@ export function settingsPatch(
   if (input.enterprise !== undefined) patch.enterprise = input.enterprise;
   if (input.experimental !== undefined) patch.experimental = input.experimental;
   if (input.shieldParked !== undefined) patch.shieldParked = input.shieldParked;
+  if (input.oidcReturnHost !== undefined) {
+    const host = input.oidcReturnHost?.trim().toLowerCase() || null;
+    if (host && !validateHostname(host)) throw new ApiError(msg('Die Domain für die Rückkehr ist kein gültiger Name.'));
+    patch.oidcReturnHost = host;
+  }
   if (input.acmeHttpReachable !== undefined) {
     if (typeof input.acmeHttpReachable !== 'boolean') {
       throw new ApiError(msg('Der Schalter für HTTP über Port 80 kennt nur an und aus.'));

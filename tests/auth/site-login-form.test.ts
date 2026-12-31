@@ -12,6 +12,11 @@ vi.mock('@/lib/haproxy/page-design-store', async () => {
 vi.mock('@/lib/auth/users', () => ({ checkCredentials, getUser: vi.fn(), recordLogin: vi.fn() }));
 vi.mock('@/lib/auth/login-guard', () => ({ FAILURE_WINDOW_MS: 1, failureKeyFor: (account: string) => account, loginLocked: async () => false }));
 vi.mock('@/lib/auth/site-access', () => ({ issueAccess: vi.fn(), issueTicket: vi.fn(), readTicket: vi.fn(), safeReturn: () => '/' }));
+vi.mock('@/lib/auth/roles', () => ({ roleOf: async () => 'website' }));
+vi.mock('@/lib/auth/oidc/surface', () => ({ auditNewIdentity: vi.fn() }));
+vi.mock('@/lib/auth/oidc/flow', () => ({}));
+vi.mock('@/lib/auth/groups', () => ({ loginProviders: async () => [] }));
+vi.mock('@/lib/haproxy/site-access-refresh', () => ({ refreshSiteAccess: vi.fn() }));
 vi.mock('@/lib/two-factor', () => ({ has2FAEnabled: vi.fn(), consumeTOTPCode: vi.fn(), consumeRecoveryCode: vi.fn() }));
 
 const { submitSiteLogin } = await import('@/lib/auth/site-login');

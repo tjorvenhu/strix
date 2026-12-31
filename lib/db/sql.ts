@@ -39,6 +39,7 @@ export interface Statement {
 /** Felder, über die gefiltert oder sortiert wird, je Collection. Alle sind Text. */
 const INDEXES: Record<string, string[]> = {
   [COLLECTIONS.TWO_FACTOR]: ['userId'],
+  [COLLECTIONS.USER_IDENTITIES]: ['userId', 'provider'],
   [COLLECTIONS.AUDIT_LOGS]: ['timestamp'],
   [COLLECTIONS.HAPROXY_RUNS]: ['status', 'startedAt', 'serviceId'],
   [COLLECTIONS.HAPROXY_VERSIONS]: ['savedAt', 'sha256'],

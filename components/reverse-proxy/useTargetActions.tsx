@@ -293,7 +293,6 @@ export function useTargetActions(proxies: ProxyRow[], load: (quiet?: boolean) =>
           serverId: proxy.$id,
           ...toCreateInput(service),
           paused: !service.paused,
-          ...(service.userLock ? { lockUsers: service.userLock.users } : {}),
         }),
       });
       const data = await res.json();

@@ -2,6 +2,7 @@ import { headers } from 'next/headers';
 import { requireCsrf, requireVerifiedSession } from '@/lib/session';
 import { requirePasskeys, listOwnPasskeys, forwardAuthCookies, authErrorCode } from '@/lib/auth/passkeys';
 import { MAX_PASSKEYS_PER_USER } from '@/lib/auth/passkey-rules';
+import { hasPassword } from '@/lib/auth/users';
 import { rateLimit } from '@/lib/rate-limit';
 import { ok, handleError, ApiError } from '@/lib/api';
 import { msg } from '@/lib/i18n';
@@ -19,6 +20,11 @@ export async function POST(request: Request) {
     await requireCsrf(request);
     const session = await requireVerifiedSession(request);
     await assertDataWritable('accounts');
+
+    // Ein Passkey bliebe ein Zugang, wenn der Anbieter das Konto längst gesperrt hat.
+    if (!(await hasPassword(session.userId))) {
+      throw new ApiError(msg('Ihr Konto meldet sich über einen Anbieter an. Passkeys verwaltet er selbst.'), 409);
+    }
 
     const rl = rateLimit(`passkey-register:${session.userId}`, 10, 15 * 60 * 1000);
     if (!rl.success) throw new ApiError(msg('Zu viele Versuche. Bitte warten Sie 15 Minuten.'), 429);

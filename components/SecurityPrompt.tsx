@@ -51,6 +51,8 @@ export default function SecurityPrompt() {
       setState(next);
       setOpen(
         !replica &&
+          // Wer sich über einen Anbieter anmeldet, sichert sich dort ab.
+          !session.signsInWith &&
           !next.dismissed &&
           !next.totpEnabled &&
           next.passkeyCount === 0 &&
@@ -60,7 +62,7 @@ export default function SecurityPrompt() {
     } catch {
       // Ohne Antwort kein Fenster: es ist ein Angebot und keine Bedingung.
     }
-  }, [apiFetch, replica]);
+  }, [apiFetch, replica, session.signsInWith]);
 
   useMountedLoad(load);
 

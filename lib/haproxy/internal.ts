@@ -170,6 +170,8 @@ export interface ServiceView {
   lockMode: 'ip' | 'password' | 'users' | null;
   /** Kennungen der erlaubten Konten, mit `lockMode: 'users'`. */
   lockUsers: string[];
+  /** Kennungen der erlaubten Benutzergruppen, bei `lock: 'users'`. */
+  lockGroups: string[];
   /** Die Adressen und Netze, die hineindürfen, mit `lockMode: 'ip'`. */
   allowedIps: string[];
   /** Ausnahmen von der Sperre. Geprüft in der Reihenfolge `bypassIps`, `deniedPaths`, `openPaths`. */
@@ -254,6 +256,7 @@ export function serviceView(
     lockMode:
       service.lockedDomains.length === 0 ? null : service.userLock ? 'users' : service.passwordLock ? 'password' : 'ip',
     lockUsers: service.userLock?.users ?? [],
+    lockGroups: service.userLock?.groups ?? [],
     allowedIps: service.allowedIps,
     openPaths: service.openPaths,
     bypassIps: service.bypassIps,

@@ -585,7 +585,7 @@ docker exec -it strix strix-admin reset-password admin@example.org
 ```
 
 Das setzt ein neues Passwort, schaltet den zweiten Faktor des Kontos ab (seine
-Wiederherstellungscodes verfallen damit) und entfernt seine Passkeys. Alle Konten zeigt `docker exec -it strix strix-admin users`.
+Wiederherstellungscodes verfallen damit) und entfernt seine Passkeys. Alle Konten zeigt `docker exec -it strix strix-admin users`. Kommen Sie über einen Anbieter (OIDC) nicht mehr herein, schaltet `docker exec -it strix strix-admin disable-oidc` ihn aus.
 
 ### Entfernen
 

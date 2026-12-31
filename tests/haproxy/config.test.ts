@@ -559,10 +559,10 @@ describe('Grenzen einer Zeile', () => {
     expect(de(check(['*.viele.example'], locked))).toContain('passen 60');
     const users = (count: number) => ({
       lockedDomains: ['a.example'],
-      userLock: { users: Array.from({ length: count }, (_, i) => `u${i}`), key: 'QUJDREVGR0hJSktMTU5PUFFSU1RVVldYWVo=' },
+      userLock: { users: Array.from({ length: count }, (_, i) => `u${i}`), groups: [], key: 'QUJDREVGR0hJSktMTU5PUFFSU1RVVldYWVo=' },
     });
-    expect(check(['a.example'], users(41))).toBeNull();
-    expect(de(check(['a.example'], users(42)))).toContain('passen 41');
+    // Benutzer verteilen sich auf mehrere Zeilen (`user-lock.ts`), Adressen nicht.
+    expect(check(['a.example'], users(400))).toBeNull();
   });
 });
 
@@ -617,7 +617,7 @@ describe('lockedBy: die Sperre einer Wildcard trifft auch genaue Domains darunte
   });
 
   it('lässt ein Ziel aus, dessen eigene Anmeldung auch für die Wildcard gilt', () => {
-    const userLock = { users: ['u1'], key: 'QUJDREVGR0hJSktMTU5PUFFSU1Q=' };
+    const userLock = { users: ['u1'], groups: [], key: 'QUJDREVGR0hJSktMTU5PUFFSU1Q=' };
     const text = [
       target('w_alles', ['*.lock.example'], { lockedDomains: ['*.lock.example'], userLock }),
       target('w_eigen', ['app.lock.example'], { lockedDomains: ['app.lock.example'], userLock }),

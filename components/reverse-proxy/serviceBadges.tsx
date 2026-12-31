@@ -48,6 +48,7 @@ export function protectionBadges(service: HaproxyService, proxy: ProxyRow, { t, 
     const listed = locked.every((domain) => service.domains.includes(domain));
     const password = service.passwordLock !== null;
     const users = service.userLock?.users.length ?? null;
+    const userGroups = service.userLock?.groups.length ?? 0;
     const names = locked.join(', ');
     const addresses = service.allowedIps.join(', ');
     badges.push({
@@ -56,7 +57,10 @@ export function protectionBadges(service: HaproxyService, proxy: ProxyRow, { t, 
       icon: users !== null ? <Users size={SIZE} /> : password ? <KeyRound size={SIZE} /> : <Lock size={SIZE} />,
       label: all
         ? users !== null
-          ? plural(users, { one: '1 Benutzer', other: '{count} Benutzer' })
+          ? [
+              ...(users > 0 || userGroups === 0 ? [plural(users, { one: '1 Benutzer', other: '{count} Benutzer' })] : []),
+              ...(userGroups > 0 ? [plural(userGroups, { one: '1 Gruppe', other: '{count} Gruppen' })] : []),
+            ].join(', ')
           : t(password ? 'Passwort' : 'Bestimmte Adressen')
         : listed
           ? t('{locked} von {total} gesperrt', { locked: locked.length, total: service.domains.length })

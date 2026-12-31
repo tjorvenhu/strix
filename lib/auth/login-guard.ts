@@ -13,14 +13,21 @@
  * beim Zurücksetzen geleert: `strix-admin` läuft am Server vorbei, und der Zähler liegt in ihm.
  */
 
-import { msg } from '../i18n/translate';
+import { msg, type Message } from '../i18n/translate';
 import { failuresBlocked } from '../rate-limit';
+import type { Standing } from './roles';
 import { passwordChangedAt } from './users';
 
 export const FAILURE_WINDOW_MS = 24 * 60 * 60 * 1000;
 export const FAILURES_PER_DAY = 30;
 export const TOO_MANY = msg('Zu viele Anmeldeversuche. Bitte warten Sie 15 Minuten.');
 export const LOCKED = msg('Zu viele Fehlversuche für dieses Konto. Die Anmeldung mit Passwort ist bis zu 24 Stunden gesperrt.');
+
+/** Für wen die Oberfläche zu ist, auch mit richtigem Passwort. */
+export const CLOSED: Partial<Record<Standing, Message>> = {
+  website: msg('Dieses Konto ist nur für Websites da. Melden Sie sich direkt auf der Website an.'),
+  blocked: msg('Dieses Konto ist gesperrt.'),
+};
 
 /** `account`: die eingegebene Adresse, kleingeschrieben und gekürzt. */
 export function failureKeyFor(account: string): string {

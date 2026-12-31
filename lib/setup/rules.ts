@@ -3,7 +3,8 @@
  *
  * Der Assistent fragt nach dem ersten Konto nur, was er zum Einrichten braucht: die
  * Erreichbarkeit, intern den DNS-Anbieter, die Adresse der Oberfläche. Nach Zertifikaten
- * fragt er nur, wenn es sonst keinen Weg zu einem gibt. Alles andere (SMTP-Konto,
+ * fragt er nur, wenn es sonst keinen Weg zu einem gibt, nach der Anmeldung über einen Anbieter
+ * nur im Enterprise-Modus. Alles andere (SMTP-Konto,
  * DNS-Anbieter öffentlich, eigener ACME-Server) hat seine Seite und kommt später. Was er weiß, steht
  * in einer Zeile (`SetupState`), und welcher Schritt als Nächstes kommt, wird
  * daraus abgeleitet und nicht daneben gespeichert: ein gemerkter Schritt wäre
@@ -44,6 +45,7 @@ export type SetupChoices = Pick<
   | 'wildcard'
   | 'wildcardBase'
   | 'execution'
+  | 'login'
 > & { surfaceIps: string[] };
 
 export const EMPTY_SETUP: SetupChoices = {
@@ -57,11 +59,12 @@ export const EMPTY_SETUP: SetupChoices = {
   wildcardBase: null,
   surfaceIps: [],
   execution: null,
+  login: 'pending',
 };
 
 /* ── Welcher Schritt als Nächstes ── */
 
-export type SetupStep = 'account' | 'exposure' | 'dns' | 'certificates' | 'address' | 'run' | 'done';
+export type SetupStep = 'account' | 'exposure' | 'dns' | 'certificates' | 'address' | 'login' | 'run' | 'done';
 
 /** Alle Schritte in ihrer Reihenfolge. Welche davon jemand sieht, sagt `setupPath`. */
 export const SETUP_STEPS: readonly Exclude<SetupStep, 'done'>[] = [
@@ -70,6 +73,7 @@ export const SETUP_STEPS: readonly Exclude<SetupStep, 'done'>[] = [
   'dns',
   'certificates',
   'address',
+  'login',
   'run',
 ];
 
@@ -79,6 +83,8 @@ export interface SetupFacts {
   dnsHooks: string[] | null;
   /** Was in den Einstellungen zu den Zertifikaten steht. Fehlt es, die Vorgabe: Let's Encrypt. */
   certificates?: CertificateFacts;
+  /** Der Enterprise-Modus: nur dann fragt der Assistent nach einem Anbieter für die Anmeldung. */
+  enterprise?: boolean;
 }
 
 /** Die Zertifikatsfrage, wie sie in den Einstellungen steht (`certificateSource`, `acmeDirectory`, `acmeHttpReachable`). */
@@ -140,7 +146,8 @@ function dnsNeeded(state: Pick<SetupChoices, 'exposure'>, facts: CertificateFact
 export function setupPath(
   state: Pick<SetupChoices, 'exposure' | 'dns'>,
   facts: CertificateFacts,
-  shown?: SetupStep
+  shown?: SetupStep,
+  enterprise = false
 ): Exclude<SetupStep, 'done'>[] {
   const wanted: Record<Exclude<SetupStep, 'done'>, boolean> = {
     account: true,
@@ -149,6 +156,7 @@ export function setupPath(
     certificates:
       facts.source === 'upload' || facts.customServer || (state.dns === 'manual' && !certificatePathOpen(state, facts)),
     address: true,
+    login: enterprise,
     run: true,
   };
   return SETUP_STEPS.filter((step) => wanted[step] || step === shown);
@@ -178,6 +186,9 @@ export function resumeStep(state: SetupChoices, facts: SetupFacts): SetupStep {
   if (state.address !== 'set' || !state.domain || validateSetupDomain(state.domain)) return 'address';
   // Eine Wildcard ohne DNS-Anbieter lässt sich nicht ausstellen.
   if (state.wildcard && !wildcardPossible(state, certificates)) return 'address';
+
+  // Direkt nach der Adresse: an ihr hängt, wohin der Anbieter zurückschickt.
+  if (facts.enterprise && state.login === 'pending') return 'login';
 
   return 'run';
 }

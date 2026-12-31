@@ -111,15 +111,15 @@ suite('getSession in einer Anfrage', () => {
     const ask = (method: string, path: string) => session.requireSession(new Request(`http://strix${path}`, { method }));
     await newRequest();
     expect((await session.getSession()).userId).toBe(anna);
-    await users.setRole(anna, boss, 'read');
+    await users.setRole(anna, boss, { role: 'read' });
     await expect(ask('GET', '/api/settings')).resolves.toMatchObject({ access: 'read' });
     await expect(ask('PATCH', '/api/settings')).rejects.toMatchObject({ status: 403 });
-    await users.setRole(anna, boss, 'proxy');
+    await users.setRole(anna, boss, { role: 'proxy' });
     await expect(ask('PATCH', '/api/haproxy/services/shop')).resolves.toBeTruthy();
     await expect(ask('GET', '/api/users')).rejects.toMatchObject({ status: 403 });
-    await users.setRole(anna, boss, 'website');
+    await users.setRole(anna, boss, { role: 'website' });
     expect((await session.getSession()).userId).toBe('');
-    await users.setRole(anna, boss, 'all');
+    await users.setRole(anna, boss, { role: 'all' });
 
     await newRequest();
     expect((await session.getSession()).userId).toBe(anna);

@@ -102,7 +102,7 @@ Stunde (`429`), zurückgezogen heißt `401`.
 |---|---|---|
 | `get_proxy` | lesen | das eine HAProxy: Gruppen, DNS-Hooks, `acmeReady`. Der Einstieg |
 | `list_services`, `get_service` | lesen | Ziele, gefiltert über Gruppe oder exakte Domain |
-| `create_service` | schreiben | Ziel anlegen → `runId`, `serviceId`. Mit `botCheck` (Bot-Prüfung am Ziel) und `guardExempt` (Fehler des Ziels zählen nicht als auffälliges Verhalten). `lockUsers` beschränkt die gesperrten Domains auf Konten von Strix, `openPaths`, `bypassIps` und `deniedPaths` sind die Ausnahmen davon |
+| `create_service` | schreiben | Ziel anlegen → `runId`, `serviceId`. Mit `botCheck` (Bot-Prüfung am Ziel) und `guardExempt` (Fehler des Ziels zählen nicht als auffälliges Verhalten). `lockUsers` und `lockGroups` beschränken die gesperrten Domains auf Konten und Benutzergruppen von Strix, `openPaths`, `bypassIps` und `deniedPaths` sind die Ausnahmen davon |
 | `update_service` | schreiben | Ziel ändern, **Teil-Patch** → `runId`. Was fehlt, bleibt, was gesendet wird, gilt, auch `null` und die leere Liste ([`reverse-proxy-api.md`](reverse-proxy-api.md), „`PATCH /services/<id>`“) |
 | `delete_service` | schreiben | Ziel entfernen, DNS nur mit `removeDns: true` → `runId` |
 | `list_streams`, `get_stream` | lesen | TCP-Weiterleitungen |
@@ -246,7 +246,7 @@ Gilt für API und MCP gleich; die Funktionen lehnen es ab, nicht die Werkzeuge.
 | Sicherung oder HAProxy ohne Strix herunterladen | In beiden Archiven liegen private Schlüssel, und die Oberfläche verlangt dafür das Passwort eines Menschen. |
 | Sicherung zurückspielen | Die Oberfläche verlangt dafür das Passwort eines Menschen, und ein Key hat keins. Das Zurückspielen ersetzt die Datenbank samt Konten und API-Keys (der Key, der es auslöst, ist danach womöglich ungültig) und startet Strix neu. Wer zurückspielt, sieht vorher in der Oberfläche, was im Archiv steht. Sichern, Einstellungen und Läufe gehen. |
 | Adresse von Strix ändern (Umzug) | Er ändert die Adresse, über die API und MCP selbst erreichbar sind, und löscht alle Passkeys. Den Stand eines laufenden Umzugs liest die API auch nicht: wer ihn liest, gibt das alte Ziel zum Entfernen frei, und das soll das Fenster tun, das umzieht. Die Prüfung einer neuen Domain geht (`check_address`), die aktuelle Adresse steht in `get_settings`. |
-| Benutzer, Passwörter, zweiter Faktor, Passkeys, Konto | Ein Key ist kein Mensch. Wer über einen Key Konten anlegen oder Passwörter setzen könnte, hätte aus einem zurückziehbaren Schlüssel einen Zugang gemacht, der nach dem Zurückziehen bleibt. |
+| Benutzer, Passwörter, zweiter Faktor, Passkeys, Konto, Benutzergruppen, Anbieter für die Anmeldung | Ein Key ist kein Mensch. Wer einen Anbieter eintragen oder eine Benutzergruppe erweitern kann, lässt darüber herein, wen er will. Wer über einen Key Konten anlegen oder Passwörter setzen könnte, hätte aus einem zurückziehbaren Schlüssel einen Zugang gemacht, der nach dem Zurückziehen bleibt. |
 | Design der Fehlerseiten, Darstellung (Logo, Farben) | Gestaltung mit Vorschau und Datei-Upload, keine Automatisierung. Die Fehlerseiten im gespeicherten Design neu schreiben geht (`redeploy_error_pages`). |
 | GeoIP-Tabelle hochladen oder zurücksetzen | Der Upload ist eine Datei von 4,5 MB für Server ohne Zugang nach außen, das Zurücksetzen der Weg zurück nach einem falschen Upload. Erneuern und der Schalter gehen. |
 | Konfiguration importieren | Einmalige Übernahme einer fremden `haproxy.cfg` mit Vorschau, die ein Mensch durchsieht. |

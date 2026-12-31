@@ -146,7 +146,8 @@ Variable werden diese Tests übersprungen und sagen das in einer Zeile.
 **Der Notweg.** `docker exec -it strix strix-admin users` zeigt die Konten,
 `… reset-password <e-mail>` setzt ein neues Passwort, schaltet den zweiten
 Faktor ab, entfernt die Passkeys und beendet die Sitzungen des Kontos. Das
-Kommando spricht ohne die Oberfläche mit der Datenbank. Vorher kommt der Weg
+Kommando spricht ohne die Oberfläche mit der Datenbank. `… disable-oidc` schaltet die
+Anmeldung über fremde Anbieter aus. Vorher kommt der Weg
 ohne Server: Wiederherstellungscodes des zweiten Faktors (`lib/two-factor.ts`,
 `lib/recovery-codes.ts`), als HMAC in `two_factor` neben dem Geheimnis. Der
 Schlüssel des HMAC ist aus `encryptionKey` abgeleitet: ein Abzug der Datenbank
@@ -202,6 +203,84 @@ betreut, muss sehen, ob es läuft und wer es aufruft.
   zweiten Faktors, neuen Wiederherstellungscodes, dem Herunterladen und Zurückspielen
   einer Sicherung und dem Sicherungsschlüssel. Alle teilen sich einen Zähler: fünf
   falsche in 15 Minuten, ein richtiges setzt ihn zurück.
+
+**Gesperrt** ist keine Rolle, sondern ein Schalter daneben (`blocked` in `user_roles`): das Konto
+bleibt mit allem, was daran hängt, meldet sich aber nirgends mehr an, und offene Sitzungen enden.
+Gedacht für Konten, die über einen Anbieter kommen. Entfernt legte die nächste Anmeldung dort ein
+neues an.
+
+**Ein Konto mit „Alles“ und eigenem Passwort bleibt immer** (`managing` in `lib/auth/users.ts`). Dass
+der Handelnde alles darf, reicht dafür nicht: er kann es durch eine Benutzergruppe dürfen und sich
+über einen Anbieter anmelden, der morgen ausfällt.
+
+## Benutzergruppen: `lib/auth/groups.ts`, `group-actions.ts`
+
+Eine Benutzergruppe hat von Hand zugeordnete Konten, Gruppen beim Anbieter, oder beides. Wer dazu
+gehört, rechnet `groupsOf` (`lib/auth/oidc/rules.ts`) jedes Mal neu aus dem, was der Anbieter bei
+der letzten Anmeldung geschickt hat (`user_identities`). Gespeichert ist die Mitgliedschaft
+nirgends: eine geänderte Zuordnung gilt sofort. „Gruppe“ allein meint in Strix die Gruppe von
+Zielen, deshalb heißt es überall „Benutzergruppe“.
+
+- **Sie gibt Websites frei** (`lockGroups`, [`reverse-proxy.md`](reverse-proxy.md), „Die Sperre auf
+  Benutzer“) und auf Wunsch eine Rolle in Strix. Es gilt die stärkere von beiden
+  (`strongestRole`), eine Benutzergruppe nimmt nie etwas weg.
+- **Dürfte danach jemand Neues alles, verlangt die Route das eigene Passwort** (`widensToAll`).
+- Ein ausgeschalteter Anbieter zählt nirgends mit (`listIdentities`).
+
+## Anmeldung über OIDC: `lib/auth/oidc/`
+
+Eine Funktion des Enterprise-Modus (`oidc` in `lib/enterprise-features.ts`), für die Oberfläche und
+für die Sperre auf Benutzer vor Websites. Ausgeblendet wird sie mit dem Modus nur, solange kein
+Anbieter und keine Benutzergruppe eingetragen ist: eine laufende Anmeldung endet dadurch nicht.
+
+| Datei | Was darin steht |
+|---|---|
+| `rules.ts` | Anbieter mit Anleitung, Prüfung der Eingaben, Gruppen aus dem Token, wer zugelassen ist. Rein |
+| `protocol.ts` | Discovery, Anmeldeadresse, Token holen und prüfen |
+| `flow.ts` | Der Ablauf mit Zettel und Rückkehradresse, für Oberfläche und Websites derselbe |
+| `accounts.ts` | Vom Konto beim Anbieter zum Benutzer: finden, verbinden, anlegen |
+| `surface.ts`, `trial.ts` | Sitzung an der Oberfläche, Verbinden unter „Konto“, Probe-Anmeldung |
+| `providers.ts`, `own.ts` | Anbieter verwalten, eigene Verbindungen |
+
+- **Warum nicht das fertige Plugin von Better-Auth.** Es legt Konten nach eigenen Regeln an, eröffnet
+  immer eine Sitzung (vor einer Website gibt es keine) und kennt nur Anbieter, die beim Start
+  feststehen. Benutzt werden seine Bausteine (`better-auth/oauth2`): die Anfrage mit PKCE und Nonce
+  und die Prüfung des ID-Tokens. Verfahren ohne eigenen Schlüssel (`none`, `HS256`) nimmt Strix nie.
+- **Eine Weiterleitungs-URI für alles:** `https://<adresse von strix>/.strix/rueckkehr`. Sie schickt
+  den Browser nur dorthin weiter, wo die Anmeldung begann. Eingelöst wird der Code erst dort, mit dem
+  Zettel aus dem Cookie `strix_oidc_…`, der Nonce und PKCE-Schlüssel verschlüsselt trägt. Ein
+  untergeschobener Code trifft auf einen Browser ohne Zettel. `state` nennt die Website, ist
+  unterschrieben, und die Rückkehradresse prüft noch einmal, dass vor ihr eine Anmeldung steht.
+- **Von außen offen ist nur dieser Pfad**, auch wenn die Oberfläche gesperrt ist: `returnLines` in
+  `lib/haproxy/user-lock.ts` setzt ihn vor alle Regeln, sobald ein Anbieter eingeschaltet ist und ein
+  Ziel eine Benutzersperre hat. Erreichen Besucher die Adresse von Strix gar nicht, nimmt man unter
+  „Anbieter“ die Domain eines Ziels (`oidcReturnHost`).
+- **Ein Konto hängt an Anbieter und `sub`**, nie an der E-Mail-Adresse. Beim ersten Mal verbindet sich
+  ein bestehendes Konto nur mit bestätigter Adresse, und eines mit „Alles“ nur aus der angemeldeten
+  Sitzung unter „Konto“. Entra bestätigt keine Adressen: dort geht es immer nur so.
+- **Neue Konten** entstehen nur, wenn es am Anbieter eingeschaltet ist, und dürfen „Nur Websites“,
+  also ohne Freigabe nichts. Mail-Domains und Gruppen begrenzen jede Anmeldung, nicht nur die erste.
+- **Ohne Passwort kein zweiter Weg.** Ein solches Konto bekommt weder Passkey noch Link zum
+  Zurücksetzen: beides gälte noch, wenn der Anbieter es längst gesperrt hat. Wo sonst das eigene
+  Passwort gefragt wird, zählt eine Anmeldung aus den letzten 15 Minuten (`own-password.ts`).
+- **Der zweite Faktor ist Sache des Anbieters.** Einer in Strix gilt nur für die Anmeldung mit Passwort.
+- **Eigene Zertifizierungsstelle:** die unter „Zertifikate, Zertifizierungsstellen“ hochgeladenen gelten
+  auch für den Anbieter (`lib/outbound.ts`).
+
+**Wann eine Änderung wirkt.** In Strix sofort: ein gesperrtes oder entferntes Konto, eine geänderte
+Benutzergruppe, ein ausgeschalteter Anbieter. Vor Websites nach dem nächsten Angleichen, also nach
+Sekunden. Was sich **beim Anbieter** ändert, erfährt Strix erst bei der nächsten Anmeldung dort.
+Deshalb gilt eine Anmeldung über einen Anbieter nur einen Tag statt einer Woche, an der Oberfläche
+(`signInExternal` in `lib/auth/core`) wie vor Websites (`EXTERNAL_SECONDS`). Wer schneller sein muss,
+sperrt das Konto in Strix. Gibt der Anbieter keine Auskunft über Gruppen (Entra bei mehr als 200),
+bleiben die zuletzt bekannten.
+
+**Der Notweg.** Mindestens ein Konto mit „Alles“ hat immer ein Passwort. `strix-admin disable-oidc`
+schaltet jeden Anbieter aus und beendet die Sitzungen der Konten ohne Passwort.
+
+**Geprüft** mit `pnpm oidc:verify` gegen Keycloak in Docker, mit eigener Zertifizierungsstelle, und mit
+`tests/auth/oidc-flow.test.ts` gegen einen nachgestellten Anbieter (Fälschungen, Konten, Gruppen).
+Entra, Google und Authentik sind nach ihrer Dokumentation gebaut und an keinem echten Konto erprobt.
 
 ## Der Docker-Socket
 
@@ -301,7 +380,8 @@ unter `/api/setup/*` und darf scheitern oder liegen bleiben.
    die Codes oder sind es drei oder weniger, steht die Warnung mit dem Knopf
    zum Erzeugen über den Reitern der Kontoseite, nicht nur im Reiter: wer
    „Konto“ öffnet, landet auf „Passwort“.
-2. **Erreichbarkeit:** nur im eigenen Netz oder aus dem Internet. Die Wahl steht
+2. **Erreichbarkeit:** nur im eigenen Netz oder aus dem Internet, darunter der Schalter für den
+   Enterprise-Modus (derselbe wie unter „Allgemein“, Vorgabe aus). Die Wahl steht
    sofort in den Einstellungen (`exposure`). An ihr hängt, ob Zertifikate über
    HTTP-01 oder immer über DNS-01 ausgestellt werden, siehe
    [`reverse-proxy.md`](reverse-proxy.md), „Interne Installation".
@@ -385,7 +465,11 @@ unter `/api/setup/*` und darf scheitern oder liegen bleiben.
    Domain, nicht für den Port der Oberfläche: der bleibt offen, bis
    `STRIX_BIND=127.0.0.1` gesetzt ist, und ist damit auch der Weg zurück, wenn
    sich jemand ausgesperrt hat.
-6. **Ausführen** (`lib/setup/run.ts`): Gruppe `STRIX`, Zertifikat, Ziel `strix`
+6. **Anmeldung über einen Anbieter**, nur im Enterprise-Modus und zu überspringen
+   (`PUT /api/setup/login`). Erst nach der Adresse, an ihr hängt die Weiterleitungs-URI. Hier
+   verlangt Strix das eigene Passwort nicht noch einmal: das Konto ist eben erst entstanden.
+   Ausprobieren lässt sich die Anmeldung danach unter der neuen Adresse.
+7. **Ausführen** (`lib/setup/run.ts`): Gruppe `STRIX`, Zertifikat, Ziel `strix`
    auf `127.0.0.1:<PORT>`, `publicUrl`. Jeder Schritt ist ein gewöhnlicher Lauf
    mit derselben Vorabprüfung wie in der Oberfläche und steht in der Historie.
    **Bei „nur hochladen" stellt der Schritt das Zertifikat nicht aus**, er kann
@@ -1436,6 +1520,7 @@ Namen schon benutzt, deshalb stehen beide hier.
 | `acme-staging-v02.api.letsencrypt.org` | 443 | Strix | `STRIX_ACME_SERVER=letsencrypt_test` | nur zum Testen |
 | `acme.zerossl.com` | 443 | Strix | `STRIX_ACME_SERVER=zerossl` | nur dann |
 | Eigener ACME-Server | sein Port | Strix | Eintrag unter „Zertifikate“, „Ausstellung“ | nur dann |
+| Der Anbieter für die Anmeldung, etwa `login.microsoftonline.com` oder `accounts.google.com` und `www.googleapis.com`, `oauth2.googleapis.com` | 443 | Strix und der Browser der Benutzer | Anmeldung über OIDC | nur dann |
 | `api.cloudflare.com` | 443 | Strix | DNS-Einträge, TXT-Einträge für DNS-01 | mit Cloudflare |
 | `api.hetzner.cloud` | 443 | Strix | dasselbe bei Hetzner | mit Hetzner |
 | Der eigene Nameserver (primär) | 53 TCP, oder der eingetragene Port | Strix | DNS-Einträge und TXT-Einträge für DNS-01 über RFC 2136 | mit RFC 2136 |

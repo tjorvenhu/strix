@@ -6,9 +6,11 @@
 
 import { listAll } from '../db';
 import { readAccountRows } from '../db/account-rows';
+import { listGroups, listProviders } from '../auth/groups';
+import { readGroup, readProviderSettings } from '../auth/oidc/rules';
 import { limitedRoles } from '../auth/roles';
 import { getSettings } from '../settings';
-import { COLLECTIONS, type DnsZone, type NotificationChannel, type ServiceToken, type TwoFactorConfig } from '../types';
+import { COLLECTIONS, type DnsZone, type NotificationChannel, type ServiceToken, type TwoFactorConfig, type UserIdentity } from '../types';
 import {
   SYNCED_SETTINGS,
   TOKEN_DESCRIPTION_MAX,
@@ -26,7 +28,7 @@ function clip(text: string, max: number): string {
 }
 
 export async function collectData(): Promise<SyncData> {
-  const [rows, roles, twoFactor, settings, channels, zones, tokens] = await Promise.all([
+  const [rows, roles, twoFactor, settings, channels, zones, tokens, providers, identities, groups] = await Promise.all([
     readAccountRows(),
     limitedRoles(),
     listAll<TwoFactorConfig>(COLLECTIONS.TWO_FACTOR),
@@ -34,6 +36,9 @@ export async function collectData(): Promise<SyncData> {
     listAll<NotificationChannel>(COLLECTIONS.NOTIFICATION_CHANNELS),
     listAll<DnsZone>(COLLECTIONS.DNS_ZONES),
     listAll<ServiceToken>(COLLECTIONS.SERVICE_TOKENS),
+    listProviders(),
+    listAll<UserIdentity>(COLLECTIONS.USER_IDENTITIES),
+    listGroups(),
   ]);
   const known = new Set(rows.users.map((user) => user.id));
 
@@ -46,7 +51,7 @@ export async function collectData(): Promise<SyncData> {
   return {
     accounts: {
       ...rows,
-      users: rows.users.map((user) => ({ ...user, role: roles.get(user.id) ?? 'all' })),
+      users: rows.users.map((user) => ({ ...user, ...(roles.get(user.id) ?? { role: 'all', blocked: false }) })),
       twoFactor: twoFactor
         // Eine Zeile ohne Konto ist ein Rest und kein zweiter Faktor.
         .filter((row) => known.has(row.userId))
@@ -57,6 +62,12 @@ export async function collectData(): Promise<SyncData> {
           recoveryCodes: Array.isArray(row.recoveryCodes) ? row.recoveryCodes : [],
           recoveryCodesCreatedAt: row.recoveryCodesCreatedAt ?? null,
         })),
+      providers: providers.map((provider) => ({ id: provider.$id, settings: readProviderSettings({ ...provider }, null), clientSecret: openKey(provider.clientSecret) })),
+      // Wann sich jemand zuletzt angemeldet hat, führt jeder Knoten selbst.
+      identities: identities
+        .filter((row) => known.has(row.userId) && providers.some((provider) => provider.$id === row.provider))
+        .map(({ $id, provider, userId, subject, email, groups: named }) => ({ id: $id, provider, userId, subject, email, groups: named })),
+      groups: groups.map((group) => ({ id: group.$id, group: readGroup({ ...group }, null) })),
     },
     settings: settingsData,
     channels: channels.map((channel) => ({

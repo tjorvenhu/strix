@@ -3,13 +3,13 @@ import { requireCsrf, requireSession } from '@/lib/session';
 import { ok, handleError, jsonBody, ApiError } from '@/lib/api';
 import { msg } from '@/lib/i18n';
 import { logAudit, getClientIP } from '@/lib/audit';
-import { EXPOSURES, updateSettings } from '@/lib/settings';
+import { EXPOSURES, getSettings, updateSettings } from '@/lib/settings';
 import { readSetupView } from '@/lib/setup';
 import { getSetupState, updateSetupState } from '@/lib/setup/store';
 import type { Exposure } from '@/lib/types';
 
 /**
- * Die Einrichtung: intern oder aus dem Internet erreichbar.
+ * Die Einrichtung: intern oder aus dem Internet erreichbar, dazu der Enterprise-Modus.
  *
  * Die Wahl gilt sofort, nicht erst am Ende des Assistenten: an ihr hängt, wie
  * das nächste Zertifikat ausgestellt wird (`lib/haproxy/challenge.ts`), und ein
@@ -20,7 +20,7 @@ export async function PUT(request: Request) {
     await requireCsrf(request);
     const session = await requireSession(request);
     await assertSetupOpen();
-    const body = await jsonBody<{ exposure?: unknown }>(request);
+    const body = await jsonBody<{ exposure?: unknown; enterprise?: unknown }>(request);
 
     const exposure = body.exposure as Exposure;
     if (!EXPOSURES.includes(exposure)) {
@@ -38,14 +38,15 @@ export async function PUT(request: Request) {
       ...(exposure === 'internal' && state.dns === 'skipped' ? { dns: 'pending' as const } : {}),
       ...(exposure === 'internal' && state.address === 'skipped' ? { address: 'pending' as const } : {}),
     });
-    await updateSettings({ exposure });
+    const enterprise = body.enterprise === undefined ? (await getSettings()).enterprise : body.enterprise === true;
+    await updateSettings({ exposure, enterprise });
 
     await logAudit({
       userId: session.userId,
       userEmail: session.email,
       action: 'setup_updated',
       resource: 'settings',
-      details: `Erreichbarkeit: ${exposure === 'internal' ? 'nur im eigenen Netz' : 'aus dem Internet'}`,
+      details: `Erreichbarkeit: ${exposure === 'internal' ? 'nur im eigenen Netz' : 'aus dem Internet'}${enterprise ? ', Enterprise-Modus an' : ''}`,
       ip: getClientIP(request),
     });
 

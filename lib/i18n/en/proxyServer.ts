@@ -500,8 +500,6 @@ export const proxyServer: Dictionary = {
     'Too many paths in "{name}": {count}. One HAProxy line holds {max}.',
   'Zu viele Domains in einem Ziel: {count}. In eine Zeile von HAProxy passen {max}. Legen Sie für die übrigen ein zweites Ziel an.':
     'Too many domains in one target: {count}. One HAProxy line holds {max}. Create a second target for the rest.',
-  'Zu viele Benutzer an einem Ziel: {count}. In eine Zeile von HAProxy passen {max}.':
-    'Too many users on one target: {count}. One HAProxy line holds {max}.',
   'Zu viele Absenderadressen: {count}. In eine Zeile von HAProxy passen {max}. Fassen Sie sie zu Netzen zusammen.':
     'Too many source addresses: {count}. One HAProxy line holds {max}. Combine them into networks.',
   'Der Pfad {path} steht in zwei Regeln.': 'The path {path} appears in two rules.',

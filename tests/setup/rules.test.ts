@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
+  DEFAULT_CERTIFICATE_FACTS,
   EMPTY_SETUP,
   INTERRUPTED,
   certificateDomains,
@@ -45,6 +46,15 @@ function state(patch: Partial<SetupChoices>): SetupChoices {
 }
 
 describe('resumeStep', () => {
+  it('fragt nur im Enterprise-Modus nach einem Anbieter, gleich nach der Adresse', () => {
+    const ready = state({ exposure: 'public', address: 'set', domain: 'strix.example.org' });
+    expect(resumeStep(ready, ACCOUNT)).toBe('run');
+    expect(resumeStep(ready, { ...ACCOUNT, enterprise: true })).toBe('login');
+    expect(resumeStep({ ...ready, login: 'skipped' }, { ...ACCOUNT, enterprise: true })).toBe('run');
+    expect(setupPath(ready, DEFAULT_CERTIFICATE_FACTS)).not.toContain('login');
+    expect(setupPath(ready, DEFAULT_CERTIFICATE_FACTS, undefined, true)).toEqual(['account', 'exposure', 'address', 'login', 'run']);
+  });
+
   it('ohne Konto: das Konto', () => {
     expect(resumeStep(EMPTY_SETUP, { hasAccount: false, dnsHooks: null })).toBe('account');
   });

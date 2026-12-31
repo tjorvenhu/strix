@@ -1,4 +1,5 @@
 import { auth } from '@/lib/auth/config';
+import { findUserByEmail, hasPassword } from '@/lib/auth/users';
 import { mailConfigured } from '@/lib/mail';
 import { getSettings } from '@/lib/settings';
 import { logAudit, getClientIP } from '@/lib/audit';
@@ -59,9 +60,14 @@ export async function POST(request: Request) {
     // Nicht abwarten: für ein vorhandenes Konto dauerte die Antwort sonst so
     // lange wie der Versand, für ein unbekanntes kam sie sofort. Daran ließe
     // sich ablesen, ob es das Konto gibt.
+    //
+    // Ein Konto ohne Passwort bekommt keinen Link: es meldet sich über einen Anbieter an, und mit einem
+    // eigenen Passwort käme es noch herein, wenn der es längst gesperrt hat.
     const instance = await auth();
-    void instance.api
-      .requestPasswordReset({ body: { email: address } })
+    void findUserByEmail(address)
+      .then(async (user) => {
+        if (user && (await hasPassword(user.$id))) await instance.api.requestPasswordReset({ body: { email: address } });
+      })
       .catch((resetErr: unknown) => console.error('[forgot-password] Anforderung fehlgeschlagen:', resetErr));
 
     await logAudit({

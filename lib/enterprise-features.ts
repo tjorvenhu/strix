@@ -1,10 +1,10 @@
 /**
  * Was zum Enterprise-Modus gehört. Rein, damit Oberfläche und Server dieselbe Liste
  * haben. Der Maßstab: Es braucht mehr als einen Server, eine eigene Infrastruktur
- * (CA, Nameserver, SIEM) oder eine eigene Marke. Was jeder braucht (Zugriff,
+ * (Anmeldedienst, CA, Nameserver, SIEM) oder eine eigene Marke. Was jeder braucht (Zugriff,
  * Schutzregeln, Sicherung, Protokoll, API), gehört nicht hierher.
  */
-export const ENTERPRISE_FEATURES = ['sync', 'siem', 'authorities', 'acmeServer', 'dnsServers', 'branding'] as const;
+export const ENTERPRISE_FEATURES = ['oidc', 'sync', 'siem', 'authorities', 'acmeServer', 'dnsServers', 'branding'] as const;
 
 export type EnterpriseFeature = (typeof ENTERPRISE_FEATURES)[number];
 

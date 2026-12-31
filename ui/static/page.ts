@@ -35,7 +35,7 @@
  * geht auch ohne JavaScript. Das kleine Skript merkt sich nur die Wahl. Ein eigener Text steht in der Sprache da, in der ihn jemand geschrieben hat.
  */
 
-import { msgid, translate, type Locale } from "@/lib/i18n"
+import { msgid, translate, type Locale, type Params } from "@/lib/i18n"
 import { STATIC_LOGO_SVG } from "./logo"
 
 function escapeHtml(value: string): string {
@@ -306,8 +306,8 @@ export type Said = string | Record<Locale, string>
 const LANGUAGES: readonly [Locale, string][] = [["de", "Deutsch"], ["en", "English"]]
 
 /** Ein Text von Strix (deutscher Schlüssel, `msgid`) in beiden Sprachen. */
-export function both(key: string): Said {
-  return { de: translate("de", key), en: translate("en", key) }
+export function both(key: string, params?: Params): Said {
+  return { de: translate("de", key, params), en: translate("en", key, params) }
 }
 
 /**
@@ -467,6 +467,22 @@ export function staticForm(form: {
       .join("") +
     `<button class="btn" type="submit">${say(form.submit)}</button>` +
     "</form>"
+  )
+}
+
+/**
+ * Weitere Wege hinein, unter dem Formular. Bringt sein Aussehen selbst mit: die gemeinsamen Regeln
+ * stehen in jeder Fehlerseite, und die sollen sich für diese eine Seite nicht ändern.
+ */
+export function staticAlternatives(divider: Said, links: readonly { label: Said; href: string }[]): string {
+  if (links.length === 0) return ""
+  return (
+    "<style>.or{display:flex;align-items:center;gap:.75rem;margin:1.25rem 0;color:var(--text-tertiary);font-size:.8125rem}" +
+    '.or::before,.or::after{content:"";flex:1;height:1px;background:var(--border-strong);opacity:.6}' +
+    ".btn.alt{margin-top:.625rem;border:1px solid var(--border-strong);background:transparent;color:var(--text)}" +
+    ".btn.alt:hover{border-color:var(--accent);background:transparent}</style>" +
+    `<div class="or">${say(divider)}</div>` +
+    links.map((link) => `<a class="btn alt" href="${escapeHtml(link.href)}">${say(link.label)}</a>`).join("")
   )
 }
 
