@@ -14,7 +14,7 @@ import { getSettings } from '../settings';
 import { serverAddresses } from '../setup/address';
 import { endGrant, grantOf, openGrant, portalAddress, portalCookie } from './grants';
 import { syncPortal } from './sync';
-import type { StaticRowIcon } from '@/ui/static/page';
+import type { PortalGoal } from '@/ui/static/portal';
 
 const readConfig = () => fs.readFile(HAPROXY_CFG, 'utf8').catch(() => '');
 
@@ -35,17 +35,8 @@ export async function portalSite(host: string): Promise<HaproxyService | null> {
   return parseHaproxyConfig(await readConfig()).find((service) => service.portalPage && !service.paused && service.domains.includes(name)) ?? null;
 }
 
-export interface Reachable {
-  name: string;
-  /** Womit man sich verbindet, wenn der Name es nicht schon sagt. */
-  note?: string;
-  /** Eine Website lässt sich öffnen, ein Port nicht. */
-  href: string | null;
-  icon: StaticRowIcon;
-}
-
 /** Was dieses Konto über eine freigeschaltete Adresse erreicht. `portal` ist die Adresse der Portalseite. */
-export async function reachableBy(userId: string, portal: string): Promise<Reachable[]> {
+export async function reachableBy(userId: string, portal: string): Promise<PortalGoal[]> {
   const text = await readConfig();
   const standing = await standingOf(userId);
   if (!standing) return [];
@@ -57,7 +48,7 @@ export async function reachableBy(userId: string, portal: string): Promise<Reach
       .flatMap((service) => service.lockedDomains.map((domain) => ({ name: domain, href: domain.startsWith('*.') ? null : `https://${domain}`, icon: 'website' as const }))),
     ...parseStreams(text)
       .filter((stream) => ids.has(stream.id) && stream.port !== null)
-      .flatMap(({ name, port, domains }): Reachable[] => {
+      .flatMap(({ name, port, domains }): PortalGoal[] => {
         // Durchgereichtes TLS hört auf seine eigenen Namen, nicht auf den der Portalseite. Ob dahinter eine Website steht, weiß Strix nicht: kein Link.
         if (domains.length > 0) return domains.map((domain) => ({ name: domain, href: null, icon: 'port' }));
         const address = `${portal}:${port}`;

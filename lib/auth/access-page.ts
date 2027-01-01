@@ -1,11 +1,11 @@
 /**
- * Die Seiten, die Strix unter der Domain einer Website oder des Captive Portals zeigt, als Dokument.
- * Rein: die Gestaltung des Portals zeigt sie im Browser als Vorschau, mit denselben Funktionen.
+ * Die Seiten, die Strix unter der Domain einer Website oder des Captive Portals zeigt. Vor einer Website sehen sie aus
+ * wie die übrigen Seiten für Besucher (`accessDocument`), am Portal wie Strix selbst (`ui/static/portal.ts`).
  */
 
 import { brandedTheme, type PageBrand } from '../haproxy/page-brand';
 import { faviconSvg, imageDimensions } from '../branding/branding';
-import { base64ToBytes, builtInDesign, logoDataUri, type LockTexts, type LogoFile, type PageDesign } from '../haproxy/page-design';
+import { base64ToBytes, builtInDesign, type LogoFile, type PageDesign } from '../haproxy/page-design';
 import { ACCESS_PATHS } from '../haproxy/user-lock';
 import { msgid } from '../i18n/translate';
 import { both, renderStaticPage, staticAlternatives, staticForm, staticNote, staticSymbol, type Said, type StaticSymbol } from '@/ui/static/page';
@@ -13,18 +13,20 @@ import { both, renderStaticPage, staticAlternatives, staticForm, staticNote, sta
 export interface AccessPage {
   /** Ein Text von Strix (`msgid`), der in beiden Sprachen dasteht, oder ein eigener (`Said`). */
   title: Said;
-  subtitle: Said;
+  subtitle?: Said;
   note?: { text: string; tone: 'error' | 'warning' | 'info' };
   body: string;
   /** Ein Zeichen über der Überschrift: was gerade passiert ist. */
   symbol?: StaticSymbol;
+  /** Nur am Portal: was neben der Überschrift steht, fertig maskiert. Die Seite nimmt dann die ganze Breite. */
+  action?: string;
+  /** Nur am Portal: die Adresse des Besuchers, um die es geht. */
+  address?: string | null;
 }
 
 /** Womit eine Seite entsteht. */
 export interface AccessLook {
-  /** Die Gestaltung des Portals. `null`: die Seite steht vor einer Website. */
-  portal: PageDesign | null;
-  /** Die der Fehlerseiten. Sie gilt vor Websites, und am Portal ohne eigene. */
+  /** Die Gestaltung der Fehlerseiten. */
   shared: PageDesign;
   /** Aus der Darstellung. */
   brand: PageBrand | null;
@@ -32,8 +34,8 @@ export interface AccessLook {
   icon: string | null;
 }
 
-/** Die eigene Gestaltung des Portals, `null`: es sieht aus wie die übrigen Seiten. */
-export const ownLook = (design: PageDesign | null): PageDesign | null => (design?.mode === 'designed' ? design : null);
+/** Der Hinweis und darunter der Inhalt. */
+export const pageBody = (page: AccessPage): string => (page.note ? staticNote(both(page.note.text), page.note.tone) : '') + page.body;
 
 /** Ab diesem Verhältnis von Breite zu Höhe ist ein Logo im Tab nur noch ein Strich. */
 const WIDE_LOGO = 1.5;
@@ -54,10 +56,8 @@ function leftSquare(logo: LogoFile): string | null {
  * Ein Name wird zum Anfangsbuchstaben, ein Logo ohne Namen steht selbst da, und nur ohne beides das Zeichen von Strix.
  */
 export function accessIcon(look: AccessLook): string {
-  const own = ownLook(look.portal);
-  if (own?.icon) return logoDataUri(own.icon);
   if (look.icon) return look.icon;
-  const design = own ?? builtInDesign(look.shared);
+  const design = builtInDesign(look.shared);
   const theme = brandedTheme(design, look.brand);
   const name = design.brand || look.brand?.name || null;
   const logo = design.logo.kind === 'custom' ? design.logo : look.brand?.logo;
@@ -66,7 +66,7 @@ export function accessIcon(look: AccessLook): string {
 }
 
 export function accessDocument(page: AccessPage, look: AccessLook): string {
-  const design = ownLook(look.portal) ?? builtInDesign(look.shared);
+  const design = builtInDesign(look.shared);
   return renderStaticPage(
     {
       locale: design.locale,
@@ -74,47 +74,41 @@ export function accessDocument(page: AccessPage, look: AccessLook): string {
       subtitle: page.subtitle,
       icon: accessIcon(look),
       kicker: page.symbol && staticSymbol(page.symbol),
-      body: (page.note ? staticNote(both(page.note.text), page.note.tone) : '') + page.body,
+      body: pageBody(page),
     },
     brandedTheme(design, look.brand)
   );
 }
 
-export const SIGN_IN_TEXTS = {
-  title: msgid('Anmelden'),
-  portal: msgid('Danach ist die Adresse Ihres Anschlusses für eine begrenzte Zeit freigeschaltet.'),
-  website: msgid('Diese Seite ist nur für bestimmte Benutzer.'),
-  submit: msgid('Anmelden'),
-} as const;
-
 export function signInPage({
   portal,
-  texts = null,
   providers,
   back = '',
   note,
   email,
+  address,
 }: {
   portal: boolean;
-  /** Eigene Texte des Portals. */
-  texts?: LockTexts | null;
   providers: readonly { id: string; name: string }[];
   /** Der Rest der Adresse zum Anbieter: wohin es danach geht. */
   back?: string;
   note?: AccessPage['note'];
   email?: string;
+  address?: string | null;
 }): AccessPage {
   return {
-    title: texts?.title ?? both(SIGN_IN_TEXTS.title),
-    subtitle: texts?.subtitle ?? both(portal ? SIGN_IN_TEXTS.portal : SIGN_IN_TEXTS.website),
+    title: both(msgid('Anmelden')),
+    // Am Portal steht daneben, worum es geht.
+    subtitle: portal ? undefined : both(msgid('Diese Seite ist nur für bestimmte Benutzer.')),
     note,
+    address,
     body:
       staticForm({
         fields: [
           { name: 'email', label: both(msgid('E-Mail')), type: 'email', autocomplete: 'username', value: email },
           { name: 'password', label: both(msgid('Passwort')), type: 'password', autocomplete: 'current-password' },
         ],
-        submit: texts?.submit ?? both(SIGN_IN_TEXTS.submit),
+        submit: both(msgid('Anmelden')),
       }) +
       staticAlternatives(
         both(msgid('oder')),

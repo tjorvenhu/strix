@@ -45,7 +45,7 @@ async function renew(id: string, request: Request): Promise<PortalGrant | null> 
  */
 const SCRIPT = `(function(d,c){var u=d.getElementById('own'),list=c.addresses;
 function draw(){u.textContent='';list.forEach(function(a){var r=d.createElement('li'),n=d.createElement('span'),t=d.createElement('span');
-n.textContent=a.address;n.className='mono';t.className='dim';
+n.textContent=a.address;n.className='mono';t.className='left';
 ['de','en'].forEach(function(l){var s=d.createElement('span');s.lang=l;s.textContent=c.left[l].replace('#',Math.max(0,Math.ceil((a.until-Date.now())/6e4)));t.appendChild(s)});
 r.appendChild(n);r.appendChild(t);u.appendChild(r)})}
 function post(url,body){return fetch(url,{method:'POST',body:body,cache:'no-store'}).then(function(r){return r.json()})}

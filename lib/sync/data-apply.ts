@@ -330,7 +330,7 @@ async function applyTokens(wanted: readonly SyncServiceToken[]): Promise<PartRes
 async function applyLookPart({ look, lookProblem }: SyncData): Promise<PartResult> {
   if (!look) throw new Error(lookProblem);
   const changes = await applyLook(look);
-  return { detail: changes === 0 ? 'unverändert' : `${changes} von 3 Teilen geändert`, changed: changes > 0 };
+  return { detail: changes === 0 ? 'unverändert' : `${changes} von 2 Teilen geändert`, changed: changes > 0 };
 }
 
 export interface DataApplyResult {

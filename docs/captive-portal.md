@@ -126,12 +126,11 @@ die Pfade der Portalseite. `tests/portal/portal-flow.test.ts` läuft gegen eine 
   Fehler, und die Seite steht trotzdem. Ein Eintrag hält die übrigen nicht auf. Entsteht für ihn kein Vorgang,
   steht er als gescheitert unter „Vorgänge“ und geht als `run_failed` hinaus (`recordRefused`).
 - **Eine bisher offene Weiterleitung ist danach für alle anderen zu.** Das steht vor dem Speichern da.
-- **Das Aussehen kommt aus der Darstellung**, oder aus den Fehlerseiten, wenn jemand die selbst gestaltet hat. Unter
-  „Gestalten“ bekommt das Portal ein eigenes (`lib/portal/design-store.ts`, dieselbe Form und dieselben Felder wie
-  die Fehlerseiten). Die Seite schickt Strix und nicht HAProxy: das Logo darf 256 KB haben statt gut 10, und
-  gespeichert gilt es sofort. Das Symbol im Tab steckt in der Seite, weil unter dieser Domain keine Datei erreichbar ist. Welches es ist,
-  entscheidet `accessIcon`: das eigene, das der Darstellung, der Anfangsbuchstabe des Namens, das Logo, das Zeichen von Strix.
-- **Die Gestaltung geht beim Abgleich mit** ([`hochverfuegbarkeit.md`](hochverfuegbarkeit.md)).
+- **Die Seite sieht aus wie Strix, nicht wie eine Fehlerseite** (`ui/static/portal.ts`): Kopfleiste, Karten, Schrift und
+  Bewegung der Oberfläche, aber immer hell. Eine eigene Gestaltung gibt es nicht, sie war kurz da und ist entfallen: Logo,
+  Name, Pille, Farbe und Symbol kommen aus der Darstellung (`lib/portal/document.ts`), damit es dafür einen Ort gibt.
+- **Alles steckt in der Seite**, auch Schrift und Symbol, weil unter dieser Domain keine Datei erreichbar ist. Das geht,
+  weil Strix sie schickt und nicht HAProxy (16 KB). `next.config.ts` erlaubt dafür `font-src data:` unter `/api/access/`.
 
 ## Was eine Adresse nicht unterscheiden kann
 

@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 import { PAGE_WORDS, SEARCH_ENTRIES } from '@/components/shell/searchIndex';
+import { featureHref } from '@/components/system/features';
+import { ENTERPRISE_FEATURES } from '@/lib/enterprise-features';
+import { EXPERIMENTAL_FEATURES } from '@/lib/haproxy/experimental-features';
 import { matchesSearch, rankSearch, searchWords } from '@/lib/search';
 
 /** Die Suche findet Einstellungen auch unter anderen Namen, und kein Reiter fehlt darin. */
@@ -27,12 +30,41 @@ describe('Suche nach Einstellungen', () => {
     ['rollback', 'HAProxy: Fassungen'],
     ['restore', 'Sicherung: Zurückspielen'],
     ['zertifikat hochladen', 'Zertifikate: Zertifikate'],
+    ['acme server', 'Zertifikate: ACME-Server'],
+    ['eigener acme', 'Allgemein, an und aus: Eigener ACME-Server'],
+    ['sticky', 'Ziele, im Ziel unter „Ziel“: Sitzungsbindung'],
+    ['load balancer', 'HAProxy: Load Balancer davor'],
   ])('„%s“ findet zuerst „%s“', (query, first) => {
     expect(find(query)[0]).toBe(first);
   });
 
   it('nennt zu „Sprache“ auch die der Mails und der Fehlerseiten', () => {
     expect(find('sprache')).toEqual(expect.arrayContaining(['Benachrichtigungen: Sprache der Mails', 'Fehlerseiten: Sprache der Vorgabetexte']));
+  });
+
+  it('vermutet einen Tippfehler nur, wo sonst nichts passt', () => {
+    expect(find('ACME')).not.toContain('Logs: HAProxy-Log');
+    expect(find('zertifkat').length).toBeGreaterThan(0);
+  });
+
+  it('findet jede Funktion unter „Allgemein“ einzeln, auch ausgeschaltet', () => {
+    const off = rankSearch(SEARCH_ENTRIES.filter((entry) => !entry.feature), 'ACME', ({ title, page, words }) => ({ title, rest: `${page} ${words}` }));
+    expect(off.map(({ row }) => row.href)).toContain('/system?funktion=acmeServer');
+    for (const key of [...ENTERPRISE_FEATURES, ...EXPERIMENTAL_FEATURES]) expect(SEARCH_ENTRIES.map(({ href }) => href)).toContain(featureHref(key));
+  });
+
+  it('kennt jeden Schalter und jeden Abschnitt eines Formulars', () => {
+    // Kein Ort, den jemand sucht: Felder eines Assistenten und Angaben zu einem Eintrag, den man gerade anlegt.
+    const INSIDE = new Set([
+      'Geprüft: {name}', 'Verschlüsselt: {name}', 'Im Ordner', 'Dauerhaft (301)', 'DNS-Einträge', 'DNS-Einträge anlegen',
+      'Die Domain führt trotzdem zu diesem Server, etwa über eine Adressumsetzung (NAT).', 'Am Captive Portal freigeschaltet', 'Zuletzt getan',
+    ]);
+    const labels = [...pages, ...files('components')].flatMap((file) => {
+      const text = fs.readFileSync(file, 'utf8');
+      return [/form-section-title">\s*\{t\('([^']+)'/g, /<SwitchRow[^>]*?label=\{t\('([^']+)'/g].flatMap((form) => [...text.matchAll(form)].map((match) => match[1]));
+    });
+    expect(labels.length).toBeGreaterThan(40);
+    expect([...new Set(labels)].filter((label) => !INSIDE.has(label) && find(label).length === 0)).toEqual([]);
   });
 
   it('findet zu Unsinn nichts', () => {

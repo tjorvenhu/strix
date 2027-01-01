@@ -289,25 +289,18 @@ suite('Captive Portal', () => {
     expect(cut()).toEqual(['shutdown session 0xb1']);
   });
 
-  it('sieht mit eigener Gestaltung eigen aus, vor einer Website bleibt alles beim Alten', async () => {
-    const { loadPortalDesign, savePortalDesign } = await import('@/lib/portal/design-store');
-    const { defaultPageDesign } = await import('@/lib/haproxy/page-design');
+  it('sieht aus wie Strix und folgt der Darstellung, vor einer Website gilt die der Fehlerseiten', async () => {
+    const { writeBranding } = await import('@/lib/branding/store');
     const show = async (service: Awaited<ReturnType<typeof site>>, host: string) => (await login.showSiteLogin(request(`https://${host}/.strix/anmelden`), service, host)).text();
     const before = await show(await site(), HOST);
-    expect(before).toContain('<link rel="icon" href="data:image/svg+xml,');
-    // Größer, als HAProxy eine Seite ausliefern könnte: diese schickt Strix.
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9 9"><desc>${'x'.repeat(40_000)}</desc></svg>`;
-    await savePortalDesign({
-      ...defaultPageDesign(), mode: 'designed', colors: { accent: '#aa3300', background: null, text: null }, footer: 'Fragen an die IT',
-      logo: { kind: 'custom', mime: 'image/svg+xml', data: Buffer.from(svg).toString('base64') }, lock: { title: 'Fernzugang', subtitle: null, submit: 'Los' },
-    });
-    expect((await loadPortalDesign()).logo.kind).toBe('custom');
+    for (const part of ['class="top"', 'Zugang für Ihren Anschluss', HOME, 'aria-label="Strix"', '--accent:#1d5fd1']) expect(before).toContain(part);
+    const svg = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9 9"><desc>eigenes</desc></svg>').toString('base64');
+    await writeBranding({ name: 'Beispiel GmbH', pill: { enabled: true, text: 'Labor' }, accent: '#aa3300' }, { logo: { mime: 'image/svg+xml', data: svg } });
     const own = await show(await site(), HOST);
-    for (const part of ['<h1>Fernzugang</h1>', 'Los</button>', '#aa3300', 'Fragen an die IT']) expect(own).toContain(part);
-    expect(own.length).toBeGreaterThan(40_000);
+    for (const part of ['alt="Beispiel GmbH"', 'Labor</span>', '--accent:#aa3300', '· Beispiel GmbH</title>']) expect(own).toContain(part);
     const wiki = service('wiki', { lockedDomains: ['wiki.example.org'] }) as never;
-    expect(await show(wiki, 'wiki.example.org')).not.toContain('Fernzugang');
-    await savePortalDesign(defaultPageDesign());
+    expect(await show(wiki, 'wiki.example.org')).not.toContain('class="top"');
+    await writeBranding({ name: null, pill: { enabled: false, text: '' }, accent: null }, { logo: null });
     expect(await show(await site(), HOST)).toBe(before);
   });
 

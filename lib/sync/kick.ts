@@ -34,7 +34,7 @@ const SYNCED_AREAS: Record<AuditArea, boolean> = {
   audit: false,
 };
 
-/** Aus den übrigen Bereichen ändern nur diese etwas, das abgeglichen wird. Am Captive Portal sind es Dauer und Gestaltung. */
+/** Aus den übrigen Bereichen ändern nur diese etwas, das abgeglichen wird. Am Captive Portal ist es die Dauer. */
 const SYNCED_ACTIONS: ReadonlySet<string> = new Set(['password_reset_completed', '2fa_recovery_code_used', 'portal_updated']);
 
 export function changesSyncedData(action: string): boolean {

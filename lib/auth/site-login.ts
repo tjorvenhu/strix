@@ -1,7 +1,7 @@
 /**
  * Die Seiten der Anmeldung vor einer Website und was sie prüfen. Sie erscheinen unter der
  * Domain der Website (`ACCESS_PATHS`), im Aussehen der übrigen Seiten für Besucher. Das Captive Portal
- * meldet genauso an, nur steht am Ende eine Freischaltung (`lib/portal/visitor.ts`).
+ * meldet genauso an, sieht aber aus wie Strix, und es steht am Ende eine Freischaltung (`lib/portal/visitor.ts`).
  *
  * Kein JavaScript nötig, keine Sitzung: der einzige Zustand ist der Zettel zwischen Passwort
  * und Code (`issueTicket`) oder der auf dem Weg zu einem Anbieter (`oidc/flow.ts`), am Ende steht
@@ -14,7 +14,7 @@ import type { HaproxyService } from '../haproxy/config';
 import { refreshSiteAccess, refreshSiteAccessSoon } from '../haproxy/site-access-refresh';
 import { ACCESS_PATHS } from '../haproxy/user-lock';
 import { msgid } from '../i18n/translate';
-import { enterPortal } from '../portal/visitor';
+import { enterPortal, visitorAddress } from '../portal/visitor';
 import { getSettings } from '../settings';
 import { clearFailures, failuresBlocked, rateKey, rateLimit, recordFailure } from '../rate-limit';
 import { normaliseRecoveryCode } from '../recovery-codes';
@@ -28,8 +28,7 @@ import { beginLogin, dropSlip, finishLogin, isReturn, signedIn } from './oidc/fl
 import { LOGIN_PROBLEMS } from './oidc/rules';
 import { roleOf } from './roles';
 import { sameOrigin, startedHere } from './same-origin';
-import { ownLook, signInPage, type AccessPage as Page } from './access-page';
-import { loadPortalDesign } from '../portal/design-store';
+import { signInPage, type AccessPage as Page } from './access-page';
 import { renderAccessPage as render } from './site-page';
 import { issueAccess, issueTicket, readTicket, safeReturn } from './site-access';
 import { checkCredentials, getUser, recordLogin } from './users';
@@ -43,12 +42,11 @@ const CODES = { burst: 5, burstMs: 5 * 60 * 1000, perDay: 15 } as const;
 
 const label = (key: string): Said => both(key);
 
-async function passwordPage(visitor: Pick<Visitor, 'service' | 'target'>, options: { status?: number; note?: Page['note']; email?: string } = {}): Promise<Response> {
+async function passwordPage(visitor: Pick<Visitor, 'service' | 'target' | 'request'>, options: { status?: number; note?: Page['note']; email?: string } = {}): Promise<Response> {
   const providers = await loginProviders();
   const back = visitor.target === '/' ? '' : `&weiter=${encodeURIComponent(visitor.target)}`;
   const portal = visitor.service.portalPage;
-  const own = portal ? ownLook(await loadPortalDesign()) : null;
-  const page = signInPage({ portal, texts: own?.lock, providers, back, note: options.note, email: options.email });
+  const page = signInPage({ portal, providers, back, note: options.note, email: options.email, address: portal ? visitorAddress(visitor.request) : null });
   return render(page, options.status ?? 200, portal);
 }
 

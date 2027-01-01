@@ -195,14 +195,13 @@ describe('der Datenteil', () => {
     expect(meta.fingerprint).toBe((await packed()).meta.fingerprint);
   });
 
-  it('passt auch mit vier Bildern an der Grenze: die Wege begrenzen nur das ganze Paket', async () => {
+  it('passt auch mit drei Bildern an der Grenze: die Wege begrenzen nur das ganze Paket', async () => {
     // Zufällig, damit gzip nichts daran spart.
     const file = () => ({ mime: 'image/png' as const, data: Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), randomBytes(256 * 1024 - 8)]).toString('base64') });
     const data: SyncData = {
       ...sampleSyncData(),
       look: {
         pages: defaultPageDesign(),
-        portal: { ...defaultPageDesign(), mode: 'designed', logo: { kind: 'custom', ...file() } },
         branding: { name: null, pill: { enabled: false, text: '' }, accent: null },
         images: { logo: file(), logoDark: file(), icon: file() },
       },

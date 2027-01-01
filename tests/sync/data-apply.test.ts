@@ -374,7 +374,6 @@ suite('der Datenteil gegen Postgres', () => {
     const { lookFingerprint } = data;
     const { localLookFingerprint } = await import('@/lib/sync/look-store');
     const branding = await import('@/lib/branding/store');
-    const { loadPortalDesign } = await import('@/lib/portal/design-store');
     const { activeDesign } = await import('@/lib/haproxy/page-design');
     const { activeBrand } = await import('@/lib/haproxy/page-brand');
     const { knownMailBranding } = await import('@/lib/mail/installation');
@@ -382,7 +381,6 @@ suite('der Datenteil gegen Postgres', () => {
     const wanted = data.parseSyncData(JSON.parse(JSON.stringify(primary)));
     wanted.look = {
       pages: { ...wanted.look!.pages, mode: 'designed', brand: 'Beispiel' },
-      portal: { ...wanted.look!.portal, mode: 'designed', footer: 'Nur für Mitarbeiter' },
       branding: { name: 'Beispiel GmbH', pill: { enabled: false, text: '' }, accent: '#336699' },
       images: { logo: { mime: 'image/svg+xml', data: logo } },
     };
@@ -390,12 +388,11 @@ suite('der Datenteil gegen Postgres', () => {
     await branding.writeBranding({ name: 'Lokal', pill: { enabled: false, text: '' }, accent: null }, { icon: { mime: 'image/svg+xml', data: logo } });
 
     const result = await apply.applyData(data.parseSyncData(JSON.parse(JSON.stringify(wanted))));
-    expect(result.steps.at(-1)).toMatchObject({ label: 'Aussehen übernommen', detail: '3 von 3 Teilen geändert' });
+    expect(result.steps.at(-1)).toMatchObject({ label: 'Aussehen übernommen', detail: '2 von 2 Teilen geändert' });
     expect(result.localLookFingerprint).toBe(lookFingerprint(wanted.look));
     expect(await localLookFingerprint()).toBe(lookFingerprint(wanted.look));
     expect(await branding.loadBrandingImage('icon')).toBeNull();
     expect(await branding.loadBrandingImage('logo')).toMatchObject({ data: logo });
-    expect(await loadPortalDesign()).toMatchObject({ footer: 'Nur für Mitarbeiter' });
     expect(activeDesign()).toMatchObject({ brand: 'Beispiel' });
     expect(activeBrand()).toMatchObject({ name: 'Beispiel GmbH', logo: { data: logo } });
     expect(knownMailBranding()).toMatchObject({ name: 'Beispiel GmbH' });
@@ -442,11 +439,9 @@ suite('der Datenteil gegen Postgres', () => {
     await expect(channels.createChannel({ kind: 'slack', name: 'x', events: ['haproxy_down'], access: { url: 'https://hooks.example.org/x' } }, actor)).rejects.toMatchObject(refused);
     await expect(channels.changeChannel('chan-1', { enabled: false }, actor)).rejects.toMatchObject(refused);
     await expect(channels.removeChannel('chan-1', actor)).rejects.toMatchObject(refused);
-    const { savePortalDesign } = await import('@/lib/portal/design-store');
     const { savePageDesign } = await import('@/lib/haproxy/page-design-store');
     const { saveBranding } = await import('@/lib/branding/store');
     const { look } = primary;
-    await expect(savePortalDesign(look!.portal)).rejects.toMatchObject(refused);
     await expect(savePageDesign(look!.pages)).rejects.toMatchObject(refused);
     await expect(saveBranding(look!.branding, {})).rejects.toMatchObject(refused);
     const { connectZone } = await import('@/lib/dns/connect');

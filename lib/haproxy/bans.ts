@@ -42,11 +42,15 @@ export function parseBanTable(text: string, reason: ShieldHit['reason'] = 'patte
   return hits.sort((a, b) => b.hits - a.hits || a.address.localeCompare(b.address));
 }
 
-/** `null`: HAProxy antwortet nicht. Eine leere Liste heißt dagegen: niemand. */
-export async function listShieldHits(): Promise<ShieldHit[] | null> {
+/** Eine Adresse, wie die Tabellen sie führen. */
+const tableKey = (address: string) => ` key ${isIP(address) === 4 ? `::ffff:${address}` : address}`;
+
+/** `null`: HAProxy antwortet nicht. Eine leere Liste heißt dagegen: niemand. Mit `address` nur diese. */
+export async function listShieldHits(address?: string): Promise<ShieldHit[] | null> {
+  const key = address && isIP(address) !== 0 ? tableKey(address) : '';
   const [patterns, behaviour] = await Promise.all([
-    askHaproxy(`show table ${BANS_BACKEND}`),
-    askHaproxy(`show table ${CAUGHT_BACKEND}`),
+    askHaproxy(`show table ${BANS_BACKEND}${key}`),
+    askHaproxy(`show table ${CAUGHT_BACKEND}${key}`),
   ]);
   if (patterns === null || behaviour === null) return null;
   // Ohne die Regel gibt es die Tabelle nicht: „No such table".
@@ -93,7 +97,7 @@ export async function clearShieldHits(address: string | null, send: Ask = askHap
   if (address !== null && isIP(address) === 0) {
     throw new ApiError(msg('Keine gültige Adresse: {address}.', { address }));
   }
-  const key = address === null ? '' : ` key ${isIP(address) === 4 ? `::ffff:${address}` : address}`;
+  const key = address === null ? '' : tableKey(address);
   // Auch die Zähler des Verhaltens: sonst wäre die Adresse mit der nächsten Anfrage wieder gesperrt.
   await Promise.all([BANS_BACKEND, WATCH_BACKEND, CAUGHT_BACKEND].map((table) => emptyTable(table, key, send)));
 }

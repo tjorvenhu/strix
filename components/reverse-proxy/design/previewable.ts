@@ -5,7 +5,7 @@ import { isHexColor } from '@/lib/branding/color';
  * Was die Vorschau zeigt, solange ein Feld gerade nicht gültig ist: dort die
  * Vorgabe. Ein halb getippter Farbwert soll die Vorschau nicht leeren.
  */
-export function previewable(draft: PageDesign, logoMax?: number): PageDesign {
+export function previewable(draft: PageDesign): PageDesign {
   const color = (value: string | null) => (value !== null && isHexColor(value) ? value : null);
   const text = (value: string | null | undefined) => (value && value.trim() ? value : null);
   const parsed = parsePageDesign({
@@ -22,7 +22,7 @@ export function previewable(draft: PageDesign, logoMax?: number): PageDesign {
       ])
     ),
     lock: { title: text(draft.lock.title), subtitle: text(draft.lock.subtitle), submit: text(draft.lock.submit) },
-  }, undefined, logoMax);
+  });
   return parsed.ok ? parsed.design : defaultPageDesign();
 }
 

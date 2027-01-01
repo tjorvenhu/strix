@@ -389,6 +389,29 @@ describe('Einzelheiten: Filter', () => {
     expect(read(10, '02')).toHaveLength(6);
   });
 
+  it('sucht eine Adresse über beide Dateien und zählt trotzdem alle Zeilen', () => {
+    dir = mkdtempSync(join(tmpdir(), 'haproxy-log-'));
+    const file = posix(join(dir, 'haproxy.log'));
+    const lineOf = (ip: string, path: string) => line({ ip, backend: 'app', status: 200, bytes: 1, path });
+    const other = lineOf('203.0.113.9', '/fremd\0');
+    writeFileSync(`${file}.1`, `${[lineOf('203.0.113.7', '/zu-alt'), other, lineOf('203.0.113.7', '/alt')].join('\n')}\n`);
+    writeFileSync(file, `${[other, lineOf('203.0.113.7', '/neu'), lineOf('203.0.113.70', '/anders')].join('\n')}\n`);
+    const read = (lines: number, filter: AnalyseOptions['filter']) =>
+      parseAnalysis(
+        // `analyseCommand` nimmt nie weniger als 1000 Zeilen: die Grenze wird im fertigen Kommando ersetzt.
+        execFileSync('bash', ['-c', analyseCommand({ source: { kind: 'file', path: file as LogCandidate }, filter, detail: true, lines: 1000 }).replaceAll('1000', String(lines))], { encoding: 'utf8' })
+      );
+    const all = read(900, { ip: '203.0.113.7' });
+    expect([all.lines, all.parsed]).toEqual([6, 3]);
+    const cut = read(5, { ip: '203.0.113.7' });
+    expect([cut.lines, cut.paths.map(({ key }) => key).sort()]).toEqual([5, ['app\t/alt', 'app\t/neu']]);
+    expect(read(2, { ip: '203.0.113.7' })).toMatchObject({ lines: 2, parsed: 1 });
+    expect(read(900, { ip: '192.0.2.1' })).toMatchObject({ lines: 6, parsed: 0 });
+    expect(read(900, { path: '/alt' })).toMatchObject({ lines: 6, parsed: 1 });
+    rmSync(file);
+    expect(read(900, { ip: '203.0.113.7' })).toMatchObject({ lines: 3, parsed: 2 });
+  });
+
   it('vergleicht als Text und liest nichts als Programm', () => {
     const odd = ['/1e1', '/10', "/a'b;$(id)", '/c\\x41', '/cA'].map((path) =>
       line({ ip: '203.0.113.7', backend: 'app', status: 200, bytes: 1, path })

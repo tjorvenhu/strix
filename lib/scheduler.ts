@@ -30,6 +30,7 @@ import { startLogFollower } from './haproxy-log';
 import { HEALTH_CHECK_INTERVAL_MS, runDailyChecks, runHealthChecks } from './notifications/checks';
 import { maybeRefreshGeoip } from './geoip/fetch';
 import { maybeRefreshNetworkKinds } from './geoip/network-kinds-store';
+import { warmAddressLookup } from './haproxy/address-standing';
 import { warmHistory } from './haproxy/stats-history';
 import { getBackupSettings } from './backup/settings';
 import {
@@ -191,6 +192,9 @@ async function tickMinute(): Promise<void> {
   // Die Weiterleitung des Protokolls: holt nach, was ein Ziel eben nicht annahm. Wirft nie.
   void runAuditForwarding();
 
+  // Nach dem täglichen Abruf der Listen. Sonst ist hier nichts zu tun.
+  void warmAddressLookup();
+
   // Was sich ohne Anstoß änderte: `strix-admin reset-password`, ein Socket, der eben nicht antwortete.
   void syncPortal();
 
@@ -345,6 +349,7 @@ export async function initializeScheduler(): Promise<void> {
   // Nach einem Update von Strix bringt der neue Container HAProxy auf
   // seine Fassungen, nach der ersten Prüfung.
   setTimeout(() => void alignBundled((line) => log(`Angleichen: ${line}`)), 90_000);
+  setTimeout(() => void warmAddressLookup(), 5_000);
   // Eine frische Installation bringt den Stand des Abbilds mit: gleich nachsehen.
   setTimeout(() => void maybeRefreshGeoip(), 30_000);
   setTimeout(() => void maybeRefreshNetworkKinds(), 35_000);

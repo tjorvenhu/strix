@@ -123,11 +123,31 @@ export function logTail(file: string, lines: number, since?: string): string {
   const path = shellEscape(file);
   const old = shellEscape(`${file}.1`);
   const tail = buildCommand(['tail', '-n', String(lines), '--', file]);
-  const older = `n=$(${tail} | wc -l); if [ -f ${old} ] && [ "$n" -lt ${lines} ]; then tail -n "$((${lines} - n))" -- ${old}; fi;`;
+  const older = `n=$(wc -l < ${path} || echo 0); if [ -f ${old} ] && [ "$n" -lt ${lines} ]; then tail -n "$((${lines} - n))" -- ${old}; fi;`;
   const needed = since
     ? `f=$(head -n 1 -- ${path} | cut -d ' ' -f 1); if [[ -z $f || $f > ${shellEscape(since)} ]]; then ${older} fi;`
     : older;
   return `{ ${needed} ${tail}; } 2>/dev/null`;
+}
+
+/**
+ * Wie `logTail`, aber nur die Zeilen, in denen `needle` steht. `grep` ist dabei ein Vielfaches
+ * schneller als awk, und eine einzelne Adresse steht in wenigen Zeilen. Wie viele durchgesehen
+ * wurden, weiß danach niemand mehr: das steht in `STRIX_SEEN`.
+ *
+ * `-a`, weil ein Besucher ein Nullbyte schicken kann und grep die Datei dann für binär hielte.
+ */
+function logSearch(file: string, lines: number, needle: string): { prepare: string; reader: string } {
+  const path = shellEscape(file);
+  const old = shellEscape(`${file}.1`);
+  const grep = withEnv({ LC_ALL: 'C' }, ['grep', '-a', '-F', '-e', needle]);
+  return {
+    prepare:
+      `n=$(wc -l 2>/dev/null < ${path} || echo 0); o=0; ` +
+      `if [ "$n" -gt ${lines} ]; then n=${lines}; elif [ -f ${old} ]; then o=$(wc -l < ${old}); if [ "$o" -gt "$((${lines} - n))" ]; then o=$((${lines} - n)); fi; fi; ` +
+      'export STRIX_SEEN=$((n + o)); ',
+    reader: `{ if [ "$o" -gt 0 ]; then tail -n "$o" -- ${old} | ${grep}; fi; tail -n "$n" -- ${path} | ${grep}; } 2>/dev/null`,
+  };
 }
 
 /**
@@ -326,6 +346,7 @@ until != "" {
   }
 }
 END {
+  if (ENVIRON["STRIX_SEEN"] != "") total = ENVIRON["STRIX_SEEN"]
   printf "T %d %d %.0f\n", total, parsed, bytes
   if (first != "") printf "F %s\n", first
   if (last != "") printf "L %s\n", last
@@ -449,8 +470,12 @@ export function analyseCommand(options: AnalyseOptions): string {
     Math.max(1000, Math.floor(options.lines ?? (options.window ? MAX_LINE_LIMIT : DEFAULT_LINE_LIMIT)))
   );
 
-  const reader =
-    options.source.kind === 'file'
+  // Ein Ziel in Klammern ist der Name für „ohne Backend“ und steht so nicht im Log.
+  const needle = filter.ip || filter.path || (options.backend?.startsWith('(') ? '' : options.backend);
+  const search = needle && !window && options.source.kind === 'file' ? logSearch(options.source.path, limit, needle) : null;
+  const reader = search
+    ? search.reader
+    : options.source.kind === 'file'
       ? logTail(options.source.path, limit, window && logStamp(window.after))
       : `journalctl -u haproxy -n ${limit} --no-pager -q -o cat 2>/dev/null`;
 
@@ -475,6 +500,7 @@ export function analyseCommand(options: AnalyseOptions): string {
   // wird, Temp-Verzeichnisse an, die niemand mehr zuordnen kann.
   return (
     `d=$(mktemp -d) || exit 1; export STRIX_TMP="$d"; trap "rm -rf \\"$d\\"" EXIT; ` +
+    (search?.prepare ?? '') +
     (ips ? `printf '%s\\n' ${shellEscape(ips.join('\n'))} > "$d/pick"; ` : '') +
     `${reader} | { ${awk}; }; ` +
     `printf '%s\\n' ${shellEscape(MARK_IPS)}; ` +

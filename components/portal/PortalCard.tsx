@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useState } from 'react';
-import { ExternalLink, Loader2, Palette, Pencil, Trash2 } from 'lucide-react';
+import { ExternalLink, Loader2, Pencil, Trash2 } from 'lucide-react';
 import { useApp } from '@/components/AppShell';
 import { useConfirm } from '@/components/ConfirmDialog';
 import { errorText } from '@/components/errorText';
@@ -15,7 +15,6 @@ import { useT } from '@/lib/i18n/react';
 import type { PortalOverview } from '@/lib/portal/actions';
 import type { PortalNames } from '@/lib/portal/names';
 import KvRow from '@/ui/tool/KvRow';
-import Link from '@/ui/tool/Link';
 import { usePortalDurations } from './durations';
 
 const CAPTURED: Record<PortalNames['state'], string> = {
@@ -134,10 +133,6 @@ export default function PortalCard({
               <Pencil size={14} />
               {t('Bearbeiten')}
             </button>
-            <Link className="btn btn-secondary btn-sm" href="/captive-portal/gestaltung">
-              <Palette size={14} />
-              {t('Gestalten')}
-            </Link>
             <button type="button" className="btn btn-ghost btn-sm" onClick={() => void remove()} disabled={busy}>
               <Trash2 size={14} />
               {t('Entfernen')}

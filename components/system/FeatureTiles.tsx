@@ -1,21 +1,14 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { Check, Loader2, type LucideIcon } from 'lucide-react';
 import { useApp } from '@/components/AppShell';
+import type { FeatureTile } from '@/components/system/features';
 import { useToast } from '@/components/Toast';
 import { errorText } from '@/components/errorText';
 import { InfoHint } from '@/ui/primitives/InfoHint';
 import { useT } from '@/lib/i18n/react';
-
-export interface FeatureTile<T extends string> {
-  key: T;
-  icon: LucideIcon;
-  title: string;
-  text: string;
-  /** Ausgeschaltet, aber schon eingerichtet und deshalb trotzdem zu sehen. */
-  note?: string;
-}
 
 /** Eine Karte unter „Allgemein“: jede Kachel ist ein Schalter für eine Funktion. */
 export default function FeatureTiles<T extends string>({
@@ -45,6 +38,10 @@ export default function FeatureTiles<T extends string>({
   const { notify } = useToast();
   const { t } = useT();
   const [pending, setPending] = useState<T | null>(null);
+  // Aus der Suche: die gemeinte Kachel in die Mitte holen, sie leuchtet kurz auf.
+  const pointed = useSearchParams().get('funktion');
+  const target = useRef<HTMLButtonElement>(null);
+  useEffect(() => target.current?.scrollIntoView({ block: 'center', behavior: 'smooth' }), [pointed]);
 
   async function toggle(feature: T) {
     if (pending !== null) return;
@@ -81,10 +78,11 @@ export default function FeatureTiles<T extends string>({
           return (
             <button
               key={key}
+              ref={pointed === key ? target : undefined}
               type="button"
               role="switch"
               aria-checked={on}
-              className={`feature-row${on ? ' is-on' : ''}`}
+              className={`feature-row${on ? ' is-on' : ''}${pointed === key ? ' is-pointed' : ''}`}
               disabled={pending !== null}
               onClick={() => void toggle(key)}
             >

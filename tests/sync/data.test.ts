@@ -106,7 +106,7 @@ describe('was als Datenteil angenommen wird', () => {
 
   it('das Aussehen neben dem Fingerabdruck der Daten: ein älterer Knoten rechnet ihn ohne', () => {
     const data = sampleSyncData();
-    const look = { pages: defaultPageDesign(), portal: { ...defaultPageDesign(), footer: 'x' }, branding: { name: 'Beispiel', pill: { enabled: false, text: '' }, accent: null }, images: {} };
+    const look = { pages: defaultPageDesign(), branding: { name: 'Beispiel', pill: { enabled: false, text: '' }, accent: null }, images: {} };
     const withLook: SyncData = { ...data, look };
     expect(dataFingerprint(withLook)).toBe(dataFingerprint(data));
     const parsed = parseSyncData(JSON.parse(JSON.stringify(withLook)));

@@ -126,8 +126,6 @@ export interface PageDesign {
   mode: PageMode;
   colors: DesignColors;
   logo: DesignLogo;
-  /** Das Symbol im Tab, nur an der Portalseite: auf den Seiten von HAProxy fehlt der Platz. */
-  icon?: LogoFile;
   /** Schriftzug neben dem Logo. Leer heißt keiner. */
   brand: string;
   /** Zeile am Fuß jeder Seite. Leer heißt keine. */
@@ -395,10 +393,9 @@ function readLogoFile(value: unknown, t: T, locale: Locale, max: number): { valu
  * `design-pages.ts` (`designSizeError`).
  *
  * `messages` ist die Sprache des Grundes, also die der Oberfläche, nicht die
- * der Seiten (`design.locale`). `logoMax` ist größer, wo nicht HAProxy die Seite
- * ausliefert (`lib/portal/design-store.ts`).
+ * der Seiten (`design.locale`).
  */
-export function parsePageDesign(raw: unknown, messages: Locale = DEFAULT_LOCALE, logoMax = PAGE_MAX_BYTES): DesignParse {
+export function parsePageDesign(raw: unknown, messages: Locale = DEFAULT_LOCALE): DesignParse {
   const { t } = createTranslator(messages);
   if (!isRecord(raw)) return fail(t('Das Design ist ungültig.'));
 
@@ -410,11 +407,8 @@ export function parsePageDesign(raw: unknown, messages: Locale = DEFAULT_LOCALE,
   const text = readColor(colorsIn.text, t('Die Textfarbe'), t);
   if ('error' in text) return fail(text.error);
 
-  const logo = readLogo(raw.logo, t, messages, logoMax);
+  const logo = readLogo(raw.logo, t, messages, PAGE_MAX_BYTES);
   if ('error' in logo) return fail(logo.error);
-
-  const icon = raw.icon === null || raw.icon === undefined ? null : readLogoFile(raw.icon, t, messages, logoMax);
-  if (icon && 'error' in icon) return fail(icon.error);
 
   const brand = readOptionalText(raw.brand, t('Der Schriftzug'), DESIGN_TEXT_LIMITS.brand, t);
   if ('error' in brand) return fail(brand.error);
@@ -482,7 +476,6 @@ export function parsePageDesign(raw: unknown, messages: Locale = DEFAULT_LOCALE,
     design: {
       mode,
       ...own,
-      ...(icon ? { icon: icon.value } : {}),
       locale: isLocale(raw.locale) ? raw.locale : 'de',
       custom: custom.value,
     },

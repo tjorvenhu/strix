@@ -104,6 +104,9 @@ function nearlyStarts(word: string, target: string, max: number): boolean {
   return row.some((distance) => distance <= max);
 }
 
+/** Passt nur mit einem Tippfehler. */
+const NEARLY = 0.5;
+
 function wordScore(word: string, title: string, rest: string): number {
   if (title === word) return 6;
   if (title.startsWith(word)) return 5;
@@ -112,21 +115,24 @@ function wordScore(word: string, title: string, rest: string): number {
   if (` ${rest}`.includes(` ${word}`)) return 2;
   if (word.length >= 3 && rest.includes(word)) return 1;
   const max = word.length >= 8 ? 2 : word.length >= 4 ? 1 : 0;
-  return max > 0 && `${title} ${rest}`.split(/[^\p{L}\p{N}]+/u).some((target) => nearlyStarts(word, target, max)) ? 0.5 : 0;
+  return max > 0 && `${title} ${rest}`.split(/[^\p{L}\p{N}]+/u).some((target) => nearlyStarts(word, target, max)) ? NEARLY : 0;
 }
 
 /** Die besten Treffer zuerst, bei gleicher Güte in der gegebenen Reihenfolge. Jedes Wort muss passen, bis auf Füllwörter. */
-export function rankSearch<T>(rows: readonly T[], query: string, fieldsOf: (row: T) => { title: string; rest: string }): { row: T; score: number }[] {
+export function rankSearch<T>(rows: readonly T[], query: string, fieldsOf: (row: T) => { title: string; rest: string }): { row: T; score: number; guessed: boolean }[] {
   const typed = searchWords(query);
   const meant = typed.filter((word) => !FILLERS.has(word));
   const words = meant.length > 0 ? meant : typed;
   if (words.length === 0) return [];
-  return rows
+  const found = rows
     .map((row, index) => {
       const { title, rest } = fieldsOf(row);
       const scores = words.map((word) => wordScore(word, foldText(title), foldText(rest)));
-      return { row, index, score: scores.includes(0) ? 0 : scores.reduce((sum, score) => sum + score, 0) };
+      return { row, index, guessed: scores.includes(NEARLY), score: scores.includes(0) ? 0 : scores.reduce((sum, score) => sum + score, 0) };
     })
-    .filter((entry) => entry.score > 0)
+    .filter((entry) => entry.score > 0);
+  // Ein Tippfehler wird nur vermutet, wo sonst nichts passt: „ACME“ meint nicht „access“.
+  const sure = found.filter((entry) => !entry.guessed);
+  return (sure.length > 0 ? sure : found)
     .sort((a, b) => b.score - a.score || a.index - b.index);
 }

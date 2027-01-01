@@ -78,7 +78,7 @@ Hauptknoten nicht nennt, gibt es auf dem Folgeknoten danach nicht mehr.
 | Kanäle der Benachrichtigungen | Name, Art, Schalter, Ereignisse und der Zugang (Adresse, Token, Schlüssel) | Wann zuletzt etwas ankam, letzter Fehler, Dämpfung |
 | DNS-Zonen | Anbieter, Zone und der Zugang | Zustand und letzter Fehler beim Anbieter |
 | CNAME-Wege für Zertifikate | Domain, Ziel und der Zugang bei acme-dns ([`dns.md`](dns.md), „Delegation") | nichts |
-| Aussehen (`lib/sync/look.ts`) | Gestaltung der Fehlerseiten und der Portalseite, Darstellung (Name, Farbe, Pille) samt Logos und Symbol | nichts |
+| Aussehen (`lib/sync/look.ts`) | Gestaltung der Fehlerseiten, Darstellung (Name, Farbe, Pille) samt Logos und Symbol | nichts |
 | API-Keys | Name, Hash, Freigabeliste der Adressen, ob zurückgezogen. Derselbe Key gilt damit auf beiden Knoten | Wann und von wo er zuletzt benutzt wurde |
 
 **Das Aussehen darf fehlen.** Anmeldung und Portalseite schickt Strix selbst, aus der Datenbank: ohne

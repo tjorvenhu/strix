@@ -54,13 +54,14 @@ const nextConfig: NextConfig = {
     {
       // Die Anmeldung vor einer Website: danach geht es auf die Website, und leitet die weiter
       // auf eine andere Domain, zählte das für den Browser noch zum Formular.
+      // Die Seiten des Captive Portals tragen ihre Schrift in sich: unter ihrer Domain ist keine Datei erreichbar.
       source: '/api/access/:path*',
-      headers: [{ key: 'Content-Security-Policy', value: CSP }],
+      headers: [{ key: 'Content-Security-Policy', value: CSP.replace("font-src 'self'", "font-src 'self' data:") }],
     },
     {
-      // Die Seite des Captive Portals fragt unter ihren Namen für IPv4 und IPv6 nach.
+      // Nach der Anmeldung fragt sie unter ihren Namen für IPv4 und IPv6 nach.
       source: '/api/access/portal',
-      headers: [{ key: 'Content-Security-Policy', value: CSP.replace("connect-src 'self'", "connect-src 'self' https:") }],
+      headers: [{ key: 'Content-Security-Policy', value: CSP.replace("connect-src 'self'", "connect-src 'self' https:").replace("font-src 'self'", "font-src 'self' data:") }],
     },
     {
       // Hochgeladene Bilder der Darstellung, ohne Anmeldung erreichbar. Ein SVG, das

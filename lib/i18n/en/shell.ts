@@ -90,4 +90,10 @@ export const shell: Dictionary = {
   "Zu dieser Adresse gibt es kein Konto": "There is no account for this address",
   "Zuletzt getan": "Recent activity",
   "Alles im Audit-Log": "Everything in the audit log",
+  // Wo eine Einstellung steht, in der Suche
+  'Ziele, im Ziel unter „Ziel“': 'Targets, in the target under “Target”',
+  'Ziele, im Ziel unter „Zugriff und Schutz“': 'Targets, in the target under “Access and protection”',
+  'Ziele, im Ziel unter „Erweitert“': 'Targets, in the target under “Advanced”',
+  'Passwort, Benutzer oder IP verlangen': 'Require a password, user or IP',
+  'Allgemein, an und aus': 'General, on and off',
 };

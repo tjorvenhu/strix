@@ -78,7 +78,7 @@ export default function GlobalSearch() {
     (query: string): GlobalSearchGroup[] => {
       const best = (rows: Findable[], max: number) =>
         rankSearch(rows, query, ({ title, subtitle, words }) => ({ title, rest: `${subtitle ?? ''} ${words}` })).slice(0, max);
-      const group = (label: string, found: ReturnType<typeof best>) => ({ label, items: found.map(({ row }) => row), score: found[0]?.score ?? 0, weak: (found[0]?.score ?? 0) < TITLE_MATCH });
+      const group = (label: string, found: ReturnType<typeof best>) => ({ label, items: found.map(({ row }) => row), score: found[0]?.score ?? 0, guessed: found[0]?.guessed === true, weak: (found[0]?.score ?? 0) < TITLE_MATCH });
       const typed = query.trim();
       const direct: GlobalSearchItem[] = [];
       if (IP.test(typed) && allowed('GET /api/haproxy/traffic/detail')) {
@@ -87,14 +87,17 @@ export default function GlobalSearch() {
         direct.push({ href: '#konto', title: typed, subtitle: t('Konto'), icon: UserRound, run: () => openDetail({ kind: 'account', value: typed }) });
       }
       const settings = SEARCH_ENTRIES.filter(visible).map(({ title, page, href, icon, words }) => ({ title: t(title), subtitle: t(page), href, icon, words }));
+      const groups = [
+        group(t('Seiten'), best(pages(), MAX_PAGES)),
+        group(t('Einstellungen'), best(settings, MAX_SETTINGS)),
+        group(t('Aktionen'), best(actions(), MAX_ACTIONS)),
+      ];
+      // Passt irgendwo etwas wirklich, braucht es die Vermutungen der anderen Bereiche nicht.
+      const sure = groups.some(({ items, guessed }) => items.length > 0 && !guessed);
       return [
         { label: t('Einzelheiten'), items: direct },
         // Was am besten passt, steht oben: „Sprache“ meint die Einstellung und nicht die Seite, auf der sie steht.
-        ...[
-          group(t('Seiten'), best(pages(), MAX_PAGES)),
-          group(t('Einstellungen'), best(settings, MAX_SETTINGS)),
-          group(t('Aktionen'), best(actions(), MAX_ACTIONS)),
-        ].sort((a, b) => b.score - a.score),
+        ...groups.filter(({ guessed }) => !sure || !guessed).sort((a, b) => b.score - a.score),
       ].filter(({ items }) => items.length > 0);
     },
     [t, visible, allowed, pages, actions]

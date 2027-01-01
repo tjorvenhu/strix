@@ -17,11 +17,12 @@ const PARTS: { pattern: RegExp; part: string }[] = [
   { pattern: /["'`]modal-overlay/, part: 'ui/tool/Overlay.tsx' },
 ];
 
+/** `ui/static` bleibt draußen: dort entstehen Dokumente ohne React, die keinen Baustein benutzen können. */
 function walk(dir: string, out: string[] = []): string[] {
   for (const entry of readdirSync(dir)) {
     const path = join(dir, entry);
     if (statSync(path).isDirectory()) walk(path, out);
-    else if (/\.tsx?$/.test(path)) out.push(path.replace(/\\/g, '/'));
+    else if (/\.tsx?$/.test(path) && !dir.endsWith('static')) out.push(path.replace(/\\/g, '/'));
   }
   return out;
 }

@@ -207,16 +207,15 @@ export async function readTrafficDetail(filter: TrafficFilter): Promise<TrafficD
   const ips = country ? await ipsOfCountry(backend, country, window) : undefined;
   // Eine Adresse kommt auch aus der Liste der Abgewiesenen, und die reicht 24 Stunden zurück.
   const lines = filter.ip ? SCAN_LINES : undefined;
-  const { stats } = await analyseLog({ backend, filter: rest, ips, detail: true, lines: window ? undefined : lines, window });
-  if (!stats) throw new ApiError(msg(NO_LOG), 409);
-
-  const [table, operators, kinds, [context, standing], hosts] = await Promise.all([
+  const [{ stats }, table, operators, kinds, [context, standing], hosts] = await Promise.all([
+    analyseLog({ backend, filter: rest, ips, detail: true, lines: window ? undefined : lines, window }),
     geoipTable(),
     filter.ip ? operatorTable() : null,
     filter.ip ? kindTable() : {},
     rejectionContext().then(async (context) => [context, filter.ip ? await addressStanding(filter.ip, context) : null] as const),
     targetHosts(),
   ]);
+  if (!stats) throw new ApiError(msg(NO_LOG), 409);
   const { protection } = context;
   const blockedBy = filter.ip
     ? protection?.blockedIps.find((network) => addressInNetwork(filter.ip!, network))

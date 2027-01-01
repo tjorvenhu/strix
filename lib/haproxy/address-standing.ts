@@ -8,9 +8,11 @@
 
 import fs from 'node:fs/promises';
 import { compileNetworks, networksContain, type Networks } from '../geoip/network-kinds';
+import { kindTable } from '../geoip/network-kinds-store';
 import { addressInNetwork } from '../geoip/networks';
+import { geoipTable, operatorTable } from '../geoip/store';
 import { listShieldHits } from './bans';
-import { blocklistFile, ORIGIN_LISTS, type BlocklistId, type ListFileId, type ShieldSettings } from './shield';
+import { BLOCKLIST_IDS, blocklistFile, ORIGIN_LISTS, type BlocklistId, type ListFileId, type ShieldSettings } from './shield';
 
 export interface AddressStanding {
   lists: {
@@ -46,6 +48,14 @@ async function isListed(id: ListFileId, ip: string): Promise<boolean> {
   return networks !== null && networksContain(networks, ip);
 }
 
+/**
+ * Alles laden, was beim Öffnen einer Adresse nachgeschlagen wird. Ohne das zahlt der erste Klick nach einem Start
+ * oder nach dem täglichen Abruf für das Zerlegen. Was schon geladen ist, kostet nichts. Wirft nie.
+ */
+export async function warmAddressLookup(): Promise<void> {
+  await Promise.allSettled([geoipTable(), operatorTable(), kindTable(), ...[...BLOCKLIST_IDS, 'known' as const].map(networksOf)]);
+}
+
 export async function addressStanding(
   ip: string,
   { shield, timed, banHits }: { shield: ShieldSettings; timed: boolean; banHits: number | null }
@@ -54,7 +64,7 @@ export async function addressStanding(
   const [found, known, hits] = await Promise.all([
     Promise.all(active.map((id) => isListed(id, ip))),
     active.length > 0 ? isListed('known', ip) : false,
-    timed ? listShieldHits() : null,
+    timed ? listShieldHits(ip) : null,
   ]);
   const free = shield.freeIps.some((network) => addressInNetwork(ip, network));
   const lists = active.filter((_, index) => found[index]).map((id) => {
